@@ -81,7 +81,7 @@ Piton's M0.
 | Every ROM estimate | All specs | Build and measure |
 | The leftmost position a band object can reach | Engine spec 7.1 | Measure in the first Band test ROM |
 | Text48's pointers can overlap kernel scratch | All RAM maps | Check which bytes are live during the strip |
-| The rope's end meets the climber within a pixel | Piton 11, M1 | The sweep test |
+| The rope's end meets the climber within a pixel | Piton 11, M1 | Settled in M1: 200 ropes, all within a pixel. `make sweep` |
 | The swing neither gains nor loses energy | Piton 6 | The model's energy report |
 | A partial bottom row fits in the Grid kernel's line | Undercut 4 | The spike |
 | Twenty free bytes of RAM is enough for Undercut | Undercut 7 | The spike, and the packed fallback |

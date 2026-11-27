@@ -22,7 +22,8 @@ import tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-from vcs import Machine, Run, TIA_REG, symbols  # noqa: E402
+from vcs import OPS, Machine, Run, TIA_REG, symbols  # noqa: E402
+RMW_NAMES = {"ASL", "ROL", "LSR", "ROR", "DEC", "INC"}
 from gates import session, check_frames  # noqa: E402
 from windows import ANY  # noqa: E402
 
@@ -69,7 +70,79 @@ def call(m, addr, a=0, x=0, y=0, limit=100000):
     raise RuntimeError(f"${addr:04X} did not return")
 
 
+# The 6502 data sheet's cycle counts, without page crossings or branches taken.
+DATASHEET = {}
+for _n in ("ADC", "AND", "CMP", "EOR", "LDA", "ORA", "SBC"):
+    DATASHEET.update({(_n, m): c for m, c in (("imm", 2), ("zp", 3), ("zpx", 4), ("abs", 4),
+                                               ("abx", 4), ("aby", 4), ("izx", 6), ("izy", 5))})
+DATASHEET.update({("STA", m): c for m, c in (("zp", 3), ("zpx", 4), ("abs", 4), ("abx", 5),
+                                              ("aby", 5), ("izx", 6), ("izy", 6))})
+for _n in ("ASL", "LSR", "ROL", "ROR"):
+    DATASHEET.update({(_n, m): c for m, c in (("acc", 2), ("zp", 5), ("zpx", 6), ("abs", 6), ("abx", 7))})
+for _n in ("INC", "DEC"):
+    DATASHEET.update({(_n, m): c for m, c in (("zp", 5), ("zpx", 6), ("abs", 6), ("abx", 7))})
+DATASHEET.update({("LDX", "imm"): 2, ("LDX", "zp"): 3, ("LDX", "zpy"): 4, ("LDX", "abs"): 4,
+                  ("LDX", "aby"): 4, ("LDY", "imm"): 2, ("LDY", "zp"): 3, ("LDY", "zpx"): 4,
+                  ("LDY", "abs"): 4, ("LDY", "abx"): 4, ("STX", "zp"): 3, ("STX", "zpy"): 4,
+                  ("STX", "abs"): 4, ("STY", "zp"): 3, ("STY", "zpx"): 4, ("STY", "abs"): 4,
+                  ("CPX", "imm"): 2, ("CPX", "zp"): 3, ("CPX", "abs"): 4, ("CPY", "imm"): 2,
+                  ("CPY", "zp"): 3, ("CPY", "abs"): 4, ("BIT", "zp"): 3, ("BIT", "abs"): 4,
+                  ("JMP", "abs"): 3, ("JMP", "ind"): 5, ("JSR", "jsr"): 6, ("RTS", "rts"): 6,
+                  ("RTI", "rti"): 6, ("BRK", "imp"): 7, ("PHA", "imp"): 3, ("PHP", "imp"): 3,
+                  ("PLA", "imp"): 4, ("PLP", "imp"): 4})
+
+
+def cycle_table():
+    """Run every documented opcode once and compare its cycles with the data
+    sheet: not taken and taken for branches, and a page crossed for the
+    indexed reads that pay for one."""
+    bad = []
+    for op, (name, mode) in sorted(OPS.items()):
+        if name == "BRK":
+            continue                                  # the harness stops on BRK
+        cases = [(False, False)]
+        if mode == "rel":
+            cases = [(False, False), (True, False), (True, True)]
+        elif mode in ("abx", "aby", "izy") and name not in ("STA",) and name not in RMW_NAMES:
+            cases = [(False, False), (False, True)]
+        for taken, cross in cases:
+            rom = bytearray([0xEA] * 4096)
+            at = 0xF0FD if (mode == "rel" and cross) else 0xF010
+            rom[0xFFC], rom[0xFFD] = at & 0xFF, at >> 8
+            rom[(at & 0xFFF)] = op
+            operand = {"zp": [0x90], "zpx": [0x90], "zpy": [0x90], "izx": [0x90], "izy": [0x90],
+                       "imm": [0x01], "abs": [0x90, 0x01], "abx": [0x90, 0x01], "aby": [0x90, 0x01],
+                       "ind": [0x90, 0x01], "jsr": [0x00, 0xF8], "rel": [0x10]}.get(mode, [])
+            if name == "JMP" and mode == "abs":
+                operand = [0x00, 0xF8]
+            for k, b in enumerate(operand):
+                rom[(at + 1 + k) & 0xFFF] = b
+            m = Machine(bytes(rom))
+            m.ram[0x10], m.ram[0x11] = 0x90, 0x01         # the pointer at $90
+            m.ram[0x12], m.ram[0x13] = 0x90, 0x01
+            m.sp = 0xF0
+            m.ram[0x71], m.ram[0x72], m.ram[0x73] = 0x00, 0x00, 0xF8   # what RTS and RTI pull
+            m.x = m.y = 0xFF if cross else 0
+            flags = {"BPL": "n", "BMI": "n", "BVC": "v", "BVS": "v", "BCC": "c", "BCS": "c",
+                     "BNE": "z", "BEQ": "z"}
+            if name in flags:
+                set_means_taken = name in ("BMI", "BVS", "BCS", "BEQ")
+                setattr(m, flags[name], int(taken == set_means_taken))
+            c0 = m.clk
+            m.step()
+            got = m.clk - c0
+            want = 2 + taken + (taken and cross) if mode == "rel" else DATASHEET.get((name, mode), 2) + cross   # other implied ones: 2
+            if got != want:
+                bad.append(f"${op:02X} {name} {mode}{' taken' if taken else ''}"
+                           f"{' crossing' if cross else ''}: {got}, not {want}")
+    return bad
+
+
 def main():
+    print("selftest: the harness's cycle count for every documented opcode")
+    bad = cycle_table()
+    say("all 151 opcodes take the data sheet's cycles, branches and page crossings included",
+        not bad, "; ".join(bad[:6]))
     kernels = {"test kernel": ("Kernel", "KernelEnd", {"WSYNC": ANY, "GRP0": [(1, 20)]})}
     script = [(300, {})]
     with tempfile.TemporaryDirectory() as tmp:

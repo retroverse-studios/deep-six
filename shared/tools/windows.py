@@ -31,3 +31,11 @@ TEXT48 = {
     "GRP0": [(1, 41), (48, 49), (53, 54)],
     "GRP1": [(1, 41), (45, 46), (51, 52)],
 }
+
+# Lines that strobe HMOVE at cycle 3 blank pixels 0 to 7, so the first
+# visible pixel is pixel 8, colour clock 76, cycle 25.3. Writes that change
+# what pixel 8 shows land by 25. PF1 starts at pixel 16 (cycle 28) and PF2
+# at pixel 32 (cycle 33.3). HM registers may not be written for 24 cycles
+# after HMOVE, so HMBL and HMCLR land at 27 or later.
+HMOVE_LINE_EARLY = [(1, 25)]
+HM_LATE = [(27, 76)]

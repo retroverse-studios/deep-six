@@ -261,6 +261,23 @@ What is taking the sounding above the cloud is still open.
 
 The harness in `shared/tools` is a port of Stella Was Alone's `headless.py`. The port put in one fault the original did not have: it charged accumulator shifts two extra cycles. The gates found it on the first run, because the status strip's stores came out late. `shared/tools/selftest.py` now checks that each gate fails when it should.
 
+## 20. Piton's M1: the Cave kernel as built
+
+**Status:** Proposed by the implementer, 2026-11-27. Each point changed a spec, and each was measured.
+
+- The status strip is at the bottom of the screen. The strip moves both players, and the kernel needs five objects placed before it starts. With the strip at the top, two lines of the play area would go to placing the players.
+- The play area is 89 pairs, not 90. Line 40 is a black set-up line and line 219 a black clean-up line, so the pit is 5 pairs.
+- `HMOVE` is strobed on every line, not every line A. On line A only, the left edge would be a comb.
+- Player 0 and the ball use vertical delay, and the missiles use the stack trick, so every object changes at the start of line B. Piton's spec, section 4, has the rest.
+- The kernel is two blocks, each starting a page. The other two page-bound blocks, Text48 with the font and the kernel's tables and sprites, come straight after, and the rest of the code follows with no gaps. 2,246 bytes are free.
+- The picture is prepared after the strip: the rope's arithmetic in overscan, the placing of the five objects in vertical blank. Overscan's timer is 34, because the strip ends overscan's first line late. `frame.inc` lets a game set its own.
+- The stack reserve is 8 bytes. Overscan nests three calls deep.
+- The ball and the missiles are placed one pixel to the right of a player's x. The rope sweep measured it: one-pixel ropes land exactly on the true line 2,369 times in 2,504.
+
+M1's test, `make sweep`: Gopher2600 draws 200 ropes, from vertical to 7 pixels a pair and 98 of them leaning left, and every one is on the true line to within a pixel, unbroken, and meets the climber's hands.
+
+**The harness had three more cycle faults, all from the original tool.** It charged PHA, PHP, PLA and PLP 2 cycles, and JMP absolute 4. They are 3, 3, 4, 4 and 3. Gate 5 found the first. The self-test now runs all 151 opcodes against the data sheet's table, including branches taken and pages crossed, so a fault of this kind cannot come back unnoticed. `stellas-evolution/games/01-stella-was-alone/tools/headless.py` has the same table and has not been fixed.
+
 ## Open
 
 1. **Licence.** MIT for code and CC BY-NC-SA for story and manuals, as in Stella's Evolution, or something else?

@@ -15,7 +15,7 @@ all: $(ROM) gates
 # Gate 1 is here: the ROM must be exactly 4,096 bytes.
 $(ROM): $(SRC)
 	@mkdir -p build
-	dasm src/main.asm -I$(SHARED) -I$(DASM_INC) -f3 -v0 -o$(ROM) -l$(LST) -s$(SYM)
+	dasm src/main.asm -Isrc -I$(SHARED) -I$(DASM_INC) -f3 -v0 -o$(ROM) -l$(LST) -s$(SYM)
 	@size=$$(wc -c < $(ROM)); \
 	if [ $$size -ne 4096 ]; then \
 		echo "gate 1 FAIL: ROM is $$size bytes, not 4096"; rm -f $(ROM); exit 1; \
@@ -37,10 +37,14 @@ selftest:
 pictures: $(ROM)
 	$(PY) $(SHARED)/tools/scenes.py --rom $(ROM) --scenes tools/scenes.txt --out build/scenes
 
+# M1's test: 200 ropes drawn by Gopher2600 and measured against the true line.
+sweep: $(ROM)
+	$(PY) tools/rope_sweep.py $(ROM) $(SYM) --samples 200
+
 run: $(ROM)
 	stella $(ROM)
 
 clean:
 	rm -rf build
 
-.PHONY: all gates quick selftest pictures run clean
+.PHONY: all gates quick selftest pictures sweep run clean

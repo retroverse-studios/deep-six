@@ -81,14 +81,16 @@ Six characters: two digits of relics, a blank, then minutes and two digits of se
 
 ## 3. Screen
 
-Positions are in pixels across, 0 to 159, and in line pairs down the play area, 0 to 89. One line pair is two scanlines.
+Positions are in pixels across, 0 to 159, and in line pairs down the play area, 0 to 88. One line pair is two scanlines.
+
+Since M1 the play area is 89 pairs, not 90, and the status strip is at the bottom of the screen. Line 40 is a black set-up line and line 219 a black clean-up line. Decision 20.
 
 | Zone | Line pairs | Contents |
 |---|---|---|
 | Roof | 0 to 15 | Four rows of rock, four pairs each. Rows 0 and 1 solid grey, rows 2 and 3 rotten brown |
 | Cave | 16 to 75 | Open air, with the background colour darkening in bands |
 | Floor | 76 to 83 | One row of floor with gaps |
-| Pit | 84 to 89 | A band of lava or water, colour cycling |
+| Pit | 84 to 88 | A band of lava or water, colour cycling |
 
 The climber is 8 pixels wide and 10 pairs tall. Standing, the top of the sprite is at pair 66.
 
@@ -107,12 +109,17 @@ The Cave kernel from the engine spec. Two-line, with `HMOVE` on every line A.
 | Missile 1 | Drip or falling rock |
 | Playfield | Roof and floor, mirrored or repeated |
 
-Per pair, in every zone:
+As built in M1, in `src/kernel.inc` and `src/kernel2.inc`, which have the cycle plan line by line:
 
-- **Line A.** `WSYNC`, `HMOVE`, store GRP0 from the value looked up last pair. Look up player 1's graphic. Step the rope: add the slope fraction to the accumulator and pick one of two HM values by the carry. Missile enables.
-- **Line B.** `WSYNC`, store GRP1, write `HMBL`, turn the ball on or off at the rope's top and bottom pair. Write the playfield if this pair starts a roof or floor row. Look up the climber's next graphic. Background colour on band changes.
+- **Every line** strobes `HMOVE` at cycle 3, so the black bar down the left edge is even. Strobing it on line A only, as first planned, would have left a comb.
+- **Line A** writes the playfield in horizontal blank, where the zone has one, and steps the rope: `HMBL` gets the whole or the whole-plus-one value by the accumulator's carry. In the cave it also works out whether the ball is on, and looks up the creature.
+- **Line B** stores GRP1, then sets both missiles with `cpy` and `php`, with the stack pointer parked at ENAM1, then the background colour, all by cycle 25. `HMCLR` stops the next `HMOVE` moving the ball again. Then it looks up the climber for the next pair.
+- **Vertical delay** on player 0 and the ball means their stores show from the next GRP1 store. So every object changes at the start of line B, and the stores in between can come at any cycle.
+- **The rope** is stepped on every pair from the top of the screen and only switched on between its two points. The ball starts where the rope's line crosses pair 0, which may be off screen, because positions wrap. `src/rope.inc` has the arithmetic.
+- **Each zone has its own loop**, and the two halves of the kernel each start a page, so that no loop's branch crosses one.
+- **The climber and creature** are drawn with a mask: `lda (gfx),y` then `and (mask),y`, from one shared mask table of 188 bytes.
 
-On a pair that starts a roof or floor row, the three playfield stores come straight after the GRP1 and `HMBL` stores. PF0 lands by cycle 13, PF1 by 20 and PF2 by 27, each before its register starts to show.
+The creature is drawn in the cave zone only.
 
 ### The rope
 

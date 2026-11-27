@@ -130,7 +130,7 @@ Three things to know:
 
 `shared/tools/vcs.py` is the 6507 with the 151 documented opcodes, the 13-bit bus with its mirrors, the RIOT timer and ports, and a beam clock. It does not draw. Gates 3 to 5 come from it. Gate 4 also needs VSYNC on and off to land by cycle 10 of their lines, so that every emulator counts the same frame. M0 found that the original scaffold starts VSYNC later in a line, and there the harness counts 261 lines and Gopher2600 260.
 
-`shared/tools/selftest.py` checks the checkers. It builds a test ROM four ways, three of them broken on purpose: a late write, a 263-line frame, and logic that outlasts its timer. Each gate has to catch its fault. It also checks the LFSRs and `PosObject` for every x.
+`shared/tools/selftest.py` checks the checkers. It runs all 151 opcodes and compares their cycles with the 6502 data sheet. It builds a test ROM four ways, three of them broken on purpose: a late write, a 263-line frame, and logic that outlasts its timer. Each gate has to catch its fault. It also checks the LFSRs and `PosObject` for every x.
 
 ## 4. Order of trust
 

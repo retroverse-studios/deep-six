@@ -22,7 +22,12 @@
 ; SAME_PAGE checks below, so each turn is 7 cycles.
 
 VBLANK_TIM      = 43            ; 43 * 64 = 2,752 cycles, 36.2 lines
+; Overscan's timer must expire in line 261. 35 suits a kernel that starts
+; overscan within the first 20 or so cycles of line 232. A game whose
+; kernel starts it later sets its own value before including this file.
+        IFNCONST OVERSCAN_TIM
 OVERSCAN_TIM    = 35            ; 35 * 64 = 2,240 cycles, 29.5 lines
+        ENDIF
 
 ; SAME_PAGE first, last: stop the build if the two addresses are in
 ; different pages. For a loop, `last` is the address after its branch,

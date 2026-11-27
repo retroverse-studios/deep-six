@@ -81,7 +81,8 @@ As built in M0: it takes 14 bytes of RAM in all, starts at cycle 11 of the first
 ## 4. RAM conventions
 
 - `$80` is `mark` and `$81` is `variation` in every game. The hub will read them if the link in decision 3 is ever built.
-- The stack starts at `$FF`. Subroutines nest two deep at most, and no subroutine is called from inside a kernel. Reserve 6 bytes.
+- The stack starts at `$FF`. Subroutines nest two deep at most, and no subroutine is called from inside a kernel. Reserve 6 bytes. Piton nests three deep in overscan and reserves 8. Decision 20.
+- A kernel may park the stack pointer in the TIA for the `php` trick, and must put it back before any `jsr`.
 - Every game publishes a RAM map in its spec and keeps it current. The build prints bytes used.
 - Reset clears all RAM except `variation`, so that the game chosen with SELECT survives it. Rail Ghost also keeps the ghost, as its spec describes. Decision 19.
 - A kernel may reuse bytes as scratch only if the map names the overlap.
@@ -104,6 +105,8 @@ As built in M0: it takes 14 bytes of RAM in all, starts at cycle 11 of the first
 |---|---|
 | 12 | Status strip. One Text48 row, 2 blank lines above and below |
 | 180 | The game's own kernel |
+
+The strip may go at the top or the bottom. Piton puts it at the bottom, so that everything the kernel draws can be placed after the strip has moved the players. Decision 20.
 
 Title and ending screens reuse Text48 for the logo and the mark. A title logo is 48 pixels wide and costs 6 bytes per row.
 
@@ -158,7 +161,9 @@ Piton only. Also a two-line kernel, with three zones down the screen.
 | Cave | 60 | None | Hero, rope, hook, creature, drip |
 | Floor and pit | 14 | One row from 3 bytes of RAM, then a colour band | Hero |
 
-The rope is the ball. Each pair, the kernel adds an 8-bit slope fraction to an accumulator and writes one of two precomputed values to `HMBL`, depending on the carry. `HMOVE` is strobed on every line A, so the left edge has an even 8-pixel bar. All other HM registers are cleared before the kernel starts. This is how Pitfall! draws its vine. The difference is that Piton computes the slope from a division every frame, so the rope can connect any two points.
+The rope is the ball. Each pair, the kernel adds an 8-bit slope fraction to an accumulator and writes one of two precomputed values to `HMBL`, depending on the carry. `HMOVE` is strobed on every line, so the left edge has an even 8-pixel bar. Strobing it on line A only, as this spec first said, would leave a comb. All other HM registers are cleared before the kernel starts. This is how Pitfall! draws its vine. The difference is that Piton computes the slope from a division every frame, so the rope can connect any two points.
+
+As built in M1 the zones are 16, 60, 8 and 5 pairs, and the strip is at the bottom. Piton's spec, section 4, describes the kernel as built.
 
 Piton's spec has the line plan and the rope setup.
 

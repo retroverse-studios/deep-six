@@ -69,6 +69,7 @@ MNEMONICS = {n for n, _ in OPS.values()}
 OPERAND_BYTES = {"imp": 0, "acc": 0, "imm": 1, "zp": 1, "zpx": 1, "zpy": 1, "izx": 1, "izy": 1,
                  "rel": 1, "abs": 2, "abx": 2, "aby": 2, "ind": 2, "jsr": 2, "rts": 0, "rti": 0}
 _RMW = {"ASL", "ROL", "LSR", "ROR", "DEC", "INC"}
+_STACK_CYCLES = {"PHA": 3, "PHP": 3, "PLA": 4, "PLP": 4, "BRK": 7}   # implied, but not 2
 _BASE = {"imm": 2, "zp": 3, "zpx": 4, "zpy": 4, "abs": 4, "abx": 4, "aby": 4,
          "izx": 6, "izy": 5, "ind": 5, "imp": 2, "acc": 2, "rel": 2, "jsr": 6, "rts": 6, "rti": 6}
 
@@ -237,8 +238,8 @@ class Machine:
     def push(self, v):
         self.write(0x100 | self.sp, v & 0xFF)
         self.sp = (self.sp - 1) & 0xFF
-        if self.sp < self.sp_low:
-            self.sp_low = self.sp
+        if 0x80 <= self.sp < self.sp_low:      # below $80 the stack is in the TIA:
+            self.sp_low = self.sp               # a kernel's php trick, not the stack
 
     def pull(self):
         self.sp = (self.sp + 1) & 0xFF
@@ -260,6 +261,10 @@ class Machine:
             raise Stop(f"opcode ${op:02X} at ${pc0:04X} is not one of the 151 documented ones")
         name, mode = entry
         cyc = _BASE[mode]
+        if name in _STACK_CYCLES:
+            cyc = _STACK_CYCLES[name]
+        elif name == "JMP" and mode == "abs":
+            cyc = 3
         e = None
         if mode in ("imm",):
             e = self.pc
@@ -461,7 +466,7 @@ class Machine:
             self.n = r >> 7
         elif name == "TXS":
             self.sp = self.x
-            if self.started and self.sp < self.sp_low:
+            if self.started and 0x80 <= self.sp < self.sp_low:
                 self.sp_low = self.sp
         elif name == "CLC":
             self.c = 0

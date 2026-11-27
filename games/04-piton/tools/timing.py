@@ -2,20 +2,41 @@
 
 KERNELS: name -> (first label, label after the end, window table).
 Every TIA write made by an instruction between the two labels must land
-inside its register's window.
+inside its register's window. See shared/tools/windows.py.
 
-WALK: the scripted session for gates 3 and 4: (frames, inputs) pairs
-that pass through every state of the game and every change of state.
+The Cave kernel (src/kernel.inc, src/kernel2.inc) shows every object from
+the start of line B and every playfield row from the start of line A.
+GRP0 and ENABL are behind vertical delay, so when they are written in a
+pair does not show: any cycle is allowed. ENAM0 and ENAM1 are written by
+`php` with the stack pointer in the TIA.
+
+WALK: the scripted session for gates 3 and 4: (frames, inputs) pairs.
 """
-from windows import TEXT48
+from windows import ANY, HM_LATE, HMOVE_LINE_EARLY as EARLY, TEXT48
+
+OBJECTS = {
+    "WSYNC": ANY, "HMOVE": [(3, 3)],
+    "HMBL": HM_LATE, "HMCLR": HM_LATE,
+    "GRP1": EARLY, "ENAM0": EARLY, "ENAM1": EARLY,
+    "GRP0": ANY, "ENABL": ANY,
+}
+PLAYFIELD = {"COLUPF": EARLY, "PF0": EARLY, "PF1": [(1, 28)], "PF2": [(1, 33)]}
 
 KERNELS = {
     "status strip": ("Text48", "Text48End", TEXT48),
+    "roof": ("RoofA", "RoofEnd", {**OBJECTS, **PLAYFIELD}),
+    "cave": ("CaveA", "CaveEnd", {**OBJECTS, **PLAYFIELD, "COLUBK": EARLY}),
+    "floor": ("FloorA", "FloorEnd", {**OBJECTS, **PLAYFIELD, "COLUBK": EARLY}),
+    "pit": ("PitA", "PitEnd", {**OBJECTS, **PLAYFIELD, "COLUBK": EARLY}),
+    "line 219": ("PitEnd", "KernelEnd", {
+        "WSYNC": ANY, "HMOVE": [(3, 3)],
+        "COLUPF": EARLY, "COLUBK": EARLY, "GRP1": EARLY, "ENAM0": EARLY, "ENAM1": EARLY,
+        "GRP0": ANY, "ENABL": ANY, "PF0": ANY, "PF1": ANY, "PF2": ANY,
+        "VDELP0": ANY, "VDELBL": ANY, "REFP0": ANY, "REFP1": ANY}),
 }
 
-STACK_RESERVED = 6
+STACK_RESERVED = 8          # three calls deep: overscan's set-up, the rope, Div16. Decision 20
 
-# M0 has one state. The walk presses every switch, alone and together.
 WALK = [
     (120, {}),
     (1, {"select": True}), (30, {}),
@@ -30,14 +51,14 @@ WALK = [
     (1, {"reset": True}), (60, {}),
     (90, {"reset": True}),
     (30, {"reset": True, "select": True}),
+    (400, {"fire": True}),                  # a new rope every frame
     (60, {"stick": "UL", "fire": True}),
-    (3700, {}),
+    (3300, {}),
 ]
 
 
 def check_walk(run, say):
-    """Things that must be true in M0 after the walk's switch presses.
-    `say(label, ok, detail)` records a result."""
+    """M0's switch and clock checks, which M1 keeps."""
     sym = run.sym
 
     def ram(name):
@@ -53,7 +74,8 @@ def check_walk(run, say):
     say("SELECT five times: game 2", ram("variation") == 1, f"variation {ram('variation')}")
     for _ in range(30):
         r.frame(select=True)
-    say("holding SELECT for 30 frames counts once: game 3", ram("variation") == 2, f"variation {ram('variation')}")
+    say("holding SELECT for 30 frames counts once: game 3", ram("variation") == 2,
+        f"variation {ram('variation')}")
     for _ in range(130):
         r.frame()
     say("the clock counts seconds", ram("secLo") >= 0x02, f"secLo ${ram('secLo'):02X}")
