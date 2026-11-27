@@ -41,10 +41,14 @@ pictures: $(ROM)
 sweep: $(ROM)
 	$(PY) tools/rope_sweep.py $(ROM) $(SYM) --samples 200
 
+# M2: the physics model's pictures and numbers, for the author (build/model).
+model:
+	$(PY) tools/model_report.py build/model
+
 run: $(ROM)
 	stella $(ROM)
 
 clean:
 	rm -rf build
 
-.PHONY: all gates quick selftest pictures sweep run clean
+.PHONY: all gates quick selftest pictures sweep model run clean

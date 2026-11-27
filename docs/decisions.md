@@ -278,6 +278,23 @@ M1's test, `make sweep`: Gopher2600 draws 200 ropes, from vertical to 7 pixels a
 
 **The harness had three more cycle faults, all from the original tool.** It charged PHA, PHP, PLA and PLP 2 cycles, and JMP absolute 4. They are 3, 3, 4, 4 and 3. Gate 5 found the first. The self-test now runs all 151 opcodes against the data sheet's table, including branches taken and pages crossed, so a fault of this kind cannot come back unnoticed. `stellas-evolution/games/01-stella-was-alone/tools/headless.py` has the same table and has not been fixed.
 
+## 21. Piton's M2: what the physics model found
+
+**Status:** Waiting for the author. The model is `games/04-piton/tools/piton_model.py`, in the ROM's integer arithmetic. `make model` draws the pictures and writes `build/model/report.txt`.
+
+What works with the spec's numbers:
+- A free swing keeps its size to within 4.1% a minute at every rope length and every size of swing. The 33-entry sine table is good enough. A finer table and rounding to nearest gets 3.3%, for 32 more bytes, and is not needed.
+- A full swing takes 0.9 s on a 12-pair rope and 2.1 s on a 56-pair one.
+- Pumping with the swing builds a full swing from a dead hang in 5 to 7 seconds.
+- From a hanging start, a player who pumps and lets go on the forward swing can cross the M1 room. The quickest found takes 2.8 s.
+
+What does not, and needs the author:
+1. **No swing can start from the floor.** Standing hands are at pair 66 and the solid rock's underside at pair 8, 58 pairs up. The longest rope is 56, and a 45-degree throw needs 1.375 times the height. With a longer rope a straight-up throw holds, but the climber is already standing, and the spec has no rule for being tied on while standing. The implementer's recommendation: let a throw hold while you stand, so that holding up reels in and lifts you off, and walking off a ledge swings you. That needs the longest rope to be about 64 pairs and a small arctangent table, about 40 bytes. The other way is to raise the side ledges to about pair 46, so that a 45-degree throw from a ledge reaches rock.
+2. **Landing too hard is too easy.** At the spec's 3.0 pairs a frame, 16 of 28 releases from one 40-pair swing are fatal, and 58 of 195 in the crossing search. At 4.0 it is about one in ten.
+3. **Reeling in is a very strong pump.** From a 56-pair rope swinging 30 units, holding up reaches the swing limit within one swing. That may be the skill the game is about, or it may be too much. Scaling by 1/32 a pair instead of 1/16 would halve it.
+
+The model also found and fixed one fault of its own: the press that lets go of the rope also threw a new piton in the same frame.
+
 ## Open
 
 1. **Licence.** MIT for code and CC BY-NC-SA for story and manuals, as in Stella's Evolution, or something else?
