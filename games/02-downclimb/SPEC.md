@@ -1,0 +1,249 @@
+# Downclimb
+
+Deep Six No. 2. Working title: Long Fall.
+
+A cave 16 shafts wide and 16 levels deep. Somebody dug it and gave up, and their shovel is still near the bottom. Getting down is easy, because you can always let go. The game is getting back up with it. You carry a few ropes, and every rope you hang stays where you hung it.
+
+Read `docs/03-engine-spec.md` and `docs/04-verification-spec.md` first.
+
+## 1. Why this one, and what to stay clear of
+
+Vertical caves exist on the 2600. H.E.R.O. has mine shafts in 8K. Pitfall II has caverns with a coprocessor. Dwarf and CAVERN descend in 4K. None was found with a generated world you can cross in both directions where what you place stays placed.
+
+Stay clear of Pitfall! and Pitfall II in look and content: no jungle, no scorpions, no balloons, no checkpoints with crosses. Stay clear of H.E.R.O.: no helicopter pack, no dynamite, no trapped miners.
+
+The claim to earn: 256 rooms from a 12-byte hash, the player's own ropes remembered in 32 bytes, and a proof that the shovel can always be brought out.
+
+### Why this cart turns round
+
+The series goes through the world and out the far side. This is the one cart that goes down and comes back, and the story has to give it a reason.
+
+The cave is a dead end. Its bottom level is sealed. What you follow down is a ping, and deep in the cave you find it is a beacon, left beside a shovel where the diggers stopped. Pick up the shovel and the beacon goes quiet. Now you can hear the real echo, and it is back near the top, off to one side of their shaft. You carry the shovel up to it, and Undercut starts there.
+
+The rules in section 2 already work this way. The ping leads to the shovel, and once you hold it the ping leads out. Only the names changed. The author accepted this on 2026-11-27, decision 14. The wording of the story is still his.
+
+## 2. Play
+
+### Goal
+
+Find the shovel and carry it back up to the hatch. A clock counts up, and the time decides the mark.
+
+On entering a room you hear the series ping. Higher means nearer the shovel. Once you hold the shovel, the ping tracks the way out.
+
+### Controls
+
+| Input | Action |
+|---|---|
+| Left, right | Walk |
+| Up, down | Climb a ladder or a rope |
+| Fire | Jump a short gap |
+| Down, at the lip of a drop | Hang a rope and start down it |
+
+### Rooms and edges
+
+A room is one screen. It connects to the room below through its floor and to the room beside it through its right wall. What kind of connection it is comes from the room's own hash.
+
+| Floor edge | Going down | Going up |
+|---|---|---|
+| Sealed | No | No |
+| Ladder | Yes | Yes |
+| Short drop | Yes, you land safely | Only if you hung a rope here |
+| Long pitch | Only on a rope. A fall costs a life | Only if you hung a rope here |
+
+The wall edge is open or closed.
+
+A rope costs one from your coil count and stays in that room for the rest of the game. You start with a few. More coils lie in some rooms.
+
+So every short drop is a choice. Step off and save a rope, and you cannot come back this way. Hang a rope and you can, but you have one fewer for the long pitch you have not met yet.
+
+### Inside a room
+
+Four levels of ledge. Gaps to jump. One hazard at most.
+
+| Hazard | Effect |
+|---|---|
+| Bat | Patrols one level. Knocks you off a ladder or rope |
+| Drip | Falls from the roof on a timer. Costs a life |
+| Rotten ledge | Crumbles a moment after you step on it and comes back when you leave the room |
+
+Falling further than one level inside a room costs a life.
+
+### Lives, clock and the mark
+
+Three lives. Losing one puts you back where you entered the room.
+
+The mark: one pip for bringing the shovel out. One more for doing it in under ten minutes. One more for under six. One more for losing no lives.
+
+The game number sets your starting ropes to two plus the game number. Left difficulty switch picks the shovel's place: level 9 at B, level 15 at A.
+
+### Status strip
+
+Two digits of level, a blank, the rope count, a blank, and a mark that shows whether you hold the shovel. The clock is shown on the ending screen.
+
+## 3. Screen
+
+| Lines | Use |
+|---|---|
+| 12 | Status strip |
+| 176 | Four levels of 44 lines |
+| 4 | The floor edge |
+
+Each level is 18 line pairs of open space and 4 pairs of ledge. The reposition pair for the level's object hides in the first pair of the ledge above it.
+
+PF0 is the shaft wall on both sides. An open wall edge clears PF0 for one level on the right, and the room to the right clears it on the left.
+
+## 4. Kernel plan
+
+The Band kernel with four fixed bands.
+
+| Object | Use |
+|---|---|
+| Player 0 | The climber |
+| Player 1 | The object on each level: a ladder section, a bat, a coil or the shovel |
+| Ball | The rope, a vertical line on one level |
+| Missile 0 | The drip |
+| Playfield | Walls and ledges, mirrored or repeated |
+
+A ladder is a short rung pattern that the kernel repeats down the level by masking the line counter, so a ladder of any height costs four bytes of graphics.
+
+A ladder or rope through a floor edge shows in the bottom level of the upper room and in the top level of the room below.
+
+The ledge patterns come from a table of eight, two bytes each for PF1 and PF2. One hash bit picks reflect or repeat mode, which gives sixteen layouts from sixteen bytes.
+
+## 5. World
+
+A room's identity is one byte: the level in the high four bits and the shaft in the low four. There is no map and no LFSR to step. Moving down adds 16. Moving right adds 1.
+
+`Hash(room)` is a few shifts and exclusive-ors, about 12 bytes of code, and returns eight bits.
+
+| Bits | Meaning |
+|---|---|
+| 0 to 1 | Floor edge: sealed, ladder, short drop, long pitch |
+| 2 | Wall edge on the right: open or closed |
+| 3 to 5 | Ledge pattern |
+| 6 to 7 | Hazard: none, bat, drip, rotten ledge |
+
+A room finds its top edge by hashing the room above, and its left edge by hashing the room to the left. Both rooms therefore always agree about the edge between them.
+
+Level 0 has no top edge except in the start shaft, which opens to the hatch. Level 15 has a sealed floor everywhere. Shafts 0 and 15 have closed outer walls.
+
+A coil lies in any room whose hash has a set pattern in bits 3 to 7, which gives about 32 coil rooms. The coil's place among the 32 indexes a collected bit.
+
+### Finding a good world
+
+The hash has a constant in it. Different constants give different caves. `tools/find_world.py` tries constants and scores each cave.
+
+- The shovel must be reachable and returnable with three ropes, at both shovel positions.
+- There must be at least two different routes.
+- At least one route must tempt the player to step off a short drop that cannot be reversed.
+- No more than a quarter of the rooms may be unreachable.
+
+The best constant goes into the ROM. This is the same thing the makers of River Raid and Pitfall! did by hand when they picked a seed.
+
+### The proof
+
+`tools/prove_cave.py` does a search over the state of room, ropes held, ropes hung and shovel held. It proves for both shovel positions that a player who starts with three ropes can bring the shovel out, and it prints the shortest route and the fewest ropes.
+
+It also proves each room's inside is passable: every ledge that leads to an edge can be reached from every other edge, with the jump length taken from the game's own table.
+
+## 6. Game logic
+
+| Value | Start | Notes |
+|---|---|---|
+| Walk | 1 pixel a frame | |
+| Climb | 1 scanline a frame | |
+| Jump | 16 pixels across, 20 frames | Clears one ledge gap |
+| Safe fall | One level, 44 lines | |
+| Bat | 1 pixel a frame | |
+
+The climber's position inside a room is in pixels and scanlines. Only falling uses a speed, in 8.8.
+
+Hung ropes are one bit per room in 32 bytes. One bit is enough because a room has one floor edge and so one place a rope can go.
+
+## 7. RAM map
+
+| Group | Bytes | Contents |
+|---|---|---|
+| Series | 2 | `mark`, `variation` |
+| Game | 9 | Frame counter, state, lives, ropes, room, holds-shovel flag, lost-a-life flag, ping pitch, shovel room |
+| Clock | 3 | Minutes, seconds, frames |
+| Hung ropes | 32 | One bit per room |
+| Coils taken | 4 | One bit per coil room |
+| Climber | 7 | x, y, fall speed in 8.8, mode, facing, fall distance |
+| Room | 6 | The four edges, ledge pattern, hazard |
+| Levels | 12 | 4 slots of x, packed position, kind |
+| Drip | 2 | x, y |
+| Kernel scratch | 10 | Two sprite pointers, two graphics bytes, counters |
+| Sound | 4 | Effect index and timer, pattern step, ping timer |
+| Scratch | 3 | Shared temporaries |
+| **Total** | **94** | |
+| Stack | 6 | |
+| **Free** | **28** | |
+
+Text48's pointers overlap the kernel scratch and two temporaries.
+
+## 8. ROM budget
+
+| Part | Estimate | With 30 percent |
+|---|---|---|
+| Frame, reset, switches | 110 | 145 |
+| Band kernel with ledges, ladder and rope | 320 | 415 |
+| Text48, font, status | 190 | 250 |
+| Hash, room build, neighbour edges | 180 | 235 |
+| Climber: walk, climb, jump, fall, land | 300 | 390 |
+| Ropes: hang, climb, bits | 120 | 155 |
+| Hazards | 150 | 195 |
+| Compass ping | 30 | 40 |
+| Shovel, exit, clock, states, title, ending, mark | 300 | 390 |
+| Sound | 170 | 220 |
+| Sprites and ledge patterns | 95 | 125 |
+| **Total** | **1,965** | **2,560** |
+| **Free of 4,096** | **2,131** | **1,536** |
+
+## 9. Sound
+
+| Channel | Use |
+|---|---|
+| 0 | Footsteps, jump, landing, rope hung, coil, shovel, life lost |
+| 1 | The compass ping on entering a room, and a slow drip between |
+
+The compass routine is the same one Piton uses.
+
+## 10. Stretch list, in order
+
+1. Climbing frames for the ladder and the rope.
+2. A second shovel position per switch setting, picked by the right difficulty switch.
+3. Water in the lowest level's rooms that rises slowly once you hold the shovel.
+4. A bat that follows you one room.
+5. Coils shown on the ending screen as a count of ropes left.
+
+## 11. Milestones
+
+| No. | What exists at the end | Gates |
+|---|---|---|
+| M1 | Fixed Band kernel with ledges, the climber, one object per level, a rope | 1 to 6 |
+| M2 | Hash, room build, room changes in four directions | 1 to 6, 8 |
+| M3 | `find_world.py` and `prove_cave.py`, a chosen constant | 7 |
+| M4 | Walk, climb, jump, fall, ropes, coils | 1 to 8 |
+| M5 | Hazards, shovel, compass, clock, states, mark | 1 to 8 |
+| M6 | Sound, title, ending, stretch items | 1 to 8 |
+| M7 | Release candidate on hardware, manual drafted | 9, 10 |
+
+## 12. Changed from the concept
+
+| Concept said | Spec says | Why |
+|---|---|---|
+| One shaft, a reversible LFSR for up and down | A 16 by 16 grid from a hash | A single shaft has no routes to choose between, and the hash is smaller than the two LFSR steps |
+| You can climb back up and the world stays consistent | You must climb back up, and your ropes are part of the world | Going back needed a reason |
+| A hidden treasure at a depth the game hints at | A shovel, and the ping tells you how near it is | A hint the player can hear costs 30 bytes. The shovel is what Undercut digs with |
+| Ropes, ladders, acid drips and bats | Kept | |
+| Pitfall turned 90 degrees | A rope-economy game | It should be its own game, not another one rotated |
+
+The concept's single shaft is the fallback. If the grid costs more than expected, drop the wall edges and the game becomes one shaft of 16 rooms with the same rope rules.
+
+## 13. Open questions for the author
+
+1. Is a thinking game right as the second cart, between two action games?
+2. Should the clock count up, or should there be a lamp that runs down?
+3. Three starting ropes at the least. Too kind?
+4. Does the player need a map in the manual, or is drawing one part of the game?

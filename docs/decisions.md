@@ -1,0 +1,275 @@
+# Decision log
+
+The live record of what is settled and what is not. Add to it. Do not rewrite history in it.
+
+"Accepted" means the author chose it. "Proposed" means the specs assume it and the author has not yet said yes.
+
+## 1. The series is The Deep Six, and the six titles
+
+**Status:** Accepted, 2026-11-27.
+
+| No. | Title | Working title |
+|---|---|---|
+| 1 | Low Pull | Terminal Velocity |
+| 2 | Soundings | Undertow |
+| 3 | Downclimb | Long Fall |
+| 4 | Rail Ghost | Rail Ghost |
+| 5 | Undercut | Undermine |
+| 6 | Piton | Tether |
+
+Four working titles collided with existing games, three of them in the same theme. The evidence is in `01-feasibility-review.md`, section 6. No trademark search has been done.
+
+**Changed by decision 12, 2026-11-27.** Low Pull is retired and the order is new. The table above is the record of the first choice. The current one:
+
+| No. | Title | Working title |
+|---|---|---|
+| 1 | Soundings | Undertow |
+| 2 | Downclimb | Long Fall |
+| 3 | Undercut | Undermine |
+| 4 | Piton | Tether |
+| 5 | Rail Ghost | Rail Ghost |
+| 6 | Updraft, not final | Updraft |
+
+**Changed by decision 16.** Game 6 is Cloudbase. Updraft is its working title.
+
+## 2. One repository for the series
+
+**Status:** Accepted, 2026-11-27.
+
+`retroverse/deep-six/`, laid out like `stellas-evolution`: shared documents in `docs/`, one folder per game in `games/`, shared code and tools in `shared/`, the web site in `hub/`. The games share an engine library, the test tools, a manual pattern and a hub, so six separate folders would mean six copies of each.
+
+## 3. The six games are one linked descent
+
+**Status:** Accepted in outline, 2026-11-27. Details proposed.
+
+The author chose a continuous story across the manuals, a web hub with a map and browser play, and a result in each cart that sets the start of the next.
+
+Proposed details, in `02-series-bible.md`: the mark of one to four pips, the game number as the carry, `$80` and `$81` as fixed addresses, and the story beats. The story is the author's to rewrite.
+
+**Questioned by the author later on 2026-11-27:** is linking all six trying too hard? Under review. Until it is settled, do not build the carry between carts or the hub's RAM link. Two strains showed up while the specs were written. Low Pull is in the set mainly to give the story a top, and Piton runs sideways, so it needed an invented reason to sit at the bottom of a descent.
+
+**Also questioned:** Low Pull's skydiving mechanic feels done before. It has been, in 2K and in 4K. Whether to cut, swap or keep it is open.
+
+**Settled in part by decisions 12 and 13.** The story is now the trip through the world. Low Pull is cut. The carry between carts and the hub's reading of RAM are still on hold, and the specs no longer mention the carry. Each cart's game numbers stand on their own.
+
+## 4. Piton is the pilot
+
+**Status:** Accepted, 2026-11-27.
+
+No grapple game with momentum was found on the 2600 at any size, and Piton's kernel is the least risky of the three. The cost of the choice is that Piton does not exercise the Band kernel, which four of the other five games use.
+
+After decision 12 Piton is game 4, the centre of the trip. It is still the pilot.
+
+## 5. What "plain 4K" means
+
+**Status:** Proposed.
+
+4,096 bytes, no bankswitching, the console's 128 bytes of RAM, NTSC at 262 lines, one joystick, no SaveKey. Listed in `03-engine-spec.md`, section 1. It follows Stella's Evolution decision 42.
+
+## 6. Three kernels replace the original scaffold
+
+**Status:** Proposed.
+
+Band, Cave and Grid. The original scaffold did not assemble, tore sprite 1, and could show two sprites. Measured in `01-feasibility-review.md`, section 7.
+
+## 7. Documented opcodes only in version 1
+
+**Status:** Proposed.
+
+The cycle counter knows only the documented 151, and the Flashback 2 lacks some of the others. `LAX`, `SAX` and `DCP` can be allowed later by a new decision if a game is short of bytes.
+
+## 8. Every generated world is proved, and the proof is a build gate
+
+**Status:** Proposed.
+
+Each game has a tool that walks the whole generator and fails the build if any part of the world cannot be passed. It follows Stella's Evolution decisions 14 and 32.
+
+## 9. One game at a time, and say how it was made
+
+**Status:** Proposed.
+
+Announce the series when the first cart is finished and has run on a console. Space the releases. Use the disclosure wording from Stella's Evolution decision 43 everywhere. The reasons are in `01-feasibility-review.md`, section 5.
+
+**Author's note, 2026-11-27:** awards are not a goal of this project. Building one game at a time still stands, for build reasons. The timing gates stand because they are what makes a cart hold a picture on a real console.
+
+## 10. The hub talks to its emulator through three functions
+
+**Status:** Proposed, untested.
+
+Load a ROM, read a RAM byte, set a switch. Stellerator-embedded first, Javatari.js as the fallback. Nothing here has been run.
+
+Reading a RAM byte belongs to the carry, which is on hold under decision 3. Until that changes the hub needs two functions.
+
+## 11. Design changes from the concept document
+
+**Status:** Proposed. Each is explained in its game's spec under "Changed from the concept".
+
+- Soundings hides walls by colour and never blanks them, so that they can still be hit.
+- Soundings has no shooting and no lives. Oxygen is the only meter.
+- Undercut has different left and right playfield halves, moves by whole cells, and allows one thing per row.
+- Undercut turns long falls into diamonds.
+- Downclimb is a 16 by 16 grid from a hash, not one shaft from an LFSR, and the player must come back out.
+- Rail Ghost's ghost is the player's last run.
+- Piton's roof is a random walk in RAM, and rotten rock is the lower two rows.
+- Low Pull ends on a barge and is played as three jumps. Low Pull was retired by decision 12. Its spec is kept in `docs/reference/low-pull-spec.md`.
+
+## 12. Go through the world and come out the far side
+
+**Status:** Accepted by the author, 2026-11-27, as option A below with Updraft as the sixth game. It changes the order in decision 1 and replaces the story in decision 3. The notes under "Done on acceptance" say what changed in the files.
+
+The author's idea: dig all the way through the world and come out the other side, so the second half of the trip rises.
+
+What it fixes:
+
+- Piton runs sideways. At the centre of a world there is no down, so a ring of chambers is the right shape for the middle game. It no longer needs an invented reason.
+- The series ends in daylight on the far side, not at the bottom of a hole.
+- The sky can come last, as a rise. That answers the doubt about a skydiving game.
+
+Two ways to fill the six places:
+
+| Place | A: cut Low Pull, add a rise | B: keep all six |
+|---|---|---|
+| 1 | Soundings, the sea, down | Low Pull, the sky, down |
+| 2 | Downclimb, the shaft, down | Soundings, the sea, down |
+| 3 | Undercut, the rock, down | Undercut, the rock, down |
+| 4 | Piton, the centre, around | Piton, the centre, around |
+| 5 | Rail Ghost, a mine dug from the far side, out | Rail Ghost, a mine dug from the far side, out |
+| 6 | A new game, up into the far-side sky | Downclimb turned over, a shaft climbed up |
+
+What it bends: Downclimb is built around climbing back out on the ropes you hung. A through trip never goes back. In A it needs a new reason to return, or it becomes one way and loses its best idea. In B it has to be redesigned as a climb up.
+
+Place 6 in A has no design. Two ideas, each checked by one web search that found nothing like it: soaring on rising air with no engine, and rising through the far-side sea in a bubble that grows as the pressure drops. The balloon idea is dead. Sky Patrol, an unreleased Imagic game, is a balloon you cannot steer.
+
+The hub map becomes a world cut in half, with the path going in one side and out the other.
+
+**Added later on 2026-11-27.** The author asked whether it is six games or five, and whether there is a natural story.
+
+Proposed sixth game for option A, working title Updraft: Low Pull turned over. Keep the canopy and the wind bands from the Low Pull spec, drop the free fall and the ripcord, and go up. The figure launches from the far-side mine mouth and gains height only in rising air. Two more searches found no 2600 game about rising air. The nearest thing found is the hang glider in Ewok Adventure, an unreleased 1983 prototype, where the stick sets dive and climb. No spec exists and the name has not been checked.
+
+Proposed story, in three acts of two carts:
+
+1. Something answered. A survey ship's ping comes back twice. Soundings follows it down the trench to a hatch. Downclimb goes down the dry shaft under it, where someone has cut ledges and left a rope that is not old.
+2. The turn. Undercut digs past the end of the shaft. Piton breaks into the Hollow at the centre, where nothing falls. Halfway round the ring the echo is behind you. It was never coming from the centre. It was coming through it.
+3. Out. Rail Ghost rides a mine that somebody dug toward you from the far side. Updraft climbs out of it into daylight. Up there a ship is taking a sounding, and you answer it. On their chart you are the second echo.
+
+This would be a fourth ending beside the three in `02-series-bible.md`, section 3. The story is the author's to rewrite.
+
+**Done on acceptance, 2026-11-27.**
+
+- The game folders were renumbered to the new order. Low Pull's spec moved to `docs/reference/low-pull-spec.md`.
+- `02-series-bible.md` and `README.md` were rewritten. The engine, verification and handoff documents were updated where they named Low Pull or the old order.
+- `games/06-updraft/SPEC.md` was written.
+- Every sentence that tied a cart's game number to the mark from the cart before was removed from the specs.
+
+One correction to the story above. "Where nothing falls" was wrong, because Piton has gravity and a pit. The Hollow is a ring around the centre. Its roof is the outside and its pit is the middle, so down still exists and there is nowhere deeper to go. You enter and leave through the roof, and leaving is the start of the way up. The series bible has this version.
+
+A deeper search for Updraft's prior art ran before the spec was written. It found no 2600 game that climbs on rising air. It also found that Ewok Adventure is 8K and has patches that boost your height, which its designer called thermals. The search could not open AtariAge's forums or store catalogue.
+
+## 13. One world, and the feel of a modern game
+
+**Status:** The goal is the author's, stated 2026-11-27. The rules under it are proposed. No game spec has been checked against them yet.
+
+The author wants a player to feel that each cart is part of a bigger world, and wants the games polished to feel modern.
+
+This decides what the link between carts is for. It is one person, one world and one trip. It is not saved data. The carry in decision 3 stays on hold.
+
+Proposed rules:
+
+- One figure. The same small figure appears in every cart, in the same colour, and is never named on screen. In Soundings and Rail Ghost the figure rides in a vehicle.
+- The same world every time. Each cart's world comes from a fixed seed, so places can be learned, named in the manual and found on the hub map.
+- Every cart ends. The world is finite and has a last screen. No cart loops back to the start with faster enemies.
+- The last screen of one cart is the first screen of the next, with the same colours, shapes and sound.
+- Playing again takes one press and under a second.
+- Movement has weight. Where the player moves freely, speed builds and decays through a fraction byte. A game that moves by cells is exempt.
+- A press that is a few frames early or late still counts, wherever a press has to land on a moment.
+- No flicker the player has to forgive. The generator does not place two things where the kernel can draw one, and the world proof checks that.
+- The picture changes as you go. Colour follows depth, so a screenshot shows how far in you are.
+- The first part of every world teaches. Each rule appears once, alone, before it is combined with another.
+
+Each rule costs tens of bytes, not hundreds. None has been costed game by game.
+
+## 14. Downclimb keeps its return trip
+
+**Status:** Accepted, 2026-11-27. The author kept the return trip, with the shovel as its reason.
+
+A trip through the world never goes back, and Downclimb is built around going back. Making it one way would remove the ropes that stay where you hang them, which is the best idea in the game.
+
+So the return stays and the story gives it a reason. The shaft is a dead end that somebody dug and abandoned. The ping you follow down is their beacon, lying beside their shovel. Pick up the shovel and you can hear the real echo, back near the top and off to one side. You carry the shovel up, and Undercut digs from there.
+
+The rules did not change. The ping already led to the thing you fetch and then led out. The relic was renamed the shovel.
+
+The other choice is a one-way descent. It is simpler and it fits the trip better, and it costs the game its rope memory.
+
+## 15. Updraft's design
+
+**Status:** Proposed, 2026-11-27. The spec is `games/06-updraft/SPEC.md`. Decision 16 renamed the game Cloudbase, and the spec is now `games/06-cloudbase/SPEC.md`.
+
+- Lift is never drawn. The player finds it with a variometer that beeps faster in stronger lift, with the tilt of the wing, and in two of the five layers with birds.
+- The sky is 256 bands in 16 stages. Each stage has one column of rising air, and columns overlap by 6 bands so that the player has to cross from one to the next.
+- A band's contents come from a hash of its number, so the world scrolls both ways. Low Pull and Soundings only scroll one way.
+- Daylight is the only meter. A missed crossing costs time, and nothing kills the pilot.
+- The title is not settled. A browser paragliding game is already called Updraft.
+
+It claims a climb that can be flown by ear, and has a harness test for that claim, as Soundings does for its dive.
+
+## 16. The sixth game is called Cloudbase
+
+**Status:** Accepted, 2026-11-27.
+
+A browser paragliding game is already called Updraft, and about a dozen small games share the name. No game was found with the bare title Cloudbase. Cloudbase Prime is a 2017 PC shooter, and a skydiving logbook app is called Cloudbase.
+
+Cloudbase is the height where rising air turns into cloud. In the game it is at 10,600 feet, where the last layer starts.
+
+Cloud Street, Ridge Lift and Top Out were the other candidates. The check is in `01-feasibility-review.md`, section 6. No trademark search has been done.
+
+## 17. Undercut and Rail Ghost each have a finish
+
+**Status:** Accepted, 2026-11-27. The two lengths are proposed.
+
+Both specs had a world with no end. The trip needs Undercut to arrive at the Hollow and Rail Ghost to come out of the mine.
+
+- Undercut's dirt ends at row 1,000. The rows below are open and black. Dig through the last row and the digger falls into the Hollow. The fourth pip is for breaking through. Digging straight down takes about seven minutes.
+- Rail Ghost's line is 400 segments. Over the last eight, every lane's light rises to full. The second pip is for reaching daylight and replaces the one for 250 segments. A clean run takes 70 to 80 seconds.
+
+Each cost about 20 to 30 bytes in the ROM budgets. Both lengths should be tuned in the game's model with the author.
+
+Rail Ghost's ghost holds 64 junctions. Its proof tool now reports whether a 400-segment run can pass more than that.
+
+## 18. The ending
+
+**Status:** Accepted, 2026-11-27. The wording in the manuals is still the author's to write.
+
+The far side was sounding too. Each side heard the other's ping and started digging. Cloudbase ends above the cloud, where something is taking a sounding, and you answer it.
+
+The three endings it was chosen over:
+
+- It is your own first ping, still on its way.
+- It is the last expedition, which is also you.
+- Nothing is stated, and the last cart ends on the sound.
+
+What is taking the sounding above the cloud is still open.
+
+## 19. What M0 settled
+
+**Status:** Proposed by the implementer, 2026-11-27. Each is small and each changed a document.
+
+- RESET keeps `variation`. The engine spec said reset clears all RAM, which would undo SELECT every time a game starts.
+- VSYNC is raised straight after a WSYNC, and gate 4 now fails a frame whose VSYNC on or off lands after cycle 10. M0 found that the original scaffold raised it later in a line. Then the harness counted 261 lines, Gopher2600 counted 260, and the review's figure of 262 was wrong. Fixed in the review, the engine spec and the verification spec.
+- Gopher2600 is built from source. The release download is rejected by Gatekeeper and hangs. `shared/tools/get-gopher2600.sh` pins v0.57.2.
+- The status strip returns part of the way into the first line of the game's 180. Every kernel needs a setup line first anyway.
+- `make gates` runs the walk and 20 seeds of 5,000 frames, which is the 100,000 the verification spec asks for, in about a minute on 8 cores. `make quick` runs 20 seeds of 1,000.
+
+The harness in `shared/tools` is a port of Stella Was Alone's `headless.py`. The port put in one fault the original did not have: it charged accumulator shifts two extra cycles. The gates found it on the first run, because the status strip's stores came out late. `shared/tools/selftest.py` now checks that each gate fails when it should.
+
+## Open
+
+1. **Licence.** MIT for code and CC BY-NC-SA for story and manuals, as in Stella's Evolution, or something else?
+2. **The ending.** Settled by decision 18. What is above the cloud is still open.
+3. **Cartridges.** Physical carts or downloads only? Ask AtariAge whether they will carry AI-assisted games before planning any.
+4. **PAL.** No PAL build in version 1. Is one wanted later?
+5. **Units.** Fathoms going down and feet going up, or one unit?
+6. **Git.** This folder is not a repository yet.
+7. Each game spec ends with its own open questions.
+8. **Updraft's title.** Settled by decision 16: Cloudbase.
+9. **Endings for Undercut and Rail Ghost.** Settled by decision 17. The two lengths still need tuning.
+10. **The rules in decision 13.** Proposed, and not yet applied to the five older specs.

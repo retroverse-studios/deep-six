@@ -1,0 +1,28 @@
+# Gate 6 scenes for Piton. See shared/tools/scenes.py.
+# Frame numbers count from power-on in Gopher2600.
+
+# M0: the strip after three seconds, game 1, both difficulty switches at B
+[m0-strip]
+BREAK FR 200
+RUN
+
+# M0: game 4 after three presses of SELECT, left difficulty at A (Gopher2600
+# calls it PRO; B is AM), so the pip shows. The clock reads 9 at frame 600.
+[m0-game4-pip]
+BREAK FR 30
+RUN
+PANEL HOLD SELECT
+STEP FRAME
+PANEL RELEASE SELECT
+STEP FRAME
+PANEL HOLD SELECT
+STEP FRAME
+PANEL RELEASE SELECT
+STEP FRAME
+PANEL HOLD SELECT
+STEP FRAME
+PANEL RELEASE SELECT
+STEP FRAME
+PANEL SET P0PRO
+BREAK FR 600
+RUN

@@ -1,0 +1,46 @@
+# Piton. `make` builds the ROM and runs the gates that do not need a
+# person. See docs/04-verification-spec.md.
+
+ROM     := build/piton.bin
+SYM     := build/piton.sym
+LST     := build/piton.lst
+SHARED  := ../../shared
+DASM_INC := $(shell dirname $$(dirname $$(readlink -f $$(which dasm))))/machines/atari2600
+SRC     := $(wildcard src/*.asm src/*.inc) $(wildcard $(SHARED)/*.inc)
+PY      := python3
+GATES   := $(PY) $(SHARED)/tools/gates.py --rom $(ROM) --sym $(SYM) --lst $(LST) --rules tools/timing.py
+
+all: $(ROM) gates
+
+# Gate 1 is here: the ROM must be exactly 4,096 bytes.
+$(ROM): $(SRC)
+	@mkdir -p build
+	dasm src/main.asm -I$(SHARED) -I$(DASM_INC) -f3 -v0 -o$(ROM) -l$(LST) -s$(SYM)
+	@size=$$(wc -c < $(ROM)); \
+	if [ $$size -ne 4096 ]; then \
+		echo "gate 1 FAIL: ROM is $$size bytes, not 4096"; rm -f $(ROM); exit 1; \
+	fi
+
+# Gates 1 to 5, full length: 100,000 frames over 20 seeds.
+gates: $(ROM)
+	$(GATES)
+
+# The same gates over 20 seeds of 1,000 frames, for quick checks while working.
+quick: $(ROM)
+	$(GATES) --frames 1000
+
+# Checks the checkers: each gate must catch a ROM broken on purpose.
+selftest:
+	$(PY) $(SHARED)/tools/selftest.py
+
+# Gate 6: render the named scenes with Gopher2600 and compare with the approved pictures.
+pictures: $(ROM)
+	$(PY) $(SHARED)/tools/scenes.py --rom $(ROM) --scenes tools/scenes.txt --out build/scenes
+
+run: $(ROM)
+	stella $(ROM)
+
+clean:
+	rm -rf build
+
+.PHONY: all gates quick selftest pictures run clean

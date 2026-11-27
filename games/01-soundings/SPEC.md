@@ -1,0 +1,242 @@
+# Soundings
+
+Deep Six No. 1. Working title: Undertow. The first cart in the story.
+
+Take a submarine down a trench you cannot see. A ping lights the walls for a moment, row by row, and then they are gone. Oxygen is the only thing you have, and everything costs some.
+
+Read `docs/03-engine-spec.md` and `docs/04-verification-spec.md` first.
+
+## 1. Why this one, and what to stay clear of
+
+The ping is not new. Ping (A Batty Adventure), a 2013 homebrew in 4K, already reveals an invisible cave with a ping. Maze Craze flashed an invisible maze in 1980. The manual should credit Ping by name.
+
+What was not found is the rest: a submarine, an endless generated trench, one resource, five ocean zones that change how much you see, and enough sound to steer with your eyes shut.
+
+Stay clear of Seaquest and River Raid in look. No divers to rescue, no surfacing, no fuel depots, no shooting.
+
+The claim to earn: a descent that can be played by ear.
+
+## 2. Play
+
+### Goal
+
+Reach the trench floor at 6,000 fathoms. Game over when the oxygen runs out.
+
+### Controls
+
+| Input | Action |
+|---|---|
+| Left, right | Steer, with a little drift |
+| Up | Slow the descent to half |
+| Down | Double the descent |
+| Fire | Ping |
+
+### Rules
+
+- The trench walls are always there and always solid. You see them only when something lights them.
+- A ping spreads up and down from the submarine, one row every two frames. Each row it passes glows and fades over about eight frames.
+- **Oxygen is the only meter.** It drains with time. A ping costs a little. Scraping a wall drains it fast for as long as you touch. A mine takes a third of the tank. There are no lives.
+- Diving faster covers more depth per breath and leaves less time to react.
+- Air vents on the walls refill the tank. They glow faintly without a ping.
+
+Touching a wall does not kill. In a game where you cannot see the walls, instant death would be unfair, so a scrape costs oxygen and makes a noise.
+
+### The five zones
+
+| Zone | Fathoms | What you can see |
+|---|---|---|
+| Sunlight | 0 to 1,000 | The walls are faintly visible all the time. This zone teaches the game |
+| Twilight | 1,000 to 2,000 | The submarine's lamp shows the row it is in and one either side |
+| Midnight | 2,000 to 4,000 | Pings only |
+| Abyss | 4,000 to 5,000 | Pings reach half as far. More mines |
+| Hadal | 5,000 to 6,000 | The trench narrows. Eels turn toward any ping |
+
+One generated row is 5 fathoms. The whole dive is 1,200 rows: about four minutes at the normal rate, two at full dive, eight if you creep.
+
+### Things in the trench
+
+One per band, drawn with player 1.
+
+| Thing | Seen | Effect |
+|---|---|---|
+| Mine | Only when lit | Takes a third of the tank and is gone |
+| Eel | Only when lit | Swims from wall to wall. Takes a third of the tank. In the Hadal zone it speeds up toward your column after a ping |
+| Air vent | Always, faintly | Refills a quarter of the tank |
+| Jellyfish | Always | Harmless. Lights the walls of its own band |
+| Wreck | Only when lit | Bonus for the mark |
+
+### The mark
+
+One pip for reaching the floor. One more for half a tank or more left. One more for three wrecks. One more for never touching a mine.
+
+The game number is the number of spare tanks. A spare tank refills you once when you run dry. Left difficulty switch at A halves the range of every ping.
+
+### Status strip
+
+Four digits of depth in fathoms, then the oxygen as a bar two characters wide.
+
+## 3. Screen
+
+The play area is 90 line pairs.
+
+- **Wall rows** are 6 pairs tall. Fifteen are visible, plus a part row, so there are 16 row slots.
+- **Bands** are 12 pairs tall, two wall rows each. Eight band slots. The first pair of a band is its reposition pair.
+- Band boundaries sit three pairs below a wall-row boundary, so a reposition pair never falls on a pair that also changes the playfield.
+
+The submarine stays about a third of the way down the screen and the world scrolls up past it.
+
+## 4. Kernel plan
+
+The scrolling Band kernel.
+
+| Object | Use |
+|---|---|
+| Player 0 | Submarine |
+| Player 1 | The thing in each band |
+| Playfield | Trench walls and pillars, mirrored |
+| Ball or missile | Bubbles from a vent, if bytes allow |
+
+### Walls from one byte per row
+
+Each row slot is one byte: five bits of wall width, 0 to 20 columns from each edge, and three bits of pillar code for rock in the middle. The kernel turns that into PF0, PF1 and PF2 on the pair before the row starts, using the wall tables from the original scaffold, and stores the three values on the first pair of the row. This replaces the scaffold's 51-byte buffer with 16 bytes.
+
+The trench is mirrored, like River Raid's river. That matters less here than it would in a game where you can see. The player rarely has both walls lit at once.
+
+### Light is colour
+
+The kernel writes the true wall into the playfield on every row and changes only `COLUPF`. A wall drawn in the background colour is invisible and still sets the collision latch. The same goes for a mine drawn in the background colour.
+
+For each row, on the pair before it starts:
+
+1. `d` is the row's distance from the submarine's row.
+2. `b` is the ping radius minus `d`. If `b` is 0 to 7, the row's brightness is `SonarLum[b]`, an 8-byte table that rises fast and fades slowly.
+3. The zone's ambient light is a floor under that. In Twilight it applies when `d` is 0 or 1.
+4. A jellyfish in the band forces full brightness.
+5. The result is stored as that row's `COLUPF` and that band's `COLUP1`.
+
+### Collisions
+
+The hardware latches do the work. Player 0 against playfield is a scrape. Player 0 against player 1 is a mine, an eel, a vent or a wreck, depending on the kind of thing in the submarine's band.
+
+## 5. World
+
+One 16-bit LFSR step per new row.
+
+| Bits | Use |
+|---|---|
+| 0 to 1 | Wall: narrow by one column, hold, hold, or widen by one |
+| 2 to 4 | Pillar code, used only where the trench is wide enough |
+| 5 to 7 | The thing for the band, on rows that start a band |
+| 8 to 15 | Where the thing sits across the channel |
+
+Wall width is clamped by zone. The Hadal zone has a higher minimum, so the trench is narrower.
+
+### The proof
+
+`tools/prove_trench.py` walks all 65,535 rows in each zone's settings and checks:
+
+- the open channel is always at least 24 pixels wide, three times the submarine,
+- the channel never moves sideways faster than the submarine can steer at double speed,
+- a pillar never closes both sides,
+- a mine never sits in a channel too narrow to pass it.
+
+## 6. Game logic
+
+| Value | Start | Notes |
+|---|---|---|
+| Oxygen | 64 units | Drains 1 unit every 64 frames. A full tank lasts about 68 seconds with no other cost |
+| Ping cost | 2 units | |
+| Scrape | 1 unit every 4 frames | |
+| Mine or eel | 21 units | |
+| Vent | 16 units | |
+| Scroll | 1 scanline a frame | Half with the stick up, double with it down |
+| Ping reach | 8 rows | 4 in the Abyss and Hadal zones, and halved again on the hard setting |
+
+The numbers are tuned so that a vent arrives roughly every 40 seconds of steady diving. The proof tool should also report the longest gap between vents.
+
+## 7. RAM map
+
+| Group | Bytes | Contents |
+|---|---|---|
+| Series | 2 | `mark`, `variation` |
+| Game | 11 | Frame counter, state, LFSR low and high, depth low and high, oxygen, spare tanks, zone, wrecks, hit-a-mine flag |
+| Submarine | 4 | x in 8.8, sideways speed, row |
+| Scroll | 2 | Fine scroll, speed |
+| Ping | 2 | Radius, timer |
+| Wall rows | 16 | One byte each |
+| Bands | 24 | 8 slots of x, packed position, kind and flags |
+| Kernel scratch | 12 | Two sprite pointers, two graphics bytes, three playfield values, a colour, two counters |
+| Sound | 4 | Effect index and timer, tick timer, drone pitch |
+| Scratch | 3 | Shared temporaries |
+| **Total** | **80** | |
+| Stack | 6 | |
+| **Free** | **42** | |
+
+Text48's pointers overlap the kernel scratch.
+
+## 8. ROM budget
+
+| Part | Estimate | With 30 percent |
+|---|---|---|
+| Frame, reset, switches | 110 | 145 |
+| Band kernel with wall rows and row colour | 380 | 495 |
+| Text48, font, status with oxygen bar | 200 | 260 |
+| Generator and wall tables | 230 | 300 |
+| Submarine control and collisions | 160 | 210 |
+| Band things: mine, eel, vent, jellyfish, wreck | 220 | 285 |
+| Ping and brightness | 90 | 120 |
+| Oxygen, zones, depth, states, title, ending, mark | 300 | 390 |
+| Sound | 200 | 260 |
+| Sprites | 90 | 115 |
+| **Total** | **1,980** | **2,580** |
+| **Free of 4,096** | **2,116** | **1,516** |
+
+## 9. Sound
+
+Sound carries half the game.
+
+| Channel | Use |
+|---|---|
+| 0 | The ping, a two-note falling tone. Scrape. Mine. Vent. Low-oxygen alarm |
+| 1 | A tick whose rate rises as a mine in the bands below gets nearer. A low throb when an eel is within two bands. Otherwise a quiet hull drone whose pitch follows dive speed |
+
+The ping is the series sound and is reused on every cart's title screen.
+
+Test for the claim in section 1. The harness plays a full dive with the picture ignored, steering only from the audio registers and the collision latch. If a scripted player can reach the floor that way, a person can learn to.
+
+## 10. Stretch list, in order
+
+1. The second echo. At 5,900 fathoms a ping gets a reply a moment later, from below. It costs about 20 bytes. Soundings now opens the series and this is the whole story's hook, so it moved from last on this list to first.
+2. Bubbles rising from vents, drawn with the ball.
+3. An endless game on the hard setting that loops the zones with narrower walls.
+4. A wall-proximity tone, so that walls can be heard as well as mines.
+5. A second eel pattern that follows the wall.
+
+## 11. Milestones
+
+| No. | What exists at the end | Gates |
+|---|---|---|
+| M1 | Scrolling Band kernel with packed wall rows, the submarine, one thing per band | 1 to 6 |
+| M2 | Generator, the trench proof, collisions | 1 to 7 |
+| M3 | Ping, brightness, zones | 1 to 8 |
+| M4 | Oxygen, things, depth, states, mark | 1 to 8 |
+| M5 | Sound, the play-by-ear test, title, ending | 1 to 8 |
+| M6 | Release candidate on hardware, manual drafted | 9, 10 |
+
+## 12. Changed from the concept
+
+| Concept said | Spec says | Why |
+|---|---|---|
+| Write the real playfield value or zero | Always write the real value and change the colour | A zeroed wall cannot be collided with |
+| Mines and eels, vertical shooter | No shooting | Fire is the ping. One button, one idea |
+| Oxygen instead of fuel | Oxygen instead of fuel, lives and score | One meter is easier to read in the dark |
+| A 51-byte row buffer | 16 bytes, one per row | RAM for bands and things |
+| Walls flash in and fade out ring by ring | Row by row, above and below | The playfield has one colour per line, so the ring is a pair of horizontal fronts |
+| Not mentioned | Five zones and a floor at 6,000 fathoms | The dive needs a shape and the series needs a hatch to find |
+
+## 13. Open questions for the author
+
+1. Lives or no lives? The spec has none.
+2. Is a mirrored trench acceptable, given that it is mostly dark?
+3. Should a ping cost oxygen at all? Without a cost the player will hold the button.
+4. How loud should the story be? Inside the cartridges it is three sounds: the second echo here, the beacon in Downclimb, and the answered ping at the end of Cloudbase.

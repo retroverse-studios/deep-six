@@ -1,0 +1,149 @@
+#!/usr/bin/env python3
+"""Checks the checkers, and the shared routines no game uses yet.
+
+    python3 shared/tools/selftest.py
+
+1. Builds selftest.asm plain and three broken ways. The gates' running
+   checks must pass the plain ROM and catch each broken one. A gate that
+   has never failed proves nothing.
+2. NextRoom visits all 255 room seeds and comes back. PrevRoom undoes
+   NextRoom from every seed.
+3. Rand16 has period 65,535 from seed 1 and never returns zero.
+4. PosObject, for every x from 0 to 159: the RESP0 strobe and the HMP0
+   value put player 0 at x, by the rule that a player strobed at landing
+   cycle L appears at pixel 3L - 63, before HMOVE. That rule is the one
+   Text48 is built on, and gate 6 has measured it there, at x = 56 and
+   64, in Gopher2600. The full sweep on screen is Piton's M1 test.
+"""
+import os
+import subprocess
+import sys
+import tempfile
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+from vcs import Machine, Run, TIA_REG, symbols  # noqa: E402
+from gates import session, check_frames  # noqa: E402
+from windows import ANY  # noqa: E402
+
+SHARED = os.path.dirname(HERE)
+fails = []
+
+
+def say(label, ok, detail=""):
+    print(f"  {'ok  ' if ok else 'FAIL'}  {label}{(' - ' + detail) if detail else ''}")
+    if not ok:
+        fails.append(label)
+
+
+def dasm_inc():
+    real = os.path.realpath(subprocess.run(["which", "dasm"], capture_output=True, text=True).stdout.strip())
+    return os.path.join(os.path.dirname(os.path.dirname(real)), "machines", "atari2600")
+
+
+def build(tmp, define=None):
+    name = define or "plain"
+    out, sym = os.path.join(tmp, name + ".bin"), os.path.join(tmp, name + ".sym")
+    cmd = ["dasm", os.path.join(HERE, "selftest.asm"), f"-I{SHARED}", f"-I{dasm_inc()}",
+           "-f3", "-v0", f"-o{out}", f"-s{sym}"]
+    if define:
+        cmd.append(f"-D{define}=1")
+    r = subprocess.run(cmd, capture_output=True, text=True)
+    if r.returncode:
+        sys.exit(r.stdout + r.stderr)
+    return open(out, "rb").read(), symbols(sym)
+
+
+def call(m, addr, a=0, x=0, y=0, limit=100000):
+    """Run the subroutine at addr until it returns to Sentinel."""
+    sentinel = m.sym_sentinel
+    m.a, m.x, m.y = a, x, y
+    r = sentinel - 1
+    m.push(r >> 8)
+    m.push(r & 0xFF)
+    m.pc = addr
+    for _ in range(limit):
+        if m.pc == sentinel:
+            return
+        m.step()
+    raise RuntimeError(f"${addr:04X} did not return")
+
+
+def main():
+    kernels = {"test kernel": ("Kernel", "KernelEnd", {"WSYNC": ANY, "GRP0": [(1, 20)]})}
+    script = [(300, {})]
+    with tempfile.TemporaryDirectory() as tmp:
+        print("selftest: the gates catch what they are for")
+        rom, sym = build(tmp)
+        r = session(rom, sym, kernels, script)
+        say("plain ROM: 300 frames, all 262 lines, every write in its window, no overrun",
+            not r["stop"] and not r["bad_frames"] and not r["violations"] and not r["overruns"]
+            and r["kernel_writes"] > 0,
+            f"{len(r['bad_frames'])} bad frames, {len(r['violations'])} late writes, "
+            f"{len(r['overruns'])} overruns, {r['kernel_writes']} kernel writes")
+        rom_l, sym_l = build(tmp, "LATE_WRITE")
+        r = session(rom_l, sym_l, kernels, script)
+        say("LATE_WRITE: gate 5 reports GRP0 outside its window",
+            any(v[1] == "GRP0" and v[2] > 20 for v in r["violations"]),
+            str(r["violations"][:1]))
+        rom_f, sym_f = build(tmp, "LONG_FRAME")
+        r = session(rom_f, sym_f, kernels, script)
+        say("LONG_FRAME: gate 4 reports frames of 263 lines",
+            any(b[1] == 263 for b in r["bad_frames"]), str(r["bad_frames"][:1]))
+        rom_o, sym_o = build(tmp, "OVERRUN")
+        r = session(rom_o, sym_o, kernels, script)
+        say("OVERRUN: gate 5 reports logic past the timer", bool(r["overruns"]), str(r["overruns"][:1]))
+
+        print("selftest: rand.inc")
+        m = Machine(rom)
+        m.sym_sentinel = sym["Sentinel"]
+        seed_addr = sym["roomSeed"] & 0x7F
+        seen, s = [], 1
+        m.ram[seed_addr] = 1
+        for _ in range(255):
+            call(m, sym["NextRoom"])
+            seen.append(m.ram[seed_addr])
+        say("NextRoom visits all 255 non-zero seeds and returns to 1",
+            len(set(seen)) == 255 and seen[-1] == 1 and 0 not in seen)
+        bad = []
+        for s in range(1, 256):
+            m.ram[seed_addr] = s
+            call(m, sym["NextRoom"])
+            call(m, sym["PrevRoom"])
+            if m.ram[seed_addr] != s:
+                bad.append(s)
+        say("PrevRoom undoes NextRoom from every seed", not bad, f"fails from {bad[:5]}")
+        lo, hi = sym["randLo"] & 0x7F, sym["randHi"] & 0x7F
+        m.ram[lo], m.ram[hi] = 1, 0
+        period, zero = None, False
+        for k in range(1, 65537):
+            call(m, sym["Rand16"])
+            v = m.ram[lo] | m.ram[hi] << 8
+            zero |= v == 0
+            if v == 1:
+                period = k
+                break
+        say("Rand16 from 1 has period 65,535 and never reaches 0", period == 65535 and not zero,
+            f"period {period}")
+
+        print("selftest: pos.inc")
+        bad = []
+        for x in range(160):
+            m = Machine(rom)
+            m.sym_sentinel = sym["Sentinel"]
+            m.logging = True
+            call(m, sym["PosObject"], a=x, x=0)
+            resp = [w for w in m.writes if w[2] == TIA_REG["RESP0"]]
+            hm = [w for w in m.writes if w[2] == TIA_REG["HMP0"]]
+            landing, shift = resp[-1][1], hm[-1][3] >> 4
+            left = shift - 16 if shift >= 8 else shift
+            if 3 * landing - 63 - left != x:
+                bad.append((x, landing, left))
+        say("PosObject puts player 0 at every x from 0 to 159", not bad,
+            "; ".join(f"x {x}: RESP0 at {L}, HM {h:+d}" for x, L, h in bad[:4]))
+    print(f"selftest: {'all pass' if not fails else str(len(fails)) + ' FAILED'}")
+    sys.exit(1 if fails else 0)
+
+
+if __name__ == "__main__":
+    main()
