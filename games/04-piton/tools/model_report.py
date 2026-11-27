@@ -8,7 +8,8 @@ Writes:
   pump.png        how long pumping takes to build a swing from a dead hang
   reel.png        reeling in during a swing: the rope shortens, the swing speeds up
   release.png     where you fly when you let go at each moment of one swing
-  crossing.png    one way across the M1 room, found by search
+  reelpump.png    pumping by reeling in at the bottom and out at the ends
+  crossing.png    one way across the M1 room from the floor, found by search
   report.txt      the numbers behind them
 """
 import math
@@ -31,6 +32,8 @@ def note(text):
 
 
 def swing(L, amp, frames, room, pump=None, stick=lambda s: ""):
+    """A swing on its own: the M1 room's roof, no floor to touch down on."""
+    room = pm.Room(roof=room.roof, floor=[False] * 160)
     s = pm.State(mode=pm.ROPE, ax=80, ay=8, L=L, angle=amp << 8)
     pm.place_on_rope(s)
     out = []
@@ -74,7 +77,7 @@ def main():
     # ---- 1. a free swing over a minute ---------------------------------
     fig, axs = plt.subplots(1, 2, figsize=(11, 4))
     note("Free swing, one minute, no input. Change in swing size, and period:")
-    for L in (12, 24, 40, 56):
+    for L in (12, 24, 40, 56, 64):
         for amp in (16, 40, 56):
             tr = swing(L, amp, 3600, room)
             pk = peaks(tr)
@@ -85,7 +88,7 @@ def main():
             if amp == 40:
                 axs[0].plot([i / 60 for i, _ in pk], [v for _, v in pk], label=f"rope {L}")
         theory = 2 * math.pi * math.sqrt(L / (pm.G / 256))
-    Ls = list(range(12, 57, 4))
+    Ls = list(range(12, pm.L_MAX + 1, 4))
     for amp in (16, 40):
         pers = []
         for L in Ls:
@@ -106,7 +109,7 @@ def main():
     fig, ax = plt.subplots(figsize=(7, 4))
     note("\nPumping from a dead hang, pushing the way the swing is going:")
     with_motion = lambda s: ("R" if s.w > 0 else "L") if s.w != 0 else "R"   # noqa: E731
-    for L in (24, 40, 56):
+    for L in (24, 40, 56, 64):
         tr = swing(L, 0, 900, room, stick=with_motion)
         ax.plot([i / 60 for i in range(len(tr))], [abs(a) for a, *_ in tr], label=f"rope {L}", lw=0.8)
         t40 = next((i for i, (a, *_) in enumerate(tr) if abs(a) >= 40), None)
@@ -135,6 +138,33 @@ def main():
     pk = peaks(tr)
     note(f"\nReeling in from 56 pairs at 30 units: the rope is {tr[-1][1]} pairs after 4 s; "
          f"the swing's turning points go {', '.join(f'{v:.0f}' for _, v in pk[:6])} units")
+
+    # ---- 3b. pumping by reeling, the way a child pumps a swing ---------
+    # Reel in near the bottom, pay out at the turning points. Timing is the
+    # whole of it: reel at the wrong moments and the swing does not grow.
+    fig, ax = plt.subplots(figsize=(7, 4))
+    note("\nPumping by reeling: up within 8 units of the bottom, down while the swing turns "
+         "(angular speed under 0.5), from a swing of 8 units:")
+    def reel_pump(s):
+        return "U" if abs(s.angle >> 8) < 8 else "D" if abs(s.w) < 0x80 else ""
+    def both(s):
+        return reel_pump(s) + with_motion(s)
+    for L in (40, 56):
+        for name, rule, ls in (("reeling", reel_pump, "-"), ("left and right", with_motion, ":"),
+                               ("both", both, "--")):
+            tr = swing(L, 8, 900, room, stick=rule)
+            if L == 56:
+                ax.plot([i / 60 for i in range(len(tr))], [abs(a) for a, *_ in tr], ls=ls, lw=1,
+                        label=name)
+            t40 = next((i for i, (a, *_) in enumerate(tr) if abs(a) >= 40), None)
+            note(f"  rope {L}, {name}: 40 units after {t40 / 60 if t40 else float('nan'):.1f} s")
+    ax.axhline(pm.ANGLE_MAX, color="k", ls="--", lw=0.8)
+    ax.set(title="Building a swing on a 56-pair rope, three ways", xlabel="seconds",
+           ylabel="angle (units, 64 = level)", xlim=(0, 8))
+    ax.legend(fontsize=8)
+    ax.grid(alpha=0.3)
+    fig.tight_layout()
+    fig.savefig(f"{out}/reelpump.png", dpi=110)
 
     # ---- 4. letting go at each moment of a swing -----------------------
     fig, ax = plt.subplots(figsize=(7, 4.6))
@@ -166,54 +196,69 @@ def main():
     fig.tight_layout()
     fig.savefig(f"{out}/release.png", dpi=110)
 
-    # ---- 5. a crossing from a rope, found by search --------------------
-    # From the floor no throw can start a swing with the spec's numbers: see
-    # the note at the end. So this starts hanging still from a piton 60
-    # pixels in, on a 48-pair rope, as if the first throw had been made. The
-    # player pumps the way the swing is going and lets go on a forward swing.
-    best, tally = None, {}
-    for pump in (60, 120, 180, 240, 360):
-        for rel in range(-20, 57, 2):
-            r3 = pm.Room.m1()
-            s = pm.State(mode=pm.ROPE, ax=60, ay=8, L=48)
-            pm.place_on_rope(s)
-            path = []
-            let_go = False
-            for f in range(pump + 700):
-                if f >= pump and not let_go and s.w > 0 and s.angle >= rel << 8:
-                    pm.step(s, r3, "", True)
-                    let_go = True
+    # ---- 5. a crossing from the floor, found by search ------------------
+    # Stand on the left ledge, throw straight up, hold up to climb for a
+    # while, then pump the way the swing is going and let go on a forward
+    # swing. The search tries where to stand, how long to climb, how long to
+    # pump and when to let go.
+    def run(x0, climb, pump, rel, keep=False):
+        r = pm.Room.m1()
+        s = pm.State(x=x0 << 8)
+        pm.step(s, r, "U", True)
+        path, t, let_go, f = [], None, False, 0
+        while f < 1500:
+            f += 1
+            if s.mode == pm.GROUND and t is None:
+                pm.step(s, r, "")
+            else:
+                if t is None:
+                    t = f
+                k = f - t
+                if k < climb:
+                    stick, fire = "U", False
+                elif k < climb + pump or let_go:
+                    stick, fire = ("" if let_go else ("R" if s.w >= 0 else "L")), False
                 else:
-                    pm.step(s, r3, "" if let_go else ("R" if s.w >= 0 else "L"))
+                    if s.mode == pm.ROPE and s.w > 0 and s.angle >= rel << 8:
+                        stick, fire, let_go = "", True, True
+                    else:
+                        stick, fire = ("R" if s.w >= 0 else "L"), False
+                pm.step(s, r, stick, fire)
+            if keep:
                 path.append((s.x / 256, s.y / 256, s.mode))
-                if let_go and (s.mode in (pm.DEAD, pm.GROUND) or not 0 <= s.x >> 8 < 160):
-                    break
-            how = ("out right" if s.x >> 8 >= 160 else "splat" if "landed" in s.died else "pit"
-                   if s.mode == pm.DEAD else "stood right" if s.x >> 8 >= 104 else "stood left")
-            tally[how] = tally.get(how, 0) + 1
-            if how in ("out right", "stood right") and (best is None or len(path) < len(best[0])):
-                best = (path, pump, rel, how)
-    note("\nFrom a dead hang on a 48-pair rope 60 pixels in, pumping with the swing and letting go on a "
-         "forward swing at angles from -20 to 56: " + ", ".join(f"{v} {k}" for k, v in sorted(tally.items())))
+            if let_go and (s.mode in (pm.DEAD, pm.GROUND) or not 0 <= s.x >> 8 < 160):
+                break
+            if s.mode == pm.DEAD:
+                break
+        how = ("out right" if s.x >> 8 >= 160 else "splat" if "landed" in s.died else "pit"
+               if s.mode == pm.DEAD else "stood right" if s.x >> 8 >= 104 and s.mode == pm.GROUND
+               else "never let go" if not let_go else "stood left")
+        return how, f, path
+
+    best, tally = None, {}
+    for x0 in range(20, 56, 5):
+        for climb in (0, 10, 20, 30):
+            for pump in (0, 60, 120, 240):
+                for rel in range(0, 57, 4):
+                    how, f, _ = run(x0, climb, pump, rel)
+                    tally[how] = tally.get(how, 0) + 1
+                    if how in ("out right", "stood right") and (best is None or f < best[0]):
+                        best = (f, x0, climb, pump, rel, how)
+    note("\nFrom standing on the left ledge: throw straight up, climb, pump with the swing, let go on a "
+         "forward swing. " + ", ".join(f"{v} {k}" for k, v in sorted(tally.items())))
     fig, ax = plt.subplots(figsize=(7, 4.6))
-    draw_room(ax, pm.Room.m1(), "The quickest way across from a dead hang, found by search.\n"
-              "Blue: on the rope. Orange: in the air")
+    draw_room(ax, pm.Room.m1(), "The quickest way across from the floor, found by search.\n"
+              "Green: standing. Blue: on the rope. Orange: in the air")
     if best:
-        path, pump, rel, how = best
-        cols = {pm.GROUND: "#2a2", pm.AIR: "#d80", pm.ROPE: "#36c", pm.DEAD: "#d22"}
-        start = max(0, len(path) - 160)
-        for (x0, y0, m0), (x1, y1, _) in zip(path[start:], path[start + 1:]):
-            ax.plot([x0, x1], [y0, y1], color=cols[m0], lw=1.2)
-        ax.plot([60], [8], "ko", ms=3)
-        note(f"  quickest: pump {pump} frames, let go at {rel} units: {how}, "
-             f"{len(path)} frames ({len(path) / 60:.1f} s) from the dead hang")
+        f, x0, climb, pump, rel, how = best
+        _, _, path = run(x0, climb, pump, rel, keep=True)
+        cols = {pm.GROUND: "#2a2", pm.TIED: "#2a2", pm.AIR: "#d80", pm.ROPE: "#36c", pm.DEAD: "#d22"}
+        for (x0_, y0, m0), (x1, y1, _) in zip(path, path[1:]):
+            ax.plot([x0_, x1], [y0, y1], color=cols[m0], lw=1.2)
+        note(f"  quickest: stand at x {x0}, climb {climb} frames, pump {pump}, let go at {rel} units: "
+             f"{how}, {f} frames ({f / 60:.1f} s) from the throw")
     fig.tight_layout()
     fig.savefig(f"{out}/crossing.png", dpi=110)
-
-    note("\nFrom the floor, with the spec's numbers, no throw can start a swing. Standing hands are at "
-         "pair 66 and the solid rock's underside at pair 8: 58 pairs, more than the longest rope (56), and a "
-         "45-degree throw needs 1.375 times that. With a longer rope a straight-up throw holds, but the "
-         "climber is standing already, and the spec has no rule for being tied on while standing.")
 
     open(f"{out}/report.txt", "w").write("\n".join(LINES) + "\n")
 

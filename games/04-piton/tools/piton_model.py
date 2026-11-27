@@ -13,7 +13,7 @@ Units
   y        line pairs down the play area, 8.8. Pair 0 is the top
   angle    256 units to the turn, 8.8. 0 is straight down, + is to the right
   w        angle units a frame, 8.8
-  L        rope length in pairs, a whole number, 12 to 56
+  L        rope length in pairs, a whole number, 12 to 64
 One pixel counts as one pair (SPEC.md, section 3).
 
 The climber's position is the hands: the top row of the sprite. The feet
@@ -28,9 +28,9 @@ from dataclasses import dataclass, field
 G = 0x002C              # gravity, pairs a frame a frame
 WALK = 0x0100           # pixels a frame
 HOOK = 0x0300           # the piton's speed, on each axis
-SPLAT = 0x0300          # landing faster than this, pairs a frame, costs a life
+SPLAT = 0x0400          # landing faster than this, pairs a frame, costs a life (author, decision 22)
 PUMP = 0x0004           # added to w each frame the stick is held
-L_MIN, L_MAX = 12, 56   # whole pairs
+L_MIN, L_MAX = 12, 64   # whole pairs. 64 so a straight-up throw from the floor reaches rock (decision 22)
 ANGLE_MAX = 56          # whole angle units either side of straight down
 REEL_EVERY = 2          # frames per pair of reeling
 
@@ -44,6 +44,12 @@ ROOF_ROWS = 4           # rows of 4 pairs; 0 and 1 solid, 2 and 3 rotten
 SIN = [round(127 * math.sin(2 * math.pi * 2 * i / 256)) for i in range(33)]
 # KTab, every fourth length: 1794 / L, for L = 12, 16, ... 56, index L >> 2.
 KTAB = {L >> 2: 1794 // L for L in range(12, 81, 4)}   # up to 80, so L_MAX can be tried longer
+# Arctangent, 33 entries: ATAN[r] = atan(r / 32) in angle units, for the
+# angle of a rope from the climber's offset to the anchor. Index with
+# 32 |dx| / dy, from Div16, limited to 32 (45 degrees). Standing under a
+# roof no lower than pair 4, with a 64-pair rope, the angle is under 40
+# degrees, so the limit is never reached from the floor.
+ATAN = [round(math.atan(r / 32) * 128 / math.pi) for r in range(33)]
 
 
 def sin_u(angle):
@@ -122,7 +128,9 @@ class Room:
 # ---------------------------------------------------------------------
 # The climber.
 # ---------------------------------------------------------------------
-GROUND, AIR, ROPE, DEAD = "ground", "air", "rope", "dead"
+# TIED: standing on the floor with the rope held. Walking pays it out,
+# up reels it in and lifts you off, walking off a ledge swings you.
+GROUND, AIR, ROPE, TIED, DEAD = "ground", "air", "rope", "tied", "dead"
 
 
 @dataclass
@@ -147,6 +155,29 @@ class State:
         return self.x >> 8, self.y >> 8
 
 
+def rope_len(dx, dy):
+    """Rope from the hands to the anchor: the larger offset plus 3/8 of the
+    smaller, two shifts and two adds. Within 7% of the true length."""
+    a, b = max(abs(dx), abs(dy)), min(abs(dx), abs(dy))
+    return a + (b >> 2) + (b >> 3)
+
+
+def rope_angle(dx, dy):
+    """The angle of a rope hanging from the anchor to an offset dx, dy."""
+    r = min(32, (32 * abs(dx)) // max(dy, 1))
+    return (ATAN[r] if dx >= 0 else -ATAN[r]) << 8
+
+
+def to_rope(s):
+    """From standing tied on to swinging: the angle from where the climber
+    is, the rope as long as it is, the walking speed as angular speed."""
+    hx, hy = s.hands()
+    s.angle = rope_angle(hx - s.ax, hy - s.ay)
+    s.w = (s.vx * 41) // s.L
+    s.mode = ROPE
+    place_on_rope(s)
+
+
 def place_on_rope(s):
     s.x = (s.ax << 8) + 2 * s.L * sin_u(s.angle)      # L * 127 sin / 128, in 8.8
     s.y = (s.ay << 8) + 2 * s.L * cos_u(s.angle)
@@ -164,6 +195,11 @@ def release(s):
 def attach(s, px, py, dx):
     """The piton holds at (px, py), whole pixels and pairs."""
     s.ax, s.ay = px, py
+    if s.mode == GROUND:                              # standing: tied on, still standing
+        hx, hy = s.hands()
+        s.L = max(L_MIN, min(L_MAX, rope_len(hx - px, hy - py)))
+        s.mode = TIED
+        return
     d = max((s.y >> 8) - py, 0)
     L = d if dx == 0 else d + (d >> 2) + (d >> 3)    # times 1.375 for a throw at 45 degrees
     s.L = max(L_MIN, min(L_MAX, L))
@@ -225,9 +261,34 @@ def step(s, room, stick="", fire=False):
                 s.w = -asr(s.w, 1)
             place_on_rope(s)
             if (s.y >> 8) + HEIGHT >= FLOOR_TOP and room.floor_at((s.x >> 8)):
-                s.mode, s.vx, s.vy = GROUND, 0, 0              # feet on the floor: stand
+                s.mode, s.vx, s.vy = TIED, 0, 0                # feet on the floor: stand, rope still held
                 s.y = (FLOOR_TOP - HEIGHT) << 8
             return
+
+    if s.mode == TIED:
+        if press:
+            s.mode = GROUND             # fire lets go of the rope
+            return
+        old = s.x
+        s.vx = 0
+        if "L" in stick:
+            s.x -= WALK
+            s.facing, s.vx = -1, -WALK
+        elif "R" in stick:
+            s.x += WALK
+            s.facing, s.vx = 1, WALK
+        hx, hy = s.hands()
+        need = rope_len(hx - s.ax, hy - s.ay)
+        if need > L_MAX:
+            s.x, s.vx = old, 0          # the rope is out: it holds you back
+        else:
+            s.L = max(L_MIN, need)      # walking pays the rope out, or takes it in
+        if not room.floor_at(s.x >> 8):
+            to_rope(s)                  # walked off the ledge: swing
+        elif "U" in stick and s.frame % REEL_EVERY == 0 and s.L > L_MIN:
+            s.L -= 1                    # reeling in lifts you off the floor
+            to_rope(s)
+        return
 
     if s.mode == GROUND:
         if "L" in stick:

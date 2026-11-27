@@ -280,7 +280,7 @@ M1's test, `make sweep`: Gopher2600 draws 200 ropes, from vertical to 7 pixels a
 
 ## 21. Piton's M2: what the physics model found
 
-**Status:** Waiting for the author. The model is `games/04-piton/tools/piton_model.py`, in the ROM's integer arithmetic. `make model` draws the pictures and writes `build/model/report.txt`.
+**Status:** Answered by the author, decision 22. The model is `games/04-piton/tools/piton_model.py`, in the ROM's integer arithmetic. `make model` draws the pictures and writes `build/model/report.txt`.
 
 What works with the spec's numbers:
 - A free swing keeps its size to within 4.1% a minute at every rope length and every size of swing. The 33-entry sine table is good enough. A finer table and rounding to nearest gets 3.3%, for 32 more bytes, and is not needed.
@@ -294,6 +294,23 @@ What does not, and needs the author:
 3. **Reeling in is a very strong pump.** From a 56-pair rope swinging 30 units, holding up reaches the swing limit within one swing. That may be the skill the game is about, or it may be too much. Scaling by 1/32 a pair instead of 1/16 would halve it.
 
 The model also found and fixed one fault of its own: the press that lets go of the rope also threw a new piton in the same frame.
+
+## 22. Piton: starting from the floor, landing, and climbing the rope
+
+**Status:** Settled by the author, 2026-11-28, on decision 21's three points.
+
+1. **A throw holds while you stand.** The author took the recommendation. Standing tied on is a new state: walking pays the rope out, up climbs and lifts you off, walking off a ledge swings you, and fire lets go. The longest rope is 64 pairs, so a straight-up throw from the floor reaches the solid rock. The implementer added one rule of their own: swinging down onto floor leaves you standing tied on, so the rope is never lost by accident and fire is the only way to let go.
+2. **Landing limit raised to 4.0 pairs a frame.** In the M2 pictures no release from the 40-pair swing is fatal now, against 16 of 28 at 3.0. In the crossing search, 76 of 1,920 attempts are. That may now be too forgiving. Play in M3 will tell, and 3.5 is the step back if so.
+3. **Reeling stays at full strength, as the skill.** The author asked whether a player would find it. The model shows reeling only helps with the right timing: climb within 8 units of the bottom and slide down at the turning points. Done that way, on a 56-pair rope it builds a 40-unit swing in 5.2 s, against 2.9 s for left and right and 2.4 s for both. Done at the wrong moments it does nothing. How a player finds it:
+   - Up on a rope means climb. Everyone tries it in the first minute, and a shorter rope visibly swings faster. The controls call it climbing, not reeling.
+   - It is how a child pumps a playground swing: stand at the bottom, sit back at the ends. Many players already know the rhythm.
+   - The rope's creak rises in pitch with the swing's speed (SPEC.md, section 9), so a player hears a good rhythm working.
+   - Left and right always work, so nobody is stuck before finding it. The room proof in M4 should prove the first rooms crossable with left and right alone, and leave reeling for the wider gaps later.
+   - The manual says it in one line: climb as you pass the bottom, slide down at the ends.
+
+With the new numbers, the quickest crossing of the M1 room from the floor, found by search, takes 2.8 s: throw straight up at the ledge's edge, walk off, swing back, pump once, let go on the forward swing.
+
+Cost in the ROM, estimated: the arctangent table (33 bytes), two more `KTab` entries, and about 60 bytes for the new state. RAM: none.
 
 ## Open
 

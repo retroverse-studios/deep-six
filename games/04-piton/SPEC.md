@@ -28,21 +28,25 @@ On entering any chamber you hear the series ping. The higher its pitch, the clos
 
 ### Controls
 
-| Input | On the ground | In the air | On the rope |
-|---|---|---|---|
-| Left, right | Walk | Nothing | Pump the swing |
-| Up | Aim straight up | Aim straight up | Reel in |
-| Down | Nothing | Nothing | Pay out |
-| Fire | Throw the piton | Throw the piton | Let go |
+| Input | On the ground | Standing, tied on | In the air | On the rope |
+|---|---|---|---|---|
+| Left, right | Walk | Walk, paying out rope | Nothing | Pump the swing |
+| Up | Aim straight up | Climb: lifts you off the floor | Aim straight up | Climb (reel in) |
+| Down | Nothing | Nothing | Nothing | Slide down (pay out) |
+| Fire | Throw the piton | Let go of the rope | Throw the piton | Let go |
 
 The piton flies up and forward at 45 degrees in the direction you face, or straight up while the stick is held up.
+
+The game calls reeling *climbing*, because that is what up on a rope means to anyone holding a stick.
 
 ### Rules
 
 - You can walk. You cannot jump. A gap in the floor can only be crossed on the rope.
 - The piton holds in solid rock, which is the upper two rows of the roof. The lower two rows are rotten. A piton that hits rotten rock breaks a piece off, the piece falls, and the piton carries on upward.
 - Where the roof has a chimney, there is nothing for the piton to hit. It flies off the top and comes back.
-- On the rope you are a pendulum. Left and right add a little push. Reeling in makes you swing faster, the way a skater's spin speeds up. Paying out slows you.
+- A piton that holds while you stand leaves you standing, tied on. Walk and the rope pays out, up to its full length, and then it holds you back. Climb and you lift off the floor and hang. Walk off a ledge and you swing.
+- On the rope you are a pendulum. Left and right add a little push. Climbing makes you swing faster, the way a skater's spin speeds up. Sliding down slows you. Climb as you pass the bottom and slide down at the ends, as you would pump a playground swing, and the swing grows. That is the skill to master: on its own it builds a swing more slowly than left and right, but with them it is the quickest way.
+- Swing down onto floor and you stand, still tied on. Only fire lets go of the rope.
 - Let go and you fly with the speed and direction you had. You can throw again in mid-air.
 - Leave a chamber by either side. The rope lets go at the edge, and you arrive in the next chamber with the speed you left with.
 - Land on floor at a sane speed and you are walking. Land too hard, or miss the floor, and you lose a life.
@@ -173,9 +177,9 @@ All positions and speeds are 8.8 fixed point. Angles are in units of 256 to the 
 | `G` | `$002C` | Gravity in pairs per frame squared, used for falling and swinging alike |
 | `WALK` | 1.0 | Pixels per frame |
 | `HOOK` | 3.0 | Piton speed, per axis |
-| `SPLAT` | 3.0 | Landing faster than this, in pairs per frame, costs a life |
+| `SPLAT` | 4.0 | Landing faster than this, in pairs per frame, costs a life. 3.0 killed 16 of 28 releases from an ordinary swing (decision 21) |
 | `PUMP` | `$0004` | Added to angular speed per frame while the stick is held |
-| `L` range | 12 to 56 | Rope length in pairs |
+| `L` range | 12 to 64 | Rope length in pairs. 64 so a straight-up throw from the floor reaches the solid rock (decision 22) |
 
 **On the rope.** State is the anchor, the length `L`, the angle and the angular speed.
 
@@ -183,6 +187,7 @@ All positions and speeds are 8.8 fixed point. Angles are in units of 256 to the 
 - Angle gains angular speed.
 - Position is the anchor plus `L * sin` across and `L * cos` down.
 - Reeling changes `L` by one pair every second frame and scales angular speed by one sixteenth the other way.
+- Standing tied on, `L` is the distance to the anchor: the larger of the two offsets plus three eighths of the smaller, which is within 7 percent. Lifting off, walking off a ledge or being swung there sets the angle from a 33-byte arctangent table, indexed by `32 * |dx| / dy`, and turns walking speed into angular speed as a throw does.
 - Hitting the roof reverses and halves the angular speed.
 
 That is three multiplies a frame. The sine comes from a 33-byte quarter-wave table.
@@ -227,17 +232,17 @@ Estimates. The right-hand column adds 30 percent, because first estimates of 650
 | Cave kernel | 300 | 390 |
 | Text48, font, status | 190 | 250 |
 | Room build, roof walk, floor | 160 | 210 |
-| Walking, falling, landing | 180 | 235 |
+| Walking, falling, landing, standing tied on | 210 | 275 |
 | Swing, reel, release | 220 | 285 |
-| Multiply, divide, sine table, `KTab` | 110 | 145 |
+| Multiply, divide, sine, arctangent, `KTab` | 145 | 190 |
 | Piton throw and attach | 110 | 145 |
 | Bat, drip, falling rock | 150 | 195 |
 | States, clock, lives, relics, title, ending | 250 | 325 |
 | Compass ping and mark | 55 | 70 |
 | Sound driver and data | 180 | 235 |
 | Sprites and logo | 100 | 130 |
-| **Total** | **2,115** | **2,760** |
-| **Free of 4,096** | **1,981** | **1,336** |
+| **Total** | **2,180** | **2,845** |
+| **Free of 4,096** | **1,916** | **1,251** |
 
 Piton has room. That is another reason it goes first. Spend the room on the stretch list in order, and stop when 32 bytes are left.
 
@@ -292,4 +297,4 @@ M2 goes to the author before any swing code is written in assembly. If the swing
 1. Is the clock right, or should the Hollow be untimed with the mark based on relics and lives?
 2. Should a bat cost a life?
 3. Does the echo's chamber need its own look, or is a void with a rail end hanging over it enough?
-4. Pumping with left and right is not how a real rope works. Reeling is. Keep both, or reeling only on the hard setting?
+4. Settled by decision 22: keep both. Climbing at the right moments is the skill, left and right the easy way in.
