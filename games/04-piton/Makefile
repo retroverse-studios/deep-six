@@ -11,7 +11,7 @@ DASM    = dasm src/main.asm -Isrc -I$(SHARED) -I$(DASM_INC) -f3 -v0
 PY      := python3
 GATES   := $(PY) $(SHARED)/tools/gates.py --rom $(ROM) --sym $(SYM) --lst $(LST) --rules tools/timing.py
 
-all: $(ROM) gates gate8
+all: $(ROM) gates proof gate8
 
 # The ROM's constants and tables come from the physics model.
 src/tables.inc: tools/piton_model.py tools/make_tables.py
@@ -52,8 +52,16 @@ pictures: $(ROM) build/ropetest.bin
 sweep: build/ropetest.bin
 	$(PY) tools/rope_sweep.py build/ropetest.bin build/ropetest.sym --samples 200
 
-# Gate 8: the ROM against the physics model, frame by frame.
-gate8: $(ROM)
+# Gate 7: every room crossed both ways on the model. Its crossings are
+# replayed on the ROM by gate 8.
+proof: build/proof.json
+build/proof.json: tools/piton_model.py tools/prove_rooms.py
+	@mkdir -p build
+	$(PY) tools/prove_rooms.py $@ || (mv $@ build/proof-failed.json; exit 1)
+
+# Gate 8: the ROM against the physics model, frame by frame, and gate 7's
+# crossings replayed on the ROM.
+gate8: $(ROM) build/proof.json
 	$(PY) tools/gate8.py $(ROM) $(SYM)
 
 # M2: the physics model's pictures and numbers, for the author (build/model).
@@ -66,4 +74,4 @@ run: $(ROM)
 clean:
 	rm -rf build
 
-.PHONY: all gates gate8 quick selftest pictures sweep model run clean
+.PHONY: all gates proof gate8 quick selftest pictures sweep model run clean

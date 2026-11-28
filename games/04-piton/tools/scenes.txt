@@ -1,85 +1,92 @@
 # Gate 6 scenes for Piton. See shared/tools/scenes.py.
 # Frame numbers count from power-on in Gopher2600. STICK LEFT is player 0.
-# The climber starts standing at x 20 on the left ledge.
+# A new game starts in room $BA, standing at x 8 on the left ledge.
 
-# M3: standing, game 1, both difficulties at B
-[m3-standing]
+# M4: the first room, standing, game 1, both difficulties at B
+[m4-start]
 BREAK FR 100
 RUN
 
-# M3: walk right for 30 frames to x 50, throw straight up. The piton
-# breaks the rotten block above (pair 8 to 11, x 48 to 51) and flies on.
-[m3-flight]
+# M4: walk right for 42 frames to x 50, over the ledge's edge, and throw
+# straight up. The picture is the piton on its way to the bare rock.
+[m4-throw]
 BREAK FR 60
 RUN
 STICK LEFT RIGHT
-BREAK FR 90
+BREAK FR 102
 RUN
 STICK LEFT NORIGHT
 STICK LEFT UP
 STICK LEFT FIRE
-BREAK FR 92
+BREAK FR 104
 RUN
 STICK LEFT NOFIRE
 STICK LEFT NOUP
-BREAK FR 100
+BREAK FR 110
 RUN
 
-# M3: the same throw holds in the solid rock: standing, tied on, the rotten
-# block and its mirror gone
-[m3-tied]
+# M4: the piton holds: standing, tied on
+[m4-tied]
 BREAK FR 60
 RUN
 STICK LEFT RIGHT
-BREAK FR 90
+BREAK FR 102
 RUN
 STICK LEFT NORIGHT
 STICK LEFT UP
 STICK LEFT FIRE
-BREAK FR 92
+BREAK FR 104
 RUN
 STICK LEFT NOFIRE
 STICK LEFT NOUP
-BREAK FR 130
-RUN
-
-# M3: then climb for 10 frames, which lifts the climber off the floor, and
-# pump right and left with the swing for a second and a half
-[m3-swing]
-BREAK FR 60
-RUN
-STICK LEFT RIGHT
-BREAK FR 90
-RUN
-STICK LEFT NORIGHT
-STICK LEFT UP
-STICK LEFT FIRE
-BREAK FR 92
-RUN
-STICK LEFT NOFIRE
-STICK LEFT NOUP
-BREAK FR 130
-RUN
-STICK LEFT UP
 BREAK FR 140
 RUN
+
+# M4: then climb for 10 frames, off the floor, and pump right and left
+[m4-swing]
+BREAK FR 60
+RUN
+STICK LEFT RIGHT
+BREAK FR 102
+RUN
+STICK LEFT NORIGHT
+STICK LEFT UP
+STICK LEFT FIRE
+BREAK FR 104
+RUN
+STICK LEFT NOFIRE
+STICK LEFT NOUP
+BREAK FR 140
+RUN
+STICK LEFT UP
+BREAK FR 150
+RUN
 STICK LEFT NOUP
 STICK LEFT RIGHT
-BREAK FR 165
+BREAK FR 175
 RUN
 STICK LEFT NORIGHT
 STICK LEFT LEFT
-BREAK FR 190
+BREAK FR 200
 RUN
 STICK LEFT NOLEFT
 STICK LEFT RIGHT
-BREAK FR 215
+BREAK FR 225
 RUN
 
-# M3: walking right, on the legs-together pose (the other is the standing one)
-[m3-walk]
+# M4: walking right, on the legs-together pose
+[m4-walk]
 BREAK FR 60
 RUN
 STICK LEFT RIGHT
 BREAK FR 72
+RUN
+
+# M4: walk left out of the first room into the room before it, $5D,
+# coming in at its right side
+[m4-next-room]
+BREAK FR 60
+RUN
+STICK LEFT LEFT
+BREAK FR 100
 RUN

@@ -334,6 +334,25 @@ Cost in the ROM, estimated: the arctangent table (33 bytes), two more `KTab` ent
    - An 8K cartridge would break the series rule, so it is not on the list.
 7. **M1's tests still run.** `make sweep` and the two M1 pictures use a test ROM built with `ROPETEST`, which keeps M1's frame order and its test pattern. Both pass unchanged, so the kernel is as it was.
 
+## 24. Piton's M4: the rooms
+
+**Status:** Done by the implementer, 2026-11-28. Points 1, 3 and 4 change the spec.
+
+1. **Rooms are always mirrored.** The spec let a seed bit choose a copied right half. The kernel reflects the whole playfield, floor and all. A copied roof over a mirrored floor needs a write to CTRLPF between the roof and the floor in every frame, and the cave loop has no cycles for it. Bit 0 of the room byte is free again.
+2. **The roof** is a random walk over 20 columns of 4 pixels, from a second LFSR (taps $E1, a different sequence from the room byte's $B8, so neighbouring rooms do not share shifted roofs), seeded with the room byte XOR $5A. Each column is 0 to 4 rows deep.
+3. **A chimney is one column wide**: the column after one is always 1 deep. The first full proof found 13 of 510 crossings impossible, all in rooms with long stretches of open sky over a pit. The spec says to fix the generator, not the room, and this is the fix. With it, all 510 crossings are found.
+4. **The floor** has 16-pixel ledges always, and by bits 1 and 2: solid, a pit 48 pixels wide, a pit 96 wide, or nothing between the ledges, 128.
+5. **A room change takes a frame of its own.** Crossing a side wraps x at once and marks the change. The next frame builds the new room, about 1,500 cycles, and does nothing else, and a piton in flight is lost. On the rope, the hands spend one frame past the side, the rope lets go the next, and the room is built the one after. The climber is hidden from crossing to arrival, two or three frames.
+6. **A new game starts in room $BA**, not $01, which has a solid floor. $BA has a narrow pit, bare solid rock right over the ledge's edge, where a first throw straight up holds, and rotten humps to break. RESET starts one room back with the change pending, so the first frame builds room $BA like any room. That also keeps RESET's frame inside overscan.
+7. **A new climber stands at x 12**, not 8 or 20. The kernel's HMOVE on every line blanks the leftmost 8 pixels, so at 8 half the climber was hidden. Nothing can be seen in that strip, which matters for room design.
+8. **Gate 7 exists**, as `tools/prove_rooms.py`, in `make`. It runs a best-first search over the moves a player makes, from standing on the entry ledge, in the model.
+   - It finds all 510 crossings in about 3 seconds, the longest in 1,032 frames.
+   - Each winning input is replayed from the start on a fresh model before it counts.
+   - The inputs are kept in `build/proof.json` with the model's hash.
+9. **Gate 8 grew.** It now also replays 48 of gate 7's crossings on the ROM: the 24 longest and a spread of the rest. It also runs four hard swings from the rope, which reach the speed limit. In all, 102,324 frames are identical to the model.
+10. **Cost.** ROM 314 bytes free, RAM 106 of 128. Overscan keeps at least 5.5 lines spare, vertical blank 2.1.
+11. **Left for M5:** the hazard bits (3 and 4), the relic bits (5 to 7), the room index and the echo's distance.
+
 ## Open
 
 1. **Licence.** MIT for code and CC BY-NC-SA for story and manuals, as in Stella's Evolution, or something else?

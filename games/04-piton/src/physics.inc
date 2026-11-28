@@ -57,6 +57,20 @@ Physics
         sta press
         inc tick                ; s.frame += 1
 
+        lda roomChange          ; a side was crossed last frame: the new room,
+        beq .noChange           ; and nothing else this frame
+        bmi .left
+        jsr NextRoom
+        jmp .build
+.left
+        jsr PrevRoom
+.build
+        jsr BuildRoom
+        lda #0
+        sta roomChange
+        sta pDir                ; a piton in flight is lost
+        rts
+.noChange
         lda pMode
         cmp #DEAD
         bne .alive
@@ -911,3 +925,120 @@ PFByteTab       .byte 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 2, 2, 2
 PFMaskTab       .byte $10, $20, $40, $80
                 .byte $80, $40, $20, $10, $08, $04, $02, $01
                 .byte $01, $02, $04, $08, $10, $20, $40, $80
+
+; ---------------------------------------------------------------------
+; BuildRoom: the room from roomSeed, as room_bytes() in the model. The
+; roof is a random walk over 20 columns of 4 pixels, each 0 to 4 rows
+; deep; the playfield mirrors it. About 1,500 cycles, so it runs in a frame
+; of its own. The column's height stays in X; each row's bit is the carry
+; from comparing it, rotated into that row's byte: PF0 and PF2 fill from
+; the left with ror, PF1 with rol.
+        SUBROUTINE
+BuildRoom
+        lda roomSeed
+        eor #ROOF_XOR
+        bne .seeded
+        lda #1
+.seeded
+        sta t0                  ; the walk's LFSR
+        lda #0
+        sta roofPF0
+        sta roofPF0+1
+        sta roofPF0+2
+        sta roofPF0+3
+        ldx #2                  ; the height starts at 2
+        ldy #4
+.c0
+        jsr RoofStep
+        cpx #1
+        ror roofPF0
+        cpx #2
+        ror roofPF0+1
+        cpx #3
+        ror roofPF0+2
+        cpx #4
+        ror roofPF0+3
+        dey
+        bne .c0
+        ldy #8
+.c1
+        jsr RoofStep
+        cpx #1
+        rol roofPF1
+        cpx #2
+        rol roofPF1+1
+        cpx #3
+        rol roofPF1+2
+        cpx #4
+        rol roofPF1+3
+        dey
+        bne .c1
+        ldy #8
+.c2
+        jsr RoofStep
+        cpx #1
+        ror roofPF2
+        cpx #2
+        ror roofPF2+1
+        cpx #3
+        ror roofPF2+2
+        cpx #4
+        ror roofPF2+3
+        dey
+        bne .c2
+        lda #$F0                ; the floor: ledges always, the rest by bits 1-2
+        sta floorPF0
+        lda roomSeed
+        lsr
+        and #3
+        tax
+        lda FloorPF1,x
+        sta floorPF1
+        lda FloorPF2,x
+        sta floorPF2
+        rts
+
+; RoofStep: two bits from the walk's LFSR. 00: X one less, 11: one more,
+; held to 0 to 4. After a chimney (0) the bits are spent and X is 1.
+        SUBROUTINE
+RoofStep
+        cpx #0
+        bne .walk
+        inx                     ; the roof comes back after a chimney
+        lsr t0
+        bcc .spent
+        lda t0
+        eor #ROOF_TAPS
+        sta t0
+.spent
+        lsr t0
+        bcc .rts
+        bcs .tap
+.walk
+        lsr t0
+        bcc .b1zero
+        lda t0
+        eor #ROOF_TAPS
+        sta t0
+        lsr t0                  ; 1?
+        bcc .rts                ; 10: the same
+        lda t0
+        eor #ROOF_TAPS
+        sta t0
+        cpx #4                  ; 11: one more
+        bcs .rts
+        inx
+        rts
+.b1zero
+        lsr t0                  ; 0?
+        bcs .tap                ; 01: the same
+        cpx #0                  ; 00: one less
+        beq .rts
+        dex
+.rts
+        rts
+.tap
+        lda t0
+        eor #ROOF_TAPS
+        sta t0
+        rts

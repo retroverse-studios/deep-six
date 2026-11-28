@@ -136,6 +136,8 @@ deadTime        ds 1
 stick           ds 1
 press           ds 1
 sinM            ds 1            ; 127 |sin(angle)|, kept by PlaceOnRope
+roomSeed        ds 1            ; the room byte, rand.inc's LFSR
+roomChange      ds 1            ; 1 or -1: a side was crossed, build the next room
         ENDIF
 RamEnd
 
@@ -179,7 +181,6 @@ RamEnd
 
         ALIGN 256
         include "gfx.inc"       ; $F300: everything the kernel reads
-        include "tables.inc"    ; made from the model: constants, sine, arctangent, KTab
 
 Reset
         COLD_START
@@ -296,6 +297,8 @@ FrameSetup
         sta ropeTopX
         lda ancY
         sta ropeTopP
+        lda roomChange
+        bne .off                ; between rooms: no climber, no rope
         lda cxHi
         sta ropeBotX
         cmp #160
@@ -402,25 +405,31 @@ PosMB
 .ok
         jmp PosObject
 
-; NewScene: the fixed roof and floor, and the climber's start, or the
-; test pattern's.
+; NewScene: the climber's start, with room $01 to be built next frame; or,
+; for M1's test, the fixed roof and floor and the test pattern's start.
         SUBROUTINE
 NewScene
+        IFCONST ROPETEST
         ldx #15
 .copy
         lda SceneInit,x
         sta roofPF0,x
         dex
         bpl .copy
+        ENDIF
         lda #110
         sta creatX
         lda #70
         sta m1x
         IFNCONST ROPETEST
-        lda #89                 ; no creature in M3: pair 89 is off the screen
+        lda #89                 ; no creature yet: pair 89 is off the screen
         sta creatP
-        jsr StartClimber        ; the model's State(): standing on the left
-        lda #40                 ; ledge, facing right, a 40-pair rope
+        lda #START_ROOM_BACK    ; the model's new_game(): one room back from
+        sta roomSeed            ; the first with a change pending, so the
+        lda #1                  ; first frame builds it like any other
+        sta roomChange
+        jsr StartClimber        ; standing on the left ledge, facing right,
+        lda #40                 ; a 40-pair rope
         sta ropeL
         rts
         ELSE
@@ -594,11 +603,13 @@ StepPose
 SpriteLo        .byte <Climber, 0, 0, 0, <Bat
 SpriteHi        .byte >Climber, 0, 0, 0, >Bat
 
+        IFCONST ROPETEST
 SceneInit                       ; roofPF0[4] roofPF1[4] roofPF2[4], floor PF0-2, spare
         .byte $F0, $F0, $F0, $F0
         .byte $FF, $FF, $F0, $80
         .byte $FF, $3F, $01, $00
         .byte $F0, $FF, $03, $00
+        ENDIF
 
 ; ---------------------------------------------------------------------
         include "rope.inc"
@@ -606,7 +617,10 @@ SceneInit                       ; roofPF0[4] roofPF1[4] roofPF2[4], floor PF0-2,
         include "switches.inc"
         IFNCONST ROPETEST
         include "physics.inc"
+        include "rand.inc"
         ENDIF
+        include "tables.inc"    ; made from the model: constants and tables, last,
+                                ; so that changing them moves no code
 
 CodeEnd
         ECHO "ROM bytes free:", [$FFFA - CodeEnd]d

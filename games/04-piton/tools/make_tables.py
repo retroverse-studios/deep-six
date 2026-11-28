@@ -38,6 +38,15 @@ def main():
         f"START_X         = {pm.START_X}",
         f"RESPAWN         = {pm.RESPAWN}",
         f"WIDTH_HI        = {pm.WIDTH >> 8}",
+        f"ROOF_TAPS       = ${pm.ROOF_TAPS:02X}",
+        f"START_ROOM_BACK = ${pm.prev_room(pm.START_ROOM):02X}             ; one room back from the first, ${pm.START_ROOM:02X}",
+        f"ROOF_XOR        = ${pm.ROOF_XOR:02X}",
+        "",
+        "; the floor's PF1 and PF2 by room bits 1-2; PF0 is always $F0, the ledges",
+        "FloorPF1",
+        row([f[1] for f in pm.FLOORS]),
+        "FloorPF2",
+        row([f[2] for f in pm.FLOORS]),
         "",
         "; 127 sin(2 i units), i = 0 to 32: index with |angle unit| / 2",
         "SinTab",
@@ -63,6 +72,7 @@ def main():
         assert 0 <= v < 256
     assert pm.SPLAT & 0xFF == 0 and pm.W_MAX & 0xFF == 0 and pm.HOOK & 0xFF == 0 and pm.WALK & 0xFF == 0
     assert pm.G < 256
+    assert all(f[0] == 0xF0 for f in pm.FLOORS)
     open(out, "w").write("\n".join(lines))
 
 

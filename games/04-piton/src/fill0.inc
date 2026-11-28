@@ -35,16 +35,19 @@ NegAY
         pla
         rts
 
-; ClampL: A into L_MIN to L_MAX.
-        SUBROUTINE
-ClampL
-        cmp #L_MIN
-        bcs .a
-        lda #L_MIN
-.a
-        cmp #L_MAX+1
-        bcc .b
-        lda #L_MAX
-.b
+; WrapAdd: out of the left side, in at the right; the room to the left is
+; built next frame. WrapSub: out of the right.
+WrapAdd
+        ldx #$FF
+        lda #WIDTH_HI
+        bne Wrap
+WrapSub
+        ldx #1
+        lda #256-WIDTH_HI
+Wrap
+        clc
+        adc cxHi
+        sta cxHi
+        stx roomChange
         rts
 

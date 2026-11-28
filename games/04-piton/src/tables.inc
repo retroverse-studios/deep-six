@@ -14,9 +14,18 @@ HEIGHT          = 10
 FLOOR_TOP       = 76
 PIT_DEPTH       = 89            ; feet this low: in the pit
 STAND_Y         = 66
-START_X         = 20
+START_X         = 12
 RESPAWN         = 64
 WIDTH_HI        = 160
+ROOF_TAPS       = $E1
+START_ROOM_BACK = $05             ; one room back from the first, $BA
+ROOF_XOR        = $5A
+
+; the floor's PF1 and PF2 by room bits 1-2; PF0 is always $F0, the ledges
+FloorPF1
+        .byte 255, 255, 240, 0
+FloorPF2
+        .byte 255, 3, 0, 0
 
 ; 127 sin(2 i units), i = 0 to 32: index with |angle unit| / 2
 SinTab

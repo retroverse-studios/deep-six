@@ -24,16 +24,16 @@ Walk
 .rts
         rts
 
-WrapAdd
-        lda cxHi
-        clc
-        adc #WIDTH_HI
-        sta cxHi
-        rts
-WrapSub
-        lda cxHi
-        sec
-        sbc #WIDTH_HI
-        sta cxHi
+; ClampL: A into L_MIN to L_MAX.
+        SUBROUTINE
+ClampL
+        cmp #L_MIN
+        bcs .a
+        lda #L_MIN
+.a
+        cmp #L_MAX+1
+        bcc .b
+        lda #L_MAX
+.b
         rts
 

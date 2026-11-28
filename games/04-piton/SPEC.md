@@ -139,7 +139,9 @@ Swing angle is limited to 56 angle units either side of straight down, about 79 
 
 ### Rooms without a table
 
-The roof and floor live in 15 bytes of RAM, built when a room is entered. The roof is a random walk: a second LFSR seeded from the room byte gives each of 20 columns a height one more, one less or the same as its neighbour, clamped to 0 to 4. Height 0 is a chimney. Twenty columns fill half the screen, and one seed bit picks whether the other half is its mirror or its copy.
+The roof and floor live in 15 bytes of RAM, built when a room is entered. The roof is a random walk: a second LFSR (taps $E1), seeded from the room byte XOR $5A, gives each of 20 columns a height one more, one less or the same as its neighbour, clamped to 0 to 4. Height 0 is a chimney, and the column after a chimney is always 1, so chimneys are one column wide. Twenty columns fill half the screen, and the other half is its mirror. (Decision 24: the copied half the concept allowed needs a CTRLPF write the kernel has no time for, and wide chimneys made 13 crossings impossible.)
+
+A room is built in a frame of its own, about 1,500 cycles of overscan. Crossing a side wraps x at once and marks the change, and the next frame builds the room and does nothing else.
 
 Because the roof is in RAM, breaking rotten rock is one bit cleared.
 
@@ -149,12 +151,12 @@ Because the roof is in RAM, breaking rotten rock is one bit cleared.
 
 | Bits of `roomSeed` | Meaning |
 |---|---|
-| 0 | Other half of the screen is a mirror or a copy |
-| 1 to 2 | Floor: solid, one pit, wide pit, or no floor between the ledges |
+| 0 | Free (it was mirror or copy: decision 24) |
+| 1 to 2 | Floor between the 16-pixel ledges: solid, a pit 48 pixels wide, a pit 96 wide, or nothing (128) |
 | 3 to 4 | Hazard: none, drip, bat, or drip and extra rotten rock |
 | 5 to 7 | A relic chamber when these are `101`. The other five bits then number the relic |
 
-The roof walk is seeded from the whole byte.
+The roof walk is seeded from the whole byte. A new game starts in room $BA: a narrow pit, bare rock over the ledge's edge, rotten humps to break (decision 24).
 
 Neighbouring LFSR values share seven bits, shifted by one. Runs of similar rooms will appear, as they do in Pitfall!. The proof decides whether any run is unfair.
 
@@ -165,6 +167,8 @@ Neighbouring LFSR values share seven bits, shifted by one. Runs of similar rooms
 If a room fails, change the generator, not the room. For example, force a solid row 0 above any no-floor room. Then run all 255 again.
 
 The tool writes the winning input script for every room. The harness replays a sample of them on the ROM as part of gate 8.
+
+Built in M4 as a best-first search over the moves a player makes (walk, throw up or ahead, climb, walk off a ledge, pump, pump and climb, let go past an angle, throw again in the air), with states remembered coarsely. All 510 crossings are found in about 3 seconds.
 
 ## 6. Physics
 

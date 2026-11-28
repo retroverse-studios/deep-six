@@ -11,6 +11,7 @@
 ; Downclimb's and Cloudbase's 8-bit hash will go here when those games
 ; are built. It is not needed by Piton.
 
+        IFCONST randLo          ; only for a game that has its RAM
         SUBROUTINE
 Rand16
         lsr randHi
@@ -22,6 +23,7 @@ Rand16
 .done
         lda randLo
         rts
+        ENDIF
 
         SUBROUTINE
 NextRoom

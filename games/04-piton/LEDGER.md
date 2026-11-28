@@ -10,6 +10,7 @@ ROM and RAM after each milestone's build, as the handoff brief asks. The spec's 
 | 2026-11-28 | M2 answers | no ROM change | | | Decision 22: standing tied on, a 64-pair rope, landing at 4.0, reeling kept. About 100 more bytes for M3 |
 | 2026-11-28 | M3 | 577 of 4,096 | 104 of 128 | 8 of 8 | The physics, about 1,700 bytes with its tables, twice the spec's estimate: decision 23. Overscan keeps 6.5 lines spare, vertical blank 3.1. The costliest frame, a piton holding in mid-air, is 1,661 cycles. Gate 8: 72,000 frames identical to the model |
 | 2026-11-28 | Walking | 534 of 4,096 | 104 of 128 | 8 of 8 | The author asked for it: a second pose, legs together, taken in turn with the standing one every 4 pixels while walking, from x. 43 bytes, no RAM. Stretch item 1's first half. Vertical blank's tightest frame now keeps 2.1 lines |
+| 2026-11-28 | M4 | 314 of 4,096 | 106 of 128 | 8 of 8 | Rooms from the room byte, room changes, gate 7 (all 510 crossings) and its crossings replayed in gate 8. The room build is about 200 bytes and 1,500 cycles, in a frame of its own: decision 24. Overscan keeps 5.5 lines spare, vertical blank 2.1 |
 
 ## M0 in detail
 

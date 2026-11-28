@@ -23,10 +23,13 @@ Products are exact, and shifts of signed values round down, as above.
 Division rounds toward zero: the ROM divides the size and puts the sign
 back (div0 below).
 
-M3's test room has no neighbours: leaving by a side brings you back in at
-the other, with the speed you left with. M4 puts the next chamber there. On
+Rooms: leaving by a side brings you in at the other side of the next
+room, with the speed you left with. Going right steps the room byte
+forward, going left steps it back (rand.inc's NextRoom and PrevRoom). On
 the rope, the frame the hands pass the side they are off the screen, and
-the next frame the rope lets go: the room change gets a frame of its own.
+the next frame the rope lets go. Whenever x crosses a side it wraps at
+once, and the next frame builds the new room and does nothing else, so
+the build has overscan to itself.
 
 The climber's position is the hands: the top row of the sprite. The feet
 are 10 pairs lower.
@@ -48,7 +51,8 @@ REEL_EVERY = 2          # frames per pair of reeling
 W_MAX = 0x0700          # the fastest swing, angle units a frame. A full swing on the
                         # shortest rope peaks near 0x0630; only reeling in goes past it
 WIDTH = 160 << 8        # the screen, 8.8
-START_X = 20            # where a new climber stands
+START_X = 12            # where a new climber stands: on the left ledge of any room, clear
+                        # of the 8 pixels on the left that HMOVE blanks on every line
 RESPAWN = 64            # frames between dying and standing again
 
 HEIGHT = 10             # the climber, pairs
@@ -79,13 +83,16 @@ def div0(a, b):
 
 
 def wrap(s):
-    """Across the side of the screen, back in at the other."""
+    """Across the side of the screen: in at the other side, and the next
+    room is built next frame."""
     if s.x < 0:
         s.x += WIDTH
         s.exits += 1
+        s.change = -1
     elif s.x >= WIDTH:
         s.x -= WIDTH
         s.exits += 1
+        s.change = 1
 
 
 def sin_u(angle):
@@ -109,6 +116,80 @@ def asr(v, n):
 # The room: a roof of four playfield rows and a floor row, as the kernel
 # draws them, read back as solid or not at a pixel.
 # ---------------------------------------------------------------------
+START_ROOM = 0xBA       # the first chamber: a narrow pit, bare rock over the ledge's edge,
+                        # rotten humps to break (decision 24)
+ROOM_TAPS = 0xB8        # the room byte's LFSR, rand.inc
+ROOF_TAPS = 0xE1        # the roof walk's: a different sequence, so neighbours differ
+ROOF_XOR = 0x5A
+FLOORS = [              # PF0, PF1, PF2 by room bits 1-2. Every one has 16-pixel ledges
+    (0xF0, 0xFF, 0xFF),     # solid
+    (0xF0, 0xFF, 0x03),     # a pit 48 pixels wide
+    (0xF0, 0xF0, 0x00),     # a pit 96 wide
+    (0xF0, 0x00, 0x00),     # nothing between the ledges: 128
+]
+
+
+def next_room(seed):
+    c = seed & 1
+    seed >>= 1
+    return seed ^ ROOM_TAPS if c else seed
+
+
+def prev_room(seed):
+    if seed & 0x80:
+        seed ^= ROOM_TAPS
+        return (seed << 1 | 1) & 0xFF
+    return seed << 1
+
+
+def roof_heights(seed):
+    """The roof's random walk: 20 columns of 4 pixels, each 0 to 4 rows of
+    rock deep, one more, one less or the same as the last. Two bits of a
+    second LFSR a column: 00 one less, 11 one more. A chimney (0) is one
+    column wide: the column after it is always 1. Without that rule, 13 of
+    the 510 crossings could not be made: wide open sky over a pit."""
+    r = (seed ^ ROOF_XOR) or 1
+    h, out = 2, []
+    for _ in range(20):
+        bits = 0
+        for _ in range(2):
+            b = r & 1
+            r >>= 1
+            if b:
+                r ^= ROOF_TAPS
+            bits = bits << 1 | b
+        if h == 0:
+            h = 1
+        else:
+            h = max(0, min(4, h + (-1 if bits == 0 else 1 if bits == 3 else 0)))
+        out.append(h)
+    return out
+
+
+def room_bytes(seed):
+    """The 15 playfield bytes the ROM builds: roofPF0[4], roofPF1[4],
+    roofPF2[4], floor PF0-2."""
+    hs = roof_heights(seed)
+    pf = [[0, 0, 0] for _ in range(4)]
+    for c, h in enumerate(hs):
+        for r in range(4):
+            if h > r:
+                if c < 4:
+                    pf[r][0] |= 0x10 << c
+                elif c < 12:
+                    pf[r][1] |= 0x80 >> (c - 4)
+                else:
+                    pf[r][2] |= 1 << (c - 12)
+    return ([pf[r][0] for r in range(4)] + [pf[r][1] for r in range(4)] + [pf[r][2] for r in range(4)]
+            + list(FLOORS[seed >> 1 & 3]))
+
+
+def new_game():
+    """(State, Room) as RESET leaves them: one room back from the first with
+    a change pending, so the first frame builds it like any other."""
+    return State(seed=prev_room(START_ROOM), change=1), Room.empty()
+
+
 def pf_bits(pf0, pf1, pf2, mirror=True):
     """160 booleans for one playfield row, as the TIA draws it."""
     half = [bool(pf0 >> (4 + i) & 1) for i in range(4)]          # PF0 bits 4-7, 4 pixels each
@@ -122,6 +203,21 @@ def pf_bits(pf0, pf1, pf2, mirror=True):
 class Room:
     roof: list = field(default_factory=list)      # 4 rows of 160 booleans
     floor: list = field(default_factory=list)     # 160 booleans
+
+    @classmethod
+    def empty(cls):
+        return cls(roof=[[False] * 160 for _ in range(4)], floor=[False] * 160)
+
+    @classmethod
+    def from_seed(cls, seed):
+        room = cls()
+        room.load(seed)
+        return room
+
+    def load(self, seed):
+        b = room_bytes(seed)
+        self.roof = [pf_bits(b[r], b[4 + r], b[8 + r]) for r in range(4)]
+        self.floor = pf_bits(*b[12:15])
 
     @classmethod
     def m1(cls):
@@ -172,7 +268,7 @@ GROUND, AIR, ROPE, TIED, DEAD = "ground", "air", "rope", "tied", "dead"
 @dataclass
 class State:
     mode: str = GROUND
-    x: int = 20 << 8
+    x: int = START_X << 8
     y: int = (FLOOR_TOP - HEIGHT) << 8
     vx: int = 0
     vy: int = 0
@@ -187,6 +283,8 @@ class State:
     died: str = ""
     last_fire: bool = False
     dead_time: int = 0
+    seed: int = 1               # the room byte. Room $01 is the first
+    change: int = 0             # +1 or -1: a side was crossed, build the next room
     exits: int = 0              # for the reports only: times out of a side
 
     def hands(self):
@@ -273,6 +371,11 @@ def step(s, room, stick="", fire=False):
     s.frame += 1
     press = fire and not s.last_fire
     s.last_fire = fire
+    if s.change:                                       # a side was crossed: the new room
+        s.seed = next_room(s.seed) if s.change > 0 else prev_room(s.seed)
+        room.load(s.seed)
+        s.change, s.piton = 0, None
+        return
     if s.mode == DEAD:
         s.dead_time += 1
         if s.dead_time >= RESPAWN:                     # stand again on the left ledge

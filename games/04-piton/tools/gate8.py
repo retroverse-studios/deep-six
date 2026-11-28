@@ -17,6 +17,10 @@ Two kinds of player:
             swing (sometimes by climbing at the bottom too), lets go at a
             random point, and starts again. It reads the model's state to
             decide, which is fair while the two agree, and they must.
+  swing     starts on the rope and swings as hard as the game allows, to
+            reach the speed limit
+  proof     replays a sample of gate 7's winning crossings, the longest
+            first, from the state each starts in
 Both count what they did, so a pass shows what was covered. The players
 reach the costliest frames, such as a piton holding in mid-air, more often
 than gates 4 and 5's random input does, so this gate also fails on any
@@ -27,6 +31,7 @@ the stack going past its reserved bytes.
                           gate must then fail: a check of the checker.
 """
 import argparse
+import json
 import multiprocessing as mp
 import os
 import random
@@ -74,6 +79,9 @@ def rom_state(run, sym):
     roof = sym["roofPF0"] & 0x7F
     out["roof"] = [pm.pf_bits(run.m.ram[roof + r], run.m.ram[roof + 4 + r], run.m.ram[roof + 8 + r])
                    for r in range(4)]
+    out["floor"] = pm.pf_bits(b("floorPF0"), b("floorPF1"), b("floorPF2"))
+    out["seed"] = b("roomSeed")
+    out["change"] = s16(b("roomChange"), 0xFF if b("roomChange") & 0x80 else 0)
     return out
 
 
@@ -82,8 +90,40 @@ def model_state(s, room):
         "mode": s.mode, "x": s.x & 0xFFFF, "y": s.y, "vx": s.vx, "vy": s.vy, "facing": s.facing,
         "ax": s.ax, "ay": s.ay, "L": s.L, "angle": s.angle, "w": s.w,
         "piton": s.piton, "last_fire": s.last_fire, "dead_time": s.dead_time,
-        "parity": s.frame & 1, "roof": room.roof,
+        "parity": s.frame & 1, "roof": room.roof, "floor": room.floor,
+        "seed": s.seed, "change": s.change,
     }
+
+
+def poke(run, sym, s):
+    """Writes the model's state into the ROM's RAM, between frames."""
+    ram = run.m.ram
+
+    def b(n, v):
+        ram[sym[n] & 0x7F] = v & 0xFF
+
+    def w(n, v):
+        b(n + "Lo", v)
+        b(n + "Hi", v >> 8)
+
+    b("pMode", MODES.index(s.mode))
+    w("cx", s.x)
+    w("cy", s.y)
+    w("vx", s.vx)
+    w("vy", s.vy)
+    b("facing", s.facing)
+    b("ancX", s.ax)
+    b("ancY", s.ay)
+    b("ropeL", s.L)
+    w("ang", s.angle)
+    w("w", s.w)
+    b("pDir", 0 if s.piton is None else s.piton[2] + 2)
+    b("tick", s.frame)
+    b("firePrev", 0x80 if s.last_fire else 0)
+    b("deadTime", s.dead_time)
+    b("roomSeed", s.seed)
+    b("roomChange", s.change)
+    b("sinM", abs(pm.sin_u(s.angle)))
 
 
 def in_range(st):
@@ -177,16 +217,56 @@ class Climber:
         return {}
 
 
+class Swing:
+    """Starts on the rope and swings as hard as the game allows: pumps with
+    the swing and climbs all the way, then pumps on, then slides down. It
+    is what reaches the speed limit, W_MAX."""
+    def __init__(self):
+        self.t = 0
+
+    def __call__(self, s):
+        self.t += 1
+        if s.mode != pm.ROPE:
+            return {}
+        st = "R" if s.w >= 0 else "L"
+        return {"stick": st + ("U" if self.t < 400 else "" if self.t < 800 else "D")}
+
+
+class Script:
+    """A winning input from the room proof, from its start state."""
+    def __init__(self, inputs):
+        self.inputs = iter(inputs)
+
+    def __call__(self, s):
+        st, fi = next(self.inputs, ("", False))
+        return {"stick": st, "fire": fi}
+
+
 def play(args):
     rom, sym_path, kind, seed, frames, mutate = args
     for name, value in mutate:
         setattr(pm, name, value)
     sym = symbols(sym_path)
     run = Run(open(rom, "rb").read(), sym)
-    room, s = pm.Room.m1(), pm.State()
-    player = (Player if kind == "random" else Climber)(seed)
+    s, room = pm.new_game()
+    if kind == "swing":                                 # seed picks the rope's length and swing
+        L, amp = [(64, 10), (56, 30), (40, 50), (24, 20)][seed % 4]
+        s, room = pm.State(seed=pm.prev_room(pm.START_ROOM), change=1, mode=pm.ROPE, ax=80, ay=8,
+                           L=L, angle=amp << 8), pm.Room.empty()
+        pm.place_on_rope(s)
+        poke(run, sym, s)
+        player = Swing()
+    elif kind == "proof":                               # seed is (room, direction, inputs)
+        import prove_rooms
+        room_seed, d, inputs = seed
+        s, room = prove_rooms.start(room_seed, d)
+        poke(run, sym, s)
+        player, frames = Script(prove_rooms.unruns(inputs)), sum(n for _, _, n in inputs)
+        seed = (f"room ${room_seed:02X}", d)
+    elif kind != "swing":
+        player = (Player if kind == "random" else Climber)(seed)
     seen = {m: 0 for m in MODES}
-    events = {"w at its limit": 0, "landings over 3.0": 0, "throws": 0, "attaches standing": 0, "attaches in the air": 0, "releases": 0,
+    events = {"rooms entered": 0, "w at its limit": 0, "landings over 3.0": 0, "throws": 0, "attaches standing": 0, "attaches in the air": 0, "releases": 0,
               "side exits": 0, "rock broken": 0, "landings": 0, "deaths": 0, "respawns": 0, "resets": 0}
     reset_prev = False
     hold = False
@@ -195,10 +275,10 @@ def play(args):
         stick, fire, reset = inp.get("stick", ""), inp.get("fire", False), inp.get("reset", False)
         if kind == "climber":                               # a press needs a release between
             fire, hold = fire and not hold, fire and not hold
-        before = (s.mode, s.piton is not None, sum(map(sum, room.roof)), s.exits)
+        before = (s.mode, s.piton is not None, sum(map(sum, room.roof)), s.exits, s.change)
         vy0 = s.vy + pm.G
         if reset and not reset_prev:                        # the RESET frame starts afresh, still
-            room, s = pm.Room.m1(), pm.State()
+            s, room = pm.new_game()
             events["resets"] += 1
         else:
             pm.step(s, room, stick, fire)
@@ -215,18 +295,20 @@ def play(args):
             if oob:
                 lines.append(f"  the model's {', '.join(oob)} do not fit the ROM's bytes")
             for k in diff:
-                if k == "roof":
-                    lines.append("  roof differs")
+                if k in ("roof", "floor"):
+                    lines.append(f"  {k} differs")
                 else:
                     lines.append(f"  {k}: model {want[k]!r}, ROM {got[k]!r}")
             return {"kind": kind, "seed": seed, "fail": "\n".join(lines)}
+        if kind == "proof" and f == frames - 1 and (s.change != seed[1] or s.mode == pm.DEAD):
+            return {"kind": kind, "seed": seed, "fail": "the proof's input did not cross the room"}
         seen[s.mode] += 1
         if abs(s.w) == pm.W_MAX and s.mode == pm.ROPE:
             events["w at its limit"] += 1
         if before[0] == pm.AIR and vy0 > 0x300 and (s.mode == pm.GROUND or
                                                     s.mode == pm.DEAD and s.died.startswith("landed")):
             events["landings over 3.0"] += 1
-        m0, flying0, rock0, exits0 = before
+        m0, flying0, rock0, exits0, _ = before
         if not flying0 and s.piton and s.mode in (pm.GROUND, pm.AIR):
             events["throws"] += 1
         if m0 == pm.GROUND and s.mode == pm.TIED:
@@ -237,6 +319,8 @@ def play(args):
             events["releases"] += 1
         if s.exits > exits0:
             events["side exits"] += 1
+        if before[4] and not s.change:
+            events["rooms entered"] += 1
         if sum(map(sum, room.roof)) < rock0:
             events["rock broken"] += 1
         if m0 == pm.AIR and s.mode == pm.GROUND:
@@ -266,10 +350,23 @@ def main():
     ap.add_argument("--frames", type=int, default=3000)
     ap.add_argument("--seeds", type=int, default=12, help="seeds of each player")
     ap.add_argument("--mutate", action="append", default=[], help="NAME=VALUE, for checking the gate")
+    ap.add_argument("--proof", default="build/proof.json", help="gate 7's crossings, to replay a sample")
+    ap.add_argument("--crossings", type=int, default=48, help="how many of them to replay")
     args = ap.parse_args()
     mutate = [(m.split("=")[0], int(m.split("=")[1], 0)) for m in args.mutate]
-    jobs = [(os.path.abspath(args.rom), os.path.abspath(args.sym), kind, seed, args.frames, mutate)
+    rom, sym = os.path.abspath(args.rom), os.path.abspath(args.sym)
+    jobs = [(rom, sym, kind, seed, args.frames, mutate)
             for kind in ("random", "climber") for seed in range(1, args.seeds + 1)]
+    jobs += [(rom, sym, "swing", k, 1200, mutate) for k in range(4)]
+    if os.path.exists(args.proof):                      # the longest crossings, then a spread
+        rooms = json.load(open(args.proof))["rooms"]
+        found = [(int(k, 16), d, v[name]["inputs"]) for k, v in rooms.items()
+                 for d, name in ((1, "right"), (-1, "left")) if v[name]["inputs"]]
+        found.sort(key=lambda t: -sum(n for _, _, n in t[2]))
+        pick = found[:args.crossings // 2] + found[args.crossings // 2::max(1, len(found) // (args.crossings // 2))]
+        jobs += [(rom, sym, "proof", p, 0, mutate) for p in pick[:args.crossings]]
+    else:
+        print(f"  (no {args.proof}: run make proof to replay its crossings too)")
     with mp.Pool(min(len(jobs), os.cpu_count() or 1)) as pool:
         results = pool.map(play, jobs)
     fails = [r for r in results if r["fail"]]
@@ -279,8 +376,10 @@ def main():
     seen = {m: sum(r["seen"][m] for r in ok) for m in MODES}
     events = {k: sum(r["events"][k] for r in ok) for k in (ok[0]["events"] if ok else {})}
     total = sum(seen.values())
-    print(f"gate 8: {len(results)} runs of {args.frames:,} frames, {len(fails)} failed. "
-          f"Frames compared: {total:,}")
+    nproof = sum(1 for r in results if r["kind"] == "proof")
+    nswing = sum(1 for r in results if r["kind"] == "swing")
+    print(f"gate 8: {len(results) - nproof - nswing} runs of {args.frames:,} frames, {nswing} hard swings and "
+          f"{nproof} of gate 7's crossings replayed, {len(fails)} failed. Frames compared: {total:,}")
     if ok:
         head = {}
         stack = max(r["head"].pop("stack") for r in ok)
