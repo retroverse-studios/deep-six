@@ -21,6 +21,8 @@
 ;   nearest pixel of the true line, and the top pair is exactly on it.
 ;   The ball must then start at ropeTopX - (p+1)*whole - floor(((p+1)*frac
 ;   + 127) / 256), moved the other way for a rope that leans left.
+;   p is 4 or 8, the underside of the solid rock an anchor is in, so the
+;   products are shifts and the offset is under 64 pixels.
 ;
 ; Steep ropes: HMOVE moves the ball at most 7 pixels left, so the whole part
 ; is held to 6 pixels a pair. A steeper rope is drawn at 6 + 255/256 and does
@@ -113,76 +115,58 @@ RopeSetup
         lda BallHalfTab,x
         sta ropeHalf
 
-        ldx ropeTopP            ; (p+1) * frac
+        lda ropeFrac            ; the slope, 8.8, times p + 1. The top is an
+        sta ropeOffLo           ; anchor, the underside of solid rock, so p
+        lda ropeWhole           ; is 4 or 8: shift twice or three times, and
+        sta ropeOffHi           ; add once
+        lda ropeTopP
+        lsr
+        lsr
+        tax
         inx
-        lda ropeFrac
-        jsr Mul8
+.shift
+        asl ropeOffLo
+        rol ropeOffHi
+        dex
+        bne .shift
+        lda ropeOffLo
+        clc
+        adc ropeFrac
+        sta ropeOffLo
+        lda ropeOffHi
+        adc ropeWhole
+        sta ropeOffHi           ; at most 9 * 7 = 63 pixels
         lda #128
         sec
-        sbc mulLo
+        sbc ropeOffLo
         sta ropeAcc             ; (128 - (p+1)*frac) mod 256
-        lda mulLo
+        lda ropeOffLo
         clc
         adc #127
-        lda mulHi
+        lda ropeOffHi
         adc #0
-        sta ropeOffLo           ; floor(((p+1)*frac + 127) / 256)
-        ldx ropeTopP            ; plus (p+1) * whole
-        inx
-        lda ropeWhole
-        jsr Mul8
-        lda mulLo
-        clc
-        adc ropeOffLo
-        sta ropeOffLo
-        lda mulHi
-        adc #0
-        sta ropeOffHi
+        sta ropeOffLo           ; the offset, rounded: floor((p+1)*slope + 127/256)
 
-        ldx ropeLeft            ; ballX = topX -+ offset - half, mod 160
+        lda ropeTopX            ; ballX = topX -+ offset - half, mod 160
+        ldx ropeLeft
         bne .left
-        lda #0                  ; right: minus the offset, plus 640 to stay
-        sec                     ; above zero (the offset is at most
-        sbc ropeOffLo           ; 89 * 6 + 89 = 623)
-        sta ropeOffLo
-        lda #0
-        sbc ropeOffHi
-        sta ropeOffHi
-        ldx #>640
-        lda #<640
-        bne .base
+        sec
+        sbc ropeOffLo
+        bcs .half
+        adc #160                ; under 0: + 160, and C comes out set
+        bcs .half
 .left
-        ldx #0                  ; left: plus the offset, plus 160
-        lda #160
-.base                           ; X:A = the base, + topX - half + offset
         clc
-        adc ropeTopX
-        bcc .noCarry
-        inx
-.noCarry
+        adc ropeOffLo           ; at most 222
+.half
         sec
         sbc ropeHalf
-        bcs .noBorrow
-        dex
-.noBorrow
-        clc
-        adc ropeOffLo
-        pha
-        txa
-        adc ropeOffHi
-        tax
-        pla
-.mod                            ; at most 800: subtract 160 until under it
-        cpx #0
-        bne .sub
+        bcs .mod
+        adc #160
+.mod
         cmp #160
         bcc .done
-.sub
-        sec
         sbc #160
-        bcs .mod
-        dex
-        jmp .mod
 .done
         sta ballX
         rts

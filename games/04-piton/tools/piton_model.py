@@ -199,18 +199,12 @@ def new_game(variation=0, far=False):
     return s, Room.empty()
 
 
-def power_on():
-    """(State, Room) at power-on: a new game's first room, built, waiting."""
-    s, room = new_game()
-    apply_change(s, room)
+def power_on(variation=0, far=False):
+    """(State, Room) at power-on, or after SELECT: a new game, waiting. Its
+    first room is built on the next frame."""
+    s, room = new_game(variation, far)
     s.state = WAIT
     return s, room
-
-
-def select(s):
-    """SELECT: the next game number, and wait for RESET."""
-    s.variation = (s.variation + 1) & 3
-    s.state = WAIT
 
 
 def apply_change(s, room):
@@ -373,11 +367,12 @@ def to_rope(s):
     angular speed."""
     hx, hy = s.hands()
     s.angle = rope_angle(hx - s.ax, hy - s.ay)
-    # Sideways speed to angular speed is 41 / L: KTAB's 1794 / L times 3/128,
-    # the same two shifts as letting go. KTAB steps every 4 pairs, as gravity
-    # does, so the swing starts at the speed of the swing it joins.
-    p = s.vx * KTAB[s.L >> 2]
-    s.w = asr(p, 5) - asr(p, 7)
+    # Sideways speed to angular speed is 41 / L: KTAB's 1794 / L times 3/128.
+    # KTAB steps every 4 pairs, as gravity does. On sizes: a quarter of the
+    # speed, held to a byte, times KTAB, times 3/32.
+    m = min(abs(s.vx) >> 2, 255) * KTAB[s.L >> 2]
+    w = (m >> 4) + (m >> 5)
+    s.w = w if s.vx >= 0 else -w
     s.mode = ROPE
     place_on_rope(s)
 
@@ -389,12 +384,17 @@ def place_on_rope(s):
 
 def release(s):
     """Let go: the speed along the arc, split across and down. You face the
-    way you fly. The arc speed is L w / 42.7 in 8.8, which is 3 L w / 128;
-    it is kept in sixteenths of a pair a frame, v16, so that it fits a byte
-    and each part takes one 8 by 8 multiply."""
-    v16 = asr(3 * s.L * s.w, 11)
-    s.vx = asr(v16 * cos_u(s.angle), 3)
-    s.vy = -asr(v16 * sin_u(s.angle), 3)
+    way you fly. The arc speed is L w / 42.7 in 8.8, which is 3 L w / 128.
+    It is worked on sizes, with the signs put back, so that left and right
+    are exact mirrors and every product is 8 bits by 8: m is the speed in
+    sixteenths of a pair a frame."""
+    m = (3 * s.L * (abs(s.w) >> 3)) >> 8
+    ax = (m * cos_u(s.angle)) >> 3
+    ay = (m * abs(sin_u(s.angle))) >> 3
+    sw = 1 if s.w >= 0 else -1
+    su = -1 if s.angle >> 8 < 0 else 1
+    s.vx = sw * ax
+    s.vy = -sw * su * ay
     s.facing = 1 if s.vx >= 0 else -1
     s.mode = AIR
 
@@ -437,6 +437,8 @@ def step(s, room, stick="", fire=False):
     """One frame of the game, as overscan runs it: the clock, the climber,
     then what the climber touches. Nothing moves unless a run is on."""
     if s.state != PLAY:
+        if s.change:                                   # waiting or over: a room still to build
+            apply_change(s, room)
         return
     s.cf += 1
     if s.cf == 60:
@@ -505,6 +507,7 @@ def move(s, room, stick="", fire=False):
         press = False
 
     if s.mode == ROPE:
+        s.w = max(-W_MAX, min(W_MAX, s.w))             # keeps every product in range
         if not 0 <= s.x >> 8 < 160:
             release(s)                  # out of a side last frame: the rope lets go,
             wrap(s)                     # and you come in at the other side
@@ -523,8 +526,8 @@ def move(s, room, stick="", fire=False):
                 elif "D" in stick and s.L < L_MAX:
                     s.L += 1
                     s.w -= asr(s.w, 4)
-            s.w -= asr(KTAB[s.L >> 2] * sin_u(s.angle), 7)
-            s.w = max(-W_MAX, min(W_MAX, s.w))
+            g = (KTAB[s.L >> 2] * abs(sin_u(s.angle))) >> 7    # gravity, on sizes too
+            s.w += g if s.angle >> 8 < 0 else -g
             s.angle += s.w
             if abs(s.angle) > ANGLE_MAX << 8:                 # the roof: back, at half speed
                 s.angle = (ANGLE_MAX << 8) * (1 if s.angle > 0 else -1)
@@ -567,8 +570,8 @@ def move(s, room, stick="", fire=False):
         wrap(s)
         s.y += s.vy
         hx, hy = s.x >> 8, s.y >> 8
-        if s.vy < 0 and hy < room.roof_under(hx):              # head on the roof (hy may be < 0)
-            s.y, s.vy = room.roof_under(hx) << 8, 0
+        if s.vy < 0 and (hy < 0 or room.rock(hx, hy)):         # the hands in rock, or out of the
+            s.y, s.vy = (((hy | 3) + 1) if hy >= 0 else 0) << 8, 0   # top: stopped under that row
             return
         feet = hy + HEIGHT
         if s.vy > 0 and feet >= FLOOR_TOP and feet - (s.vy >> 8) - 1 < FLOOR_TOP and room.floor_at(hx):

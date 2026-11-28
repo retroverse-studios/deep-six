@@ -11,6 +11,11 @@ shows the frame, the input and both states.
 The frame RESET is pressed builds the room and the climber afresh, and the
 climber does not move in it. In every other frame the model takes one step.
 
+Each value is compared only in the modes that use it: the angle and its
+speed on the rope, the anchor and rope length on the rope or tied on, the
+speed across everywhere but on the rope, the speed down in the air. The
+ROM uses those bytes as scratch when they are dead.
+
 Two kinds of player:
   random    sticks and fire held for random lengths, and now and then RESET
   climber   plays the game: walks to a spot, throws, climbs, pumps with the
@@ -319,23 +324,33 @@ def play(args):
             fire, hold = fire and not hold, fire and not hold
         before = (s.mode, s.piton is not None, sum(map(sum, room.roof)), s.exits, s.change)
         vy0 = s.vy + pm.G
-        if select and not select_prev:                      # SELECT, in vertical blank
-            pm.select(s)
-        select_prev = select
-        if reset and not reset_prev:                        # the RESET frame starts afresh, still
-            s, room = pm.new_game(s.variation, far=left_a)
-            events["resets"] += 1
-            select_prev = True                              # switches held count as seen
+        new_sel, new_res = select and not select_prev, reset and not reset_prev
+        select_prev, reset_prev = select, reset
+        if new_sel or new_res:                              # a new game, and nothing moves this frame:
+            v = (s.variation + 1) & 3 if new_sel else s.variation   # SELECT steps the game number,
+            if new_res:                                     # RESET starts the run, SELECT alone waits
+                s, room = pm.new_game(v, far=left_a)
+                events["resets"] += 1
+            else:
+                s, room = pm.power_on(v, far=left_a)
         else:
             pm.step(s, room, stick, fire)
-        reset_prev = reset
         try:
             run.frame(stick=stick, fire=fire, reset=reset, select=select, left_a=left_a)
         except Stop as e:
             return {"kind": kind, "seed": seed, "fail": f"frame {f}: the ROM stopped: {e}"}
         want, got = model_state(s, room), rom_state(run, sym)
         oob = in_range(want)
-        diff = [k for k in want if want[k] != got[k]]
+        dead = set()                                        # values the mode does not use
+        if s.mode != pm.ROPE:
+            dead |= {"angle", "w"}
+        if s.mode not in (pm.ROPE, pm.TIED):
+            dead |= {"ax", "ay", "L"}
+        if s.mode in (pm.ROPE, pm.DEAD):
+            dead |= {"vx"}
+        if s.mode != pm.AIR:
+            dead |= {"vy"}
+        diff = [k for k in want if want[k] != got[k] and k not in dead]
         if oob or diff:
             lines = [f"frame {f}, input stick '{stick}' fire {fire} reset {reset}"]
             if oob:

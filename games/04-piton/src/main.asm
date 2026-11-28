@@ -34,11 +34,12 @@ MB_ADJ          = 1             ; missiles and ball: one pixel right of a player
         ORG $80
 mark            ds 1            ; $80, fixed for the series
 variation       ds 1            ; $81, fixed for the series: game number - 1
+swPrev          ds 1            ; switches.inc
+swNew           ds 1            ; this frame's presses, for overscan
+ClearFrom                       ; RESET and SELECT clear from here up, and mark
 frameCnt        ds 1
 secLo           ds 1            ; BCD seconds, two digits
 secHi           ds 1            ; and two more
-swPrev          ds 1            ; switches.inc
-swNew           ds 1            ; this frame's presses, for overscan
 T48Ptr          ds 12           ; text48.inc
 T48Line         ds 1
 T48Tmp          ds 1
@@ -219,8 +220,7 @@ Reset
         IFCONST ROPETEST
         jsr FrameSetup          ; M1's order: the picture is made in overscan
         ELSE
-        jsr ApplyChange         ; power-on: the first room, built, waiting for
-        lda #WAIT               ; RESET (the model's power_on)
+        lda #WAIT               ; power-on waits for RESET (the model's power_on)
         sta gState
         ENDIF
 
@@ -230,20 +230,18 @@ Reset
 MainLoop
         FRAME_START
 
-        jsr ReadSwitches        ; SELECT here; RESET is acted on in overscan,
-        sta swNew               ; where the climber moves
+        jsr ReadSwitches        ; read here, acted on in overscan, where the
+        sta swNew               ; climber moves
+        IFCONST ROPETEST
         and #%10
         beq .switchesDone
-        lda variation           ; SELECT: the next game number, and wait
+        lda variation           ; SELECT: the next game number
         clc
         adc #1
         and #3
         sta variation
-        IFNCONST ROPETEST
-        lda #WAIT
-        sta gState
-        ENDIF
 .switchesDone
+        ENDIF
 
         IFCONST ROPETEST
         inc frameCnt            ; M1's clock, counting up
@@ -293,6 +291,7 @@ MainLoop
 KernelDone
         OVERSCAN_START          ; line 232
 
+        IFCONST ROPETEST
         lsr swNew               ; C = RESET pressed
         bcc .noReset
         ldy variation           ; RESET: everything afresh, and nothing moves
@@ -307,10 +306,39 @@ KernelDone
         sta swPrev
         jsr NewScene
         jmp .frameDone
+        ELSE
+        lda swNew               ; RESET or SELECT, newly pressed: a new game,
+        beq .noReset            ; and nothing moves this frame
+        and #%10
+        beq .sameGame
+        inc variation           ; SELECT: the next game number
+        lda variation
+        and #3
+        sta variation
+.sameGame
+        ldx #RamEnd-ClearFrom-1
+        lda #0
+        sta mark
+.clear
+        sta ClearFrom,x
+        dex
+        bpl .clear
+        jsr NewScene
+        lsr swNew               ; RESET: the run starts
+        bcs .frameDone
+        lda #WAIT               ; SELECT alone: it waits for RESET
+        sta gState
+        bne .frameDone
+        ENDIF
 .noReset
         IFNCONST ROPETEST
         lda gState              ; nothing moves unless a run is on
-        bne .frameDone
+        beq .run
+        lda roomChange          ; but a room still to build is built
+        beq .frameDone
+        jsr ApplyChange
+        jmp .frameDone
+.run
         jsr Clock
         bcs .frameDone          ; the clock ran out
         jsr Physics             ; one frame of the climber
@@ -681,53 +709,28 @@ Creature
         rts
 
 ; Strip: the six characters for the state of the run.
-;   waiting   game, a pip for the left difficulty at A, blank, the clock to come
-;   playing   relics, blank, minutes, seconds; while dead, lives as pips
-;             instead of relics and blank
-;   over      game, blank, the mark as four pips or blanks
+;   waiting, playing   relics, blank, minutes, seconds; between lives, the
+;                      lives as pips instead of relics and blank
+;   over               the mark as pips
         SUBROUTINE
 Strip
+        ldx #0
         lda gState
-        beq .play
-        ldx variation
-        inx
-        stx T48Ptr
-        cmp #WAIT
-        bne .over
-        lda #GLYPH_BLANK
-        bit SWCHB
-        bvc .noPip
-        lda #GLYPH_PIP
-.noPip
-        sta T48Ptr+2
-        lda #GLYPH_BLANK
-        sta T48Ptr+4
-        lda variation
-        clc
-        adc #6
-        sta T48Ptr+6
-        lda #0
-        ldx #8
-        jmp T48Bcd
-.over
-        lda #GLYPH_BLANK
-        sta T48Ptr+2
+        cmp #OVER
+        bne .play
         lda mark
-        ldx #4
         ldy #12
-        jmp Pips
+        bne Pips                ; the mark is never 0 here
 .play
         lda pMode
         cmp #DEAD
         bne .relics
         lda lives
-        ldx #0
         ldy #6
         jsr Pips
-        jmp .clock
+        beq .clock              ; Pips leaves Z set
 .relics
         lda relics
-        ldx #0
         jsr T48Bcd
         lda #GLYPH_BLANK
         sta T48Ptr+4

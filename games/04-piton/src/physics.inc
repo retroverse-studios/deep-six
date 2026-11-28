@@ -202,6 +202,9 @@ ModeHi  .byte >(GroundMode-1), >(AirMode-1), >(RopeMode-1), >(TiedMode-1)
 ; ---- on the rope -----------------------------------------------------
         SUBROUTINE
 RopeMode
+        ldx #wLo                ; w = max(-W_MAX, min(W_MAX, w)): keeps every
+        lda #W_MAX_HI           ; product in range
+        jsr Clamp16
         lda cxHi                ; out of a side last frame: the rope lets go,
         cmp #160                ; and you come in at the other side
         bcc .inside
@@ -258,40 +261,24 @@ RopeMode
 .reel
         ldx #wLo
         jsr Add16
-.gravity                        ; w -= asr(KTAB[L >> 2] * sin(angle), 7), with
-        lda ropeL               ; the sine PlaceOnRope kept: the angle has not
-        lsr                     ; changed since
+.gravity                        ; g = KTAB[L >> 2] * |sin| >> 7, with the sine
+        lda ropeL               ; PlaceOnRope kept: the angle has not changed
+        lsr                     ; since. w -= g, or += g left of the anchor
         lsr
         tax
         lda KTab,x
         ldx sinM
         jsr Mul8
-        bit angHi
-        bpl .gShift
-        lda mulLo               ; a negative product rounds down: the size
-        clc                     ; rounds up
-        adc #127
-        sta mulLo
-        bcc .gShift
-        inc mulHi
-.gShift
         asl mulLo
-        rol mulHi               ; mulHi = the size, shifted right 7
-        ldx #wLo
-        lda #0
-        tay
+        lda mulHi
+        rol
+        ldy #0
         bit angHi
         bmi .gAdd
-        lda mulHi
         jsr NegAY
-        jmp .gDone
 .gAdd
-        lda mulHi
-.gDone
+        ldx #wLo
         jsr Add16
-        ldx #wLo                ; w = max(-W_MAX, min(W_MAX, w))
-        lda #W_MAX_HI
-        jsr Clamp16
         lda wLo                 ; angle += w
         ldy wHi
         ldx #angLo
@@ -415,17 +402,23 @@ AirMode
         ldy vyHi
         ldx #cyLo
         jsr Add16
-        lda vyHi                ; going up: the head on the roof
-        bpl .feet
-        ldx cxHi
-        jsr RoofUnder
-        sta t2
+        lda vyHi                ; going up: the hands in rock, or out of the
+        bpl .feet               ; top: stopped under that row
         lda cyHi
         bmi .bump
-        cmp t2
+        cmp #16
         bcs .feet
+        lsr
+        lsr
+        tay
+        ldx cxHi
+        jsr RoofTest
+        beq .feet
 .bump
-        lda t2
+        lda cyHi
+        ora #3
+        clc
+        adc #1                  ; out of the top, $FF: 0
         sta cyHi
         lda #0
         sta cyLo
@@ -614,45 +607,41 @@ PlaceOnRope
         sta cyHi
         rts
 
-; Release: let go. v16 = asr(3 L w, 11), vx = asr(v16 cos, 3),
-; vy = -asr(v16 sin, 3). You face the way you fly.
+; Release: let go. On sizes: m = 3 L (|w| >> 3) >> 8, the arc speed in
+; sixteenths; across is m cos >> 3, down m |sin| >> 3; then the signs. You
+; face the way you fly. Uses up w.
         SUBROUTINE
 Release
-        lda wLo
-        sta ma
         lda wHi
-        sta ma+1
+        sta t1                  ; the sign of w
+        bpl .pos
+        ldx #wLo
+        jsr Neg16
+.pos
+        ldx #3
+.sh
+        lsr wHi
+        ror wLo
+        dex
+        bne .sh
         lda ropeL
         asl
         adc ropeL               ; 3 L: C is clear, L is at most 64
-        jsr SMul
-        ldx #3                  ; asr 11: the top two bytes, shifted 3
-.s
-        lda p2
-        cmp #$80
-        ror p2
-        ror p1
-        dex
-        bne .s
-        lda p1
-        ldy p2
-        sty t1                  ; the sign of v16
-        bpl .vPos
-        jsr NegAY
-.vPos
-        sta t0                  ; |v16|, at most 168
+        ldx wLo
+        jsr Mul8
+        lda mulHi
+        sta t0                  ; m, at most 168
         jsr CosMag
         ldx t1
         jsr .part
         sta vxLo
         sty vxHi
-        jsr SinMag
-        lda t1                  ; v16 sin has the signs of both
+        lda t1                  ; down: minus the signs of w and the angle
         eor angHi
+        eor #$80
         tax
-        lda SinTab,y            ; (SinMag left the index in Y)
+        jsr SinMag
         jsr .part
-        jsr NegAY
         sta vyLo
         sty vyHi
         ldx #1
@@ -664,25 +653,16 @@ Release
         lda #AIR
         sta pMode
         rts
-.part                           ; Y:A = asr(+-|v16| * A, 3), the sign in X bit 7
+.part                           ; Y:A = m * A >> 3, negative if X bit 7
         stx t2
         ldx t0
         jsr Mul8
-        bit t2
-        bpl .shift
-        lda mulLo               ; a negative product rounds down
-        clc
-        adc #7
-        sta mulLo
-        bcc .shift
-        inc mulHi
-.shift
+        ldx #3
+.s
         lsr mulHi
         ror mulLo
-        lsr mulHi
-        ror mulLo
-        lsr mulHi
-        ror mulLo
+        dex
+        bne .s
         lda mulLo
         ldy mulHi
         bit t2
@@ -691,36 +671,54 @@ Release
 .rts
         rts
 
-; WFromVx: w = asr(p, 5) - asr(p, 7), p = vx * KTab[L / 4]: sideways speed
-; as angular speed, 41 / L.
+; WFromVx: sideways speed as angular speed, 41 / L. On sizes:
+; m = min(|vx| >> 2, 255) * KTab[L / 4], w = (m >> 4) + (m >> 5), then the
+; sign of vx. Uses up vx.
         SUBROUTINE
 WFromVx
-        lda vxLo
-        sta ma
         lda vxHi
-        sta ma+1
+        sta t2                  ; the sign of vx
+        bpl .pos
+        ldx #vxLo
+        jsr Neg16
+.pos
+        lsr vxHi
+        ror vxLo
+        lsr vxHi
+        ror vxLo
+        lda vxHi
+        beq .byte
+        lda #255
+        sta vxLo
+.byte
         lda ropeL
         lsr
         lsr
         tax
         lda KTab,x
-        jsr SMul
-        ldx #3                  ; p >> 5: three left, the low byte dropped
+        ldx vxLo
+        jsr Mul8
+        ldx #4
 .s
-        asl p0
-        rol p1
-        rol p2
+        lsr mulHi
+        ror mulLo
         dex
         bne .s
-        lda p1
+        lda mulLo
         sta wLo
-        lda p2
-        sta wHi
-        ldx #2                  ; less p >> 7: that, two more right
-        jsr AsrW
-        jsr NegAY
+        ldy mulHi
+        sty wHi                 ; m >> 4
+        lsr mulHi
+        ror mulLo
+        lda mulLo
+        ldy mulHi
         ldx #wLo
-        jmp Add16
+        jsr Add16               ; + m >> 5
+        bit t2
+        bpl .rts
+        jmp Neg16               ; X is still wLo
+.rts
+        rts
 
 ; AsrW: Y:A = asr(w, X).
         SUBROUTINE
@@ -738,49 +736,6 @@ AsrW
         bne .s
         lda t0
         ldy t1
-        rts
-
-; SMul: ma (signed 16) times A (unsigned 8) -> p2:p1:p0, signed, exact.
-; Leaves the sign of ma in sgn bit 7. NegP: p = -p.
-        SUBROUTINE
-SMul
-        sta mb
-        lda ma+1
-        sta sgn
-        bpl .pos
-        ldx #ma
-        jsr Neg16
-.pos
-        lda ma
-        ldx mb
-        jsr Mul8
-        lda mulLo
-        sta p0
-        lda mulHi
-        sta p1
-        lda #0
-        sta p2
-        lda ma+1
-        beq .sign
-        ldx mb
-        jsr Mul8
-        lda mulLo
-        clc
-        adc p1
-        sta p1
-        lda mulHi
-        adc #0
-        sta p2
-.sign
-        bit sgn
-        bmi NegP
-        rts
-NegP
-        ldx #p0
-        jsr Neg16
-        lda #0
-        sbc p2                  ; the borrow from Neg16 carries on
-        sta p2
         rts
 
 ; Clamp16: the signed 16 bits at X held to -A.0 to +A.0, A 1 to 127. C set
@@ -920,36 +875,11 @@ RoofTest
         and t1
         rts
 
-; RoofUnder: X = pixel -> A = the first pair below the roof there.
-        SUBROUTINE
-RoofUnder
-        jsr PFLook
-        sta t1
-        tya
-        asl
-        asl
-        ora #3
-        tay
-        ldx #16
-.r
-        lda roofPF0,y
-        and t1
-        bne .found
-        dey
-        txa
-        sec
-        sbc #4
-        tax
-        bne .r
-.found
-        txa
-        rts
-
 ; ---------------------------------------------------------------------
 ; BuildRoom: the room from roomSeed, as room_bytes() in the model. The
 ; roof is a random walk over 20 columns of 4 pixels, each 0 to 4 rows
-; deep; the playfield mirrors it. About 1,500 cycles, so it runs in a frame
-; of its own. The column's height stays in X; each row's bit is the carry
+; deep; the playfield mirrors it. About 1,600 cycles, so it runs in a frame
+; of its own. The column's height stays in Y; each row's bit is the carry
 ; from comparing it, rotated into that row's byte: PF0 and PF2 fill from
 ; the left with ror, PF1 with rol.
         SUBROUTINE
@@ -965,46 +895,27 @@ BuildRoom
         sta roofPF0+1
         sta roofPF0+2
         sta roofPF0+3
-        ldx #2                  ; the height starts at 2
-        ldy #4
-.c0
-        jsr RoofStep
-        cpx #1
-        ror roofPF0
-        cpx #2
-        ror roofPF0+1
-        cpx #3
-        ror roofPF0+2
-        cpx #4
-        ror roofPF0+3
-        dey
-        bne .c0
-        ldy #8
+        ldy #2                  ; the height starts at 2
+        ldx #0                  ; PF0: four columns
+        lda #4
+        jsr .ror
+        lda #8                  ; PF1: eight, the other way round
+        sta t1
 .c1
         jsr RoofStep
-        cpx #1
+        cpy #1
         rol roofPF1
-        cpx #2
+        cpy #2
         rol roofPF1+1
-        cpx #3
+        cpy #3
         rol roofPF1+2
-        cpx #4
+        cpy #4
         rol roofPF1+3
-        dey
+        dec t1
         bne .c1
-        ldy #8
-.c2
-        jsr RoofStep
-        cpx #1
-        ror roofPF2
-        cpx #2
-        ror roofPF2+1
-        cpx #3
-        ror roofPF2+2
-        cpx #4
-        ror roofPF2+3
-        dey
-        bne .c2
+        ldx #8                  ; PF2: eight
+        lda #8
+        jsr .ror
         lda #$F0                ; the floor: ledges always, the rest by bits 1-2
         sta floorPF0
         lda roomSeed
@@ -1021,50 +932,55 @@ BuildRoom
         lda FloorPF2,x
         sta floorPF2
         rts
+.ror                            ; A columns into the four bytes at roofPF0 + X
+        sta t1
+.c
+        jsr RoofStep
+        cpy #1
+        ror roofPF0,x
+        cpy #2
+        ror roofPF0+1,x
+        cpy #3
+        ror roofPF0+2,x
+        cpy #4
+        ror roofPF0+3,x
+        dec t1
+        bne .c
+        rts
 
-; RoofStep: two bits from the walk's LFSR. 00: X one less, 11: one more,
-; held to 0 to 4. After a chimney (0) the bits are spent and X is 1.
+; RoofStep: two bits from the walk's LFSR, the first the higher. 00: Y one
+; less, 11: one more, held to 0 to 4. After a chimney (0) the bits are
+; spent and Y is 1. The LFSR stays in A through both steps. Keeps X.
         SUBROUTINE
 RoofStep
-        cpx #0
-        bne .walk
-        inx                     ; the roof comes back after a chimney
-        lsr t0
-        bcc .spent
         lda t0
-        eor #ROOF_TAPS
-        sta t0
-.spent
-        lsr t0
-        bcc .rts
-        bcs .tap
-.walk
-        lsr t0
-        bcc .b1zero
-        lda t0
-        eor #ROOF_TAPS
-        sta t0
-        lsr t0                  ; 1?
-        bcc .rts                ; 10: the same
-        lda t0
-        eor #ROOF_TAPS
-        sta t0
-        cpx #4                  ; 11: one more
-        bcs .rts
-        inx
+        lsr
+        bcs .hi
+        lsr
+        bcs .tapSame
+        sta t0                  ; 00: one less
+        tya
+        beq .more               ; but after a chimney the roof comes back
+        dey
         rts
-.b1zero
-        lsr t0                  ; 0?
-        bcs .tap                ; 01: the same
-        cpx #0                  ; 00: one less
-        beq .rts
-        dex
+.hi
+        eor #ROOF_TAPS
+        lsr
+        bcc .same               ; 10: the same
+        eor #ROOF_TAPS          ; 11: one more
+        sta t0
+        cpy #4
+        bcc .more
+        rts
+.tapSame
+        eor #ROOF_TAPS          ; 01: the same
+.same
+        sta t0
+        tya
+        bne .rts
+.more
+        iny
 .rts
-        rts
-.tap
-        lda t0
-        eor #ROOF_TAPS
-        sta t0
         rts
 
 ; ---------------------------------------------------------------------
@@ -1093,11 +1009,10 @@ ApplyChange
         ldx #254
 .index
         stx roomIndex
-        jsr BuildRoom
         lda #0
         sta roomChange
         sta pDir                ; a piton in flight is lost
-        rts
+        jmp BuildRoom
 
 ; Clock: a frame off the clock. C set if it has run out, and the run is over.
         SUBROUTINE

@@ -79,8 +79,9 @@ def check_walk(run, say):
         f"variation {ram('variation')}")
     for _ in range(130):
         r.frame()
-    say("waiting, the clock stands still", ram("secLo") == 0 and ram("frameCnt") == 0,
-        f"secLo ${ram('secLo'):02X}")
+    say("waiting, the clock stands still at game 3's 8:00",
+        ram("secHi") == 8 and ram("secLo") == 0 and ram("frameCnt") == 0,
+        f"{ram('secHi')}:{ram('secLo'):02X}")
     r.frame(reset=True)
     say("RESET starts a run", ram("gState") == 0, f"gState {ram('gState')}")
     say("RESET keeps the game number", ram("variation") == 2)
