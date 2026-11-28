@@ -263,7 +263,7 @@ The rope creak's pitch follows angular speed. It is the cheapest feedback the ga
 
 ## 10. Stretch list, in order
 
-1. Two walking frames and separate poses for swinging and falling.
+1. Two walking frames and separate poses for swinging and falling. The walking frames are in, since M3 (43 bytes); the poses are not.
 2. A 48-pixel title logo and the series ping on the title screen.
 3. A second creature that drops from the roof when you swing under it.
 4. Rising-air chambers, where falling is slower and one long glide can cross the room.

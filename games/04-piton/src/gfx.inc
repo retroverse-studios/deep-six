@@ -37,6 +37,17 @@ Climber                         ; hands at columns 3 and 4 of the top row
         .byte %00100100         ; 1
         .byte %00011000         ; 0  hands
 CLIMBER_HANDS   = 3             ; the hands' left column
+ClimberStride                   ; walking: this and Climber in turn, legs together
+        .byte %00011000         ; 9  boots
+        .byte %00011000         ; 8  legs
+        .byte %00011000         ; 7
+        .byte %00011000         ; 6  body
+        .byte %00011000         ; 5
+        .byte %00111100         ; 4  shoulders
+        .byte %00011000         ; 3  head
+        .byte %00100100         ; 2  arms
+        .byte %00100100         ; 1
+        .byte %00011000         ; 0  hands
 
 Bat
         .byte 0, 0, 0, 0

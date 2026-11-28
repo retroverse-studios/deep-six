@@ -544,6 +544,12 @@ SetPointers
         lda #>MaskTab
         sta mask0+1,x
         lda SpriteLo,x          ; gfx = sprite + 9 - yTop
+        IFNCONST ROPETEST
+        cpx #0
+        bne .notClimber
+        jsr StepPose
+.notClimber
+        ENDIF
         clc
         adc #9
         sta gfx0,x
@@ -558,6 +564,32 @@ SetPointers
         dec gfx0+1,x
 .done
         rts
+
+        IFNCONST ROPETEST
+; StepPose: A = Climber's low byte, moved on to ClimberStride while walking
+; on the second half of every 8 pixels: a two-pose walk, from x, no RAM.
+        SUBROUTINE
+StepPose
+        ldy pMode               ; standing, free or tied on
+        beq .ground
+        cpy #TIED
+        bne .rts
+.ground
+        ldy vxHi                ; and walking this frame
+        beq .rts
+        tay
+        lda cxHi
+        and #4
+        beq .same
+        tya
+        clc
+        adc #ClimberStride-Climber
+        rts
+.same
+        tya
+.rts
+        rts
+        ENDIF
 
 SpriteLo        .byte <Climber, 0, 0, 0, <Bat
 SpriteHi        .byte >Climber, 0, 0, 0, >Bat

@@ -75,3 +75,11 @@ STICK LEFT NOLEFT
 STICK LEFT RIGHT
 BREAK FR 215
 RUN
+
+# M3: walking right, on the legs-together pose (the other is the standing one)
+[m3-walk]
+BREAK FR 60
+RUN
+STICK LEFT RIGHT
+BREAK FR 72
+RUN
