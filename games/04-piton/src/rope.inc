@@ -141,63 +141,47 @@ RopeSetup
 
         ldx ropeLeft            ; ballX = topX -+ offset - half, mod 160
         bne .left
-        lda ropeTopX            ; right: topX + 640 - half - offset
-        clc                     ; the offset is at most 89 * 6 + 89 = 623
-        adc #<640
-        sta mulLo
-        lda #>640
-        adc #0
-        sta mulHi
-        lda mulLo
-        sec
-        sbc ropeHalf
-        sta mulLo
-        bcs .r1
-        dec mulHi
-.r1
-        lda mulLo
-        sec
-        sbc ropeOffLo
-        sta mulLo
-        lda mulHi
-        sbc ropeOffHi
-        sta mulHi
-        jmp .mod
-.left                           ; left: topX + 160 - half + offset
-        lda ropeTopX
-        clc
-        adc #160
-        sta mulLo
+        lda #0                  ; right: minus the offset, plus 640 to stay
+        sec                     ; above zero (the offset is at most
+        sbc ropeOffLo           ; 89 * 6 + 89 = 623)
+        sta ropeOffLo
         lda #0
-        adc #0
-        sta mulHi
-        lda mulLo
+        sbc ropeOffHi
+        sta ropeOffHi
+        ldx #>640
+        lda #<640
+        bne .base
+.left
+        ldx #0                  ; left: plus the offset, plus 160
+        lda #160
+.base                           ; X:A = the base, + topX - half + offset
+        clc
+        adc ropeTopX
+        bcc .noCarry
+        inx
+.noCarry
         sec
         sbc ropeHalf
-        sta mulLo
-        bcs .l1
-        dec mulHi
-.l1
-        lda mulLo
+        bcs .noBorrow
+        dex
+.noBorrow
         clc
         adc ropeOffLo
-        sta mulLo
-        lda mulHi
+        pha
+        txa
         adc ropeOffHi
-        sta mulHi
+        tax
+        pla
 .mod                            ; at most 800: subtract 160 until under it
-        lda mulHi
+        cpx #0
         bne .sub
-        lda mulLo
         cmp #160
         bcc .done
 .sub
-        lda mulLo
         sec
         sbc #160
-        sta mulLo
         bcs .mod
-        dec mulHi
+        dex
         jmp .mod
 .done
         sta ballX

@@ -180,14 +180,12 @@ Physics
         tax
 .dir
         stx pDir
-        lda cxLo
-        sta pxLo
-        lda cxHi
-        sta pxHi
-        lda cyLo
-        sta pyLo
-        lda cyHi
-        sta pyHi
+        ldx #3                  ; the piton leaves the hands: px, py = x, y
+.copy
+        lda cxLo,x
+        sta pxLo,x
+        dex
+        bpl .copy
         lda #0
         sta press
 
@@ -291,43 +289,17 @@ RopeMode
         lda mulHi
 .gDone
         jsr Add16
-        lda wHi                 ; w = max(-W_MAX, min(W_MAX, w))
-        bmi .wNeg
-        cmp #W_MAX_HI
-        bcc .wOk
+        ldx #wLo                ; w = max(-W_MAX, min(W_MAX, w))
         lda #W_MAX_HI
-        bne .wSet
-.wNeg
-        cmp #256-W_MAX_HI
-        bcs .wOk
-        lda #256-W_MAX_HI
-.wSet
-        sta wHi
-        lda #0
-        sta wLo
-.wOk
+        jsr Clamp16
         lda wLo                 ; angle += w
         ldy wHi
         ldx #angLo
         jsr Add16
-        lda angHi               ; past the limit: back, at half speed
-        bmi .aNeg
-        cmp #ANGLE_MAX
-        bcc .aOk
-        bne .aPos
-        lda angLo
-        beq .aOk
-.aPos
+        ldx #angLo              ; past the limit: back, at half speed
         lda #ANGLE_MAX
-        bne .aSet
-.aNeg
-        cmp #256-ANGLE_MAX
-        bcs .aOk
-        lda #256-ANGLE_MAX
-.aSet
-        sta angHi
-        lda #0
-        sta angLo
+        jsr Clamp16
+        bcc .aOk
         lda wHi                 ; w = -asr(w, 1)
         cmp #$80
         ror wHi
@@ -811,6 +783,39 @@ NegP
         sta p2
         rts
 
+; Clamp16: the signed 16 bits at X held to -A.0 to +A.0, A 1 to 127. C set
+; if they were past it. Strict, as the model's max and min: exactly A.0 is
+; inside.
+        SUBROUTINE
+Clamp16
+        sta t0
+        lda 1,x
+        bmi .neg
+        cmp t0
+        bcc .in
+        bne .pos
+        lda 0,x
+        beq .in
+.pos
+        lda t0
+        bne .set
+.neg
+        lda #0                  ; -A, against a high byte $80 to $FF: an
+        sec                     ; unsigned compare orders them as signed
+        sbc t0
+        cmp 1,x
+        bcc .in
+        beq .in
+.set
+        sta 1,x
+        lda #0
+        sta 0,x
+        sec
+        rts
+.in
+        clc
+        rts
+
 ; RopeTo: A = x, Y = pair -> A = the rope from the hands to there: the
 ; larger offset plus 3/8 of the smaller.
         SUBROUTINE
@@ -852,21 +857,40 @@ RopeTo
 ; The room, read from the playfield bytes the kernel draws.
 
 ; PFLook: X = pixel, 0 to 159 -> A = its bit's mask, Y = 0, 1 or 2 for
-; PF0, PF1 or PF2. The playfield is mirrored. Uses X.
+; PF0, PF1 or PF2. The playfield is mirrored: column c of 40 is the same bit
+; as 39 - c. PF0 holds columns 0-3 in bits 4-7, PF1 4-11 in bits 7-0, PF2
+; 12-19 in bits 0-7. Uses X.
         SUBROUTINE
 PFLook
         txa
         lsr
         lsr
         cmp #20
-        bcc .l
+        bcc .half
         eor #$FF
         adc #39                 ; C is set: 39 - column
-.l
+.half
+        ldy #0
+        cmp #4
+        bcc .pf0
+        iny
+        cmp #12
+        bcc .pf1
+        iny                     ; PF2: bit column - 12
+        sbc #12                 ; C is set
+        bcs .bit
+.pf0
+        adc #4                  ; PF0: bit column + 4. C is clear
+        bcc .bit
+.pf1
+        eor #$FF                ; PF1: bit 11 - column. C is clear:
+        adc #12                 ; 255 - column + 12
+.bit
         tax
-        ldy PFByteTab,x
-        lda PFMaskTab,x
+        lda Bits,x
         rts
+
+Bits    .byte $01, $02, $04, $08, $10, $20, $40, $80
 
 ; FloorAt: X = pixel -> A nonzero, Z clear, if there is floor there.
         SUBROUTINE
@@ -920,11 +944,6 @@ RoofUnder
 .found
         txa
         rts
-
-PFByteTab       .byte 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 2, 2, 2
-PFMaskTab       .byte $10, $20, $40, $80
-                .byte $80, $40, $20, $10, $08, $04, $02, $01
-                .byte $01, $02, $04, $08, $10, $20, $40, $80
 
 ; ---------------------------------------------------------------------
 ; BuildRoom: the room from roomSeed, as room_bytes() in the model. The

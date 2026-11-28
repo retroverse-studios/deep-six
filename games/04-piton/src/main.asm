@@ -140,6 +140,12 @@ roomSeed        ds 1            ; the room byte, rand.inc's LFSR
 roomChange      ds 1            ; 1 or -1: a side was crossed, build the next room
         ENDIF
 RamEnd
+        IFNCONST ROPETEST
+        IF cyHi != cxLo + 3 || pyHi != pxLo + 3
+            ECHO "the throw copies x and y as four bytes in a row"
+            ERR
+        ENDIF
+        ENDIF
 
 ; ---------------------------------------------------------------------
         SEG code
@@ -559,23 +565,16 @@ SetPointers
         jsr StepPose
 .notClimber
         ENDIF
-        clc
-        adc #9
-        sta gfx0,x
-        lda SpriteHi,x
-        adc #0
-        sta gfx0+1,x
-        lda gfx0,x
         sec
         sbc mulTmp
         sta gfx0,x
-        bcs .done
-        dec gfx0+1,x
-.done
+        lda SpriteHi,x
+        sbc #0
+        sta gfx0+1,x
         rts
 
         IFNCONST ROPETEST
-; StepPose: A = Climber's low byte, moved on to ClimberStride while walking
+; StepPose: A = the climber's low byte, moved on to ClimberStride while walking
 ; on the second half of every 8 pixels: a two-pose walk, from x, no RAM.
         SUBROUTINE
 StepPose
@@ -600,8 +599,8 @@ StepPose
         rts
         ENDIF
 
-SpriteLo        .byte <Climber, 0, 0, 0, <Bat
-SpriteHi        .byte >Climber, 0, 0, 0, >Bat
+SpriteLo        .byte <(Climber+9), 0, 0, 0, <(Bat+9)     ; the top row: sprites are stored
+SpriteHi        .byte >(Climber+9), 0, 0, 0, >(Bat+9)     ; bottom row first
 
         IFCONST ROPETEST
 SceneInit                       ; roofPF0[4] roofPF1[4] roofPF2[4], floor PF0-2, spare
