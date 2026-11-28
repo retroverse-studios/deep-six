@@ -164,6 +164,7 @@ relicBits       ds 4            ; bit n: relic n is collected
 roomIndex       ds 1            ; rooms from the first, 0 to 254, going right
 echoIndex       ds 1            ; the echo's room
 entry           ds 1            ; 1 or -1: this room was entered going right or left
+hazard          ds 1            ; bit 7 a bat, bit 6 a drip; 0 in a quiet room
         ENDIF
 RamEnd
         IFNCONST ROPETEST
@@ -494,13 +495,15 @@ NewScene
         dex
         bpl .copy
         ENDIF
+        IFCONST ROPETEST
         lda #110
         sta creatX
         lda #70
         sta m1x
+        ENDIF
         IFNCONST ROPETEST
-        lda #RELIC_X-CLIMBER_HANDS      ; the relic and the rail end hang here
-        sta creatX
+        lda #$FF                ; no rock in flight
+        sta m1y
         lda #START_ROOM_BACK    ; the model's new_game(): one room back from
         sta roomSeed            ; the first with a change pending, so the
         lda #1                  ; first frame builds it like any other
@@ -618,8 +621,6 @@ SetPointers
         sta m0y
         rts
         ELSE
-        lda #$FF                ; no drip in M3
-        sta m1y
         lda pDir                ; the piton: in flight, or at the anchor while
         beq .noFlight           ; the rope is held
         lda pxHi
@@ -690,9 +691,12 @@ StepPose
         rts
 
 ; Creature: player 1. A = its top pair, Y = its sprite's top row: the rail
-; end in the echo's room, a relic not yet collected, or nothing (pair 89).
+; end in the echo's room, a relic not yet collected, a bat, or nothing
+; (pair 89). Sets creatX.
         SUBROUTINE
 Creature
+        lda #RELIC_X-CLIMBER_HANDS      ; the relic and the rail end hang here
+        sta creatX
         lda roomIndex
         cmp echoIndex
         bne .relic
@@ -701,11 +705,19 @@ Creature
         rts
 .relic
         jsr RelicHere
-        lda #89
-        bcc .none
-        lda #RELIC_P
-.none
         ldy #<(Relic+9)
+        lda #RELIC_P
+        bcs .rts
+        bit hazard              ; no relic: a bat, in a room that has one
+        bpl .none
+        jsr BatX
+        sta creatX
+        ldy #<(Bat+9)
+        lda #BAT_P
+        rts
+.none
+        lda #89
+.rts
         rts
 
 ; Strip: the six characters for the state of the run.

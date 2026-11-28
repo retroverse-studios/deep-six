@@ -59,6 +59,8 @@ ECHO_NEAR, ECHO_FAR = 32, 64   # rooms to the echo: left difficulty at B, at A
 RELIC_X, RELIC_P = 76, 36      # where a relic hangs: the hands must come within
 RAIL_X, RAIL_P = 76, 20        # TOUCH_X pixels and TOUCH_P pairs of it
 TOUCH_X, TOUCH_P = 5, 6
+BAT_P = 30                     # the bat's top pair; its wings are 2 to 5 pairs lower
+DRIP, BAT = 0x40, 0x80         # bits of State.hazard
 WAIT, PLAY, OVER = "wait", "play", "over"
 
 HEIGHT = 10             # the climber, pairs
@@ -213,7 +215,10 @@ def apply_change(s, room):
     s.index = (s.index + s.change) % 255
     s.entry = s.change
     room.load(s.seed, echo=s.index == s.echo)
-    s.change, s.piton = 0, None
+    s.change, s.piton, s.rock = 0, None, None
+    # Hazards, from room bits 3 and 4. The echo's room and a relic's room are quiet.
+    quiet = s.index == s.echo or s.seed >> 5 == 0b101
+    s.hazard = 0 if quiet else (s.seed << 3) & 0xFF
 
 
 def end(s, reached):
@@ -224,8 +229,36 @@ def end(s, reached):
 
 
 def die(s, why):
+    if s.mode == DEAD:
+        return
     s.mode, s.died = DEAD, why
     s.lives -= 1
+
+
+def rock_step(s):
+    """The falling rock, a pair a frame. With none in flight, a room with a
+    drip starts one from the top each time the clock's second turns, which
+    comes to one every two seconds. It costs a life if it meets the climber:
+    within 3 pixels of the hands across, and from the hands to the feet."""
+    if s.rock is None:
+        if s.hazard & DRIP and s.cf == 0:
+            s.rock = ((s.seed & 0x7C) + 16, 0)
+        return
+    x, p = s.rock
+    p += 1
+    if p > 88:
+        s.rock = None
+        return
+    s.rock = (x, p)
+    hx, hy = s.hands()
+    if 0 <= p - hy < HEIGHT and abs(x - hx) <= 3:
+        die(s, "hit by a falling rock")
+
+
+def bat_x(s):
+    """The bat's left edge: back and forth, a pixel a frame, 16 to 143."""
+    t = s.frame & 255
+    return (255 - t if t >= 128 else t) + 16
 
 
 def relic_here(s):
@@ -343,6 +376,9 @@ class State:
     relics: int = 0
     relic_bits: int = 0         # bit n: relic n is collected
     mark: int = 0
+    hazard: int = 0             # the room byte shifted left 3: bit 7 a bat, bit 6 a drip; 0 if quiet
+    rock: tuple = None          # (x, pair): a falling rock, or a drip, which is the same thing
+    knocks: int = 0             # for the reports only: times knocked off by a bat
 
     def hands(self):
         return self.x >> 8, self.y >> 8
@@ -448,7 +484,10 @@ def step(s, room, stick="", fire=False):
             end(s, 0)
             return
     move(s, room, stick, fire)
-    if s.mode == DEAD or s.change or s.state != PLAY or not 0 <= s.x >> 8 < 160:
+    if s.state != PLAY:
+        return
+    rock_step(s)
+    if s.mode == DEAD or s.change or not 0 <= s.x >> 8 < 160:
         return
     hx, hy = s.hands()
     if s.index == s.echo:
@@ -456,9 +495,14 @@ def step(s, room, stick="", fire=False):
             end(s, 1)                                  # the rail end: the far side
     else:
         n = relic_here(s)
-        if n is not None and abs(hx - RELIC_X) <= TOUCH_X and abs(hy - RELIC_P) <= TOUCH_P:
-            s.relic_bits |= 1 << n
-            s.relics += 1
+        if n is not None:
+            if abs(hx - RELIC_X) <= TOUCH_X and abs(hy - RELIC_P) <= TOUCH_P:
+                s.relic_bits |= 1 << n
+                s.relics += 1
+        elif (s.hazard & BAT and s.mode == ROPE and abs(hx - (bat_x(s) + 4)) <= TOUCH_X
+              and abs(hy - (BAT_P - 1)) <= TOUCH_P):
+            release(s)                                 # the bat knocks you off the rope
+            s.knocks += 1
 
 
 def move(s, room, stick="", fire=False):
@@ -494,6 +538,7 @@ def move(s, room, stick="", fire=False):
             hit = room.rock(x8, y8)
             if hit == "rotten":
                 room.break_rotten(x8, y8)
+                s.rock = (x8, y8)                              # and the piece falls
             elif hit == "solid":
                 s.piton = None
                 if s.mode != ROPE:

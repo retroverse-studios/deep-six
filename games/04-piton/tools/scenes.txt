@@ -184,3 +184,18 @@ POKE {pMode} $04
 POKE {lives} $02
 BREAK FR 44
 RUN
+
+# M5: room $1A, which has a drip and a bat: the drop on its way down at
+# x 40, the bat flying
+[m5-hazards]
+BREAK FR 30
+RUN
+PANEL HOLD RESET
+STEP FRAME
+PANEL RELEASE RESET
+BREAK FR 40
+RUN
+POKE {roomSeed} $34
+POKE {roomChange} $01
+BREAK FR 135
+RUN

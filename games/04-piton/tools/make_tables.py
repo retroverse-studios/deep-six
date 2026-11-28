@@ -48,6 +48,7 @@ def main():
         f"RAIL_P          = {pm.RAIL_P}",
         f"TOUCH_X         = {pm.TOUCH_X}",
         f"TOUCH_P         = {pm.TOUCH_P}",
+        f"BAT_P           = {pm.BAT_P}",
         f"START_ROOM_BACK = ${pm.prev_room(pm.START_ROOM):02X}             ; one room back from the first, ${pm.START_ROOM:02X}",
         f"ROOF_XOR        = ${pm.ROOF_XOR:02X}",
         "",

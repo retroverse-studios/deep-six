@@ -129,6 +129,12 @@ Physics
         eor #$FF                ; the column and its mirror
         and roofPF0,y
         sta roofPF0,y
+        lda pxHi                ; and the piece falls
+        sta m1x
+        lda #88
+        sec
+        sbc pyHi
+        sta m1y
         jmp .throw
 .solid
         lda pMode               ; it holds
@@ -918,15 +924,27 @@ BuildRoom
         jsr .ror
         lda #$F0                ; the floor: ledges always, the rest by bits 1-2
         sta floorPF0
+        lda roomSeed            ; the hazards: bit 4, a bat, to bit 7; bit 3, a
+        asl                     ; drip, to bit 6
+        asl
+        asl
+        tay
         lda roomSeed
         lsr
         and #3
         tax
+        lda roomSeed
+        and #%11100000
+        cmp #%10100000
+        beq .quiet              ; a relic's room is quiet
         lda roomIndex
         cmp echoIndex
         bne .floor
-        ldx #3                  ; the echo's room: a void between the ledges
+        ldx #3                  ; the echo's room: a void between the ledges,
+.quiet                          ; and quiet
+        ldy #0
 .floor
+        sty hazard
         lda FloorPF1,x
         sta floorPF1
         lda FloorPF2,x
@@ -1012,6 +1030,8 @@ ApplyChange
         lda #0
         sta roomChange
         sta pDir                ; a piton in flight is lost
+        lda #$FF
+        sta m1y                 ; and a falling rock
         jmp BuildRoom
 
 ; Clock: a frame off the clock. C set if it has run out, and the run is over.
@@ -1044,10 +1064,64 @@ Clock
         rts
 
 ; Die: a life lost.
+        SUBROUTINE
 Die
         lda #DEAD
+        cmp pMode
+        beq .rts                ; once
         sta pMode
         dec lives
+.rts
+        rts
+
+; Rock: missile 1, a rock falling a pair a frame, kept as the kernel wants
+; it: m1x, and m1y = 88 - pair, $FF for none. With none in flight, a room
+; with a drip starts one from the top when the clock's second turns. It
+; costs a life within 3 pixels of the hands across, from hands to feet.
+        SUBROUTINE
+Rock
+        ldx m1y
+        inx
+        bne .fall
+        bit hazard
+        bvc .rts
+        lda frameCnt
+        bne .rts
+        lda roomSeed
+        and #$7C
+        clc
+        adc #16
+        sta m1x
+        lda #88
+        sta m1y
+.rts
+        rts
+.fall
+        dec m1y                 ; off the bottom, 0 becomes $FF: none
+        lda #88
+        sec
+        sbc m1y
+        sbc cyHi                ; pairs below the hands
+        cmp #HEIGHT
+        bcs .rts
+        lda m1x                 ; C is clear: m1x - x - 1, + 4
+        sbc cxHi
+        clc
+        adc #4
+        cmp #7
+        bcs .rts
+        jmp Die
+
+; BatX: A = the bat's left edge: back and forth with the tick, 16 to 143.
+; Leaves C clear.
+        SUBROUTINE
+BatX
+        lda tick
+        bpl .p
+        eor #$FF
+.p
+        clc
+        adc #16
         rts
 
 ; End: A = 1 if the echo was reached. The mark: that, and one each for two
@@ -1071,15 +1145,17 @@ End
         sta gState
         rts
 
-; Objects: after the climber moves, the rail end in the echo's room, or a
-; relic not yet collected.
+; Objects: after the climber moves: the falling rock, then the rail end in
+; the echo's room, a relic not yet collected, or a bat.
         SUBROUTINE
 Objects
+        lda gState
+        bne .rts                ; the run has just ended
+        jsr Rock
         lda pMode
         cmp #DEAD
         beq .rts
         lda roomChange
-        ora gState
         bne .rts
         lda cxHi
         cmp #160
@@ -1095,7 +1171,7 @@ Objects
         jmp End
 .relic
         jsr RelicHere
-        bcc .rts
+        bcc .bat
         sta t1
         stx t2
         lda #RELIC_X
@@ -1114,6 +1190,18 @@ Objects
         cld
 .rts
         rts
+.bat
+        bit hazard              ; no relic: a bat knocks you off the rope
+        bpl .rts
+        lda pMode
+        cmp #ROPE
+        bne .rts
+        jsr BatX
+        adc #4                  ; its middle. C is clear
+        ldy #BAT_P-1
+        jsr Touch
+        bcs .rts
+        jmp Release
 
 ; Touch: A = x, Y = pair -> C clear if the hands are within TOUCH_X pixels
 ; and TOUCH_P pairs of it.

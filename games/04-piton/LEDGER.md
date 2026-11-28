@@ -28,3 +28,5 @@ ROM and RAM after each milestone's build, as the handoff brief asks. The spec's 
 RAM: `mark`, `variation`, `frameCnt`, two bytes of seconds, `swPrev`, and Text48's 14.
 
 The VBLANK timer had at least 28.9 lines to spare in every frame of the gate run, and overscan at least 29.4. M0 does almost no logic.
+| 2026-11-28 | Second shrinking | 270 of 4,096 | 104 of 128 | 8 of 8 | Arithmetic on sizes (no signed multiply), the rope set-up by shifts, a smaller roof walk and head bump, SELECT as a waiting new game: decision 26. Vertical blank keeps 5.8 lines spare, overscan 3.6 |
+| 2026-11-28 | M5, second half | 133 of 4,096 | 105 of 128 | 8 of 8 | The falling rock and the drip, 76 bytes with the hazard byte's share; the bat, 48. Overscan keeps 2.9 lines spare. Sound is what is left |

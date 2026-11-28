@@ -56,13 +56,13 @@ The game calls reeling *climbing*, because that is what up on a rope means to an
 
 | Thing | Drawn with | Effect |
 |---|---|---|
-| Bat | Player 1 | Knocks you off the rope. Pushes you back if you are walking. Not lethal by itself |
-| Drip | Missile 1 | Falls from the roof on a timer. Costs a life |
-| Falling rock | Missile 1 | From rotten roof you broke. Costs a life |
+| Bat | Player 1 | Flies back and forth at one height, a pixel a frame. Knocks you off the rope if it touches you there. It does not trouble a climber who is walking or falling. Not lethal by itself |
+| Drip | Missile 1 | A drop of grit from the top of the screen, at one place in the room, every two seconds. Costs a life |
+| Falling rock | Missile 1 | The piece your piton broke off rotten rock, falling from where it broke. Costs a life |
 | Relic | Player 1 | 32 in the Hollow. Touch to collect |
 | The rail end | Player 1 | In the echo's chamber, hanging from a hole in the roof over a void. Touch it to finish |
 
-A chamber has a bat or a relic, never both, because they share a sprite.
+A chamber has a bat or a relic, never both, because they share a sprite. A relic's chamber and the echo's are quiet: no bat and no drip. The drip and the falling rock are one thing, a block falling a pair a frame, and one is in flight at a time. It costs a life within 3 pixels of the hands across, from hands to feet. (Decision 26.)
 
 ### Lives, clock and the mark
 
@@ -81,7 +81,7 @@ The mark: one pip for reaching the echo. One more for two minutes or more left o
 
 ### Status strip
 
-Six characters: two digits of relics, a blank, then minutes and two digits of seconds. Lives appear as pips on the title and between lives, not during play.
+Six characters: two digits of relics, a blank, then minutes and two digits of seconds. Between lives, the lives show as pips in place of the relics. Waiting for RESET, the strip is the same with the clock to come, which is how SELECT shows the game: 6:00 to 9:00. After a run it shows the mark as pips. (Decision 26.)
 
 ## 3. Screen
 
@@ -153,7 +153,7 @@ Because the roof is in RAM, breaking rotten rock is one bit cleared.
 |---|---|
 | 0 | Free (it was mirror or copy: decision 24) |
 | 1 to 2 | Floor between the 16-pixel ledges: solid, a pit 48 pixels wide, a pit 96 wide, or nothing (128) |
-| 3 to 4 | Hazard: none, drip, bat, or drip and extra rotten rock |
+| 3 to 4 | Bit 3: a drip, at x = (room byte AND $7C) + 16. Bit 4: a bat. Neither in a relic's chamber or the echo's |
 | 5 to 7 | A relic chamber when these are `101`. The other five bits then number the relic |
 
 The roof walk is seeded from the whole byte. A new game starts in room $BA: a narrow pit, bare rock over the ledge's edge, rotten humps to break (decision 24).
@@ -187,7 +187,7 @@ All positions and speeds are 8.8 fixed point. Angles are in units of 256 to the 
 
 **On the rope.** State is the anchor, the length `L`, the angle and the angular speed.
 
-- Angular speed loses `KTab[L] * sin(angle) >> 7` each frame, where `KTab[L]` is `1794 / L`, stored for every fourth length. With these numbers a 40-pair rope swings once in about 96 frames.
+- Angular speed moves toward straight down by `KTab[L] * |sin(angle)| >> 7` each frame, where `KTab[L]` is `1794 / L`, stored for every fourth length. With these numbers a 40-pair rope swings once in about 105 frames. This and the two rules below work on sizes and put the sign back, so left and right are exact mirrors and every product is 8 bits by 8 (decision 26).
 - Angle gains angular speed.
 - Position is the anchor plus `L * sin` across and `L * cos` down.
 - Reeling changes `L` by one pair every second frame and scales angular speed by one sixteenth the other way.
@@ -196,11 +196,13 @@ All positions and speeds are 8.8 fixed point. Angles are in units of 256 to the 
 
 That is three multiplies a frame. The sine comes from a 33-byte quarter-wave table.
 
-**Letting go.** Speed along the arc is `3 L w / 128`, which is within 5 percent of `L w / 40.74`. It is kept in sixteenths of a pair a frame, `v16 = asr(3 L w, 11)`, so that it fits a byte. Across is `asr(v16 cos, 3)`, down is `-asr(v16 sin, 3)`. You turn to face the way you fly. (Decision 23.)
+**Letting go.** Speed along the arc is `3 L w / 128`, which is within 5 percent of `L w / 40.74`. It is kept in sixteenths of a pair a frame: `m = 3 L (|w| >> 3) >> 8`. Across is `m cos >> 3`, down is `m |sin| >> 3`, with the signs of `w` and the angle put back. You turn to face the way you fly. (Decisions 23 and 26.)
 
-**Throwing.** Fire throws the way you face, on the ground or in the air, or straight up while up is held. The piton moves 3 pixels and 3 pairs a frame. The model reads the room's playfield bytes, as the kernel draws them, rather than the collision latch, so the ROM and the model see the same rock. It gives up off a side, out of the top, or when the rope it would need is longer than 64 pairs. On solid rock the anchor is the rock's underside. The rope is as long as the distance from the hands to the anchor: the larger offset plus three eighths of the smaller. Standing, you stay standing, tied on. In the air, you are put on the rope at the angle you hang, from the arctangent table, with your sideways speed as angular speed, `w = vx * WTab[L] / 64`, where `WTab[L] = 2624 / L`. The swing starts the frame after the piton holds. (Decision 23.)
+**Throwing.** Fire throws the way you face, on the ground or in the air, or straight up while up is held. The piton moves 3 pixels and 3 pairs a frame. The model reads the room's playfield bytes, as the kernel draws them, rather than the collision latch, so the ROM and the model see the same rock. It gives up off a side, out of the top, or when the rope it would need is longer than 64 pairs. On solid rock the anchor is the rock's underside. The rope is as long as the distance from the hands to the anchor: the larger offset plus three eighths of the smaller. Standing, you stay standing, tied on. In the air, you are put on the rope at the angle you hang, from the arctangent table, with your sideways speed as angular speed: `m = min(|vx| >> 2, 255) * KTab[L]`, `w = (m >> 4) + (m >> 5)`, with the sign of `vx`. The swing starts the frame after the piton holds. (Decision 23.)
 
-**Speed limit.** Angular speed is held to 7 units a frame, so every value fits 16 bits. Only climbing hard on a fast swing reaches it.
+**Speed limit.** Angular speed is held to 7 units a frame at the start of each frame on the rope, so every product stays in range. Only climbing hard on a fast swing reaches it.
+
+**The roof.** Going up in the air, hands that enter rock, or leave the top of the screen, stop under that row of rock.
 
 **Sides, in M3.** M3's test room leads back into itself: out of one side, in at the other, with the speed you had. On the rope, the frame the hands pass the side they are off the screen, and the rope lets go the next frame; M4 builds the next chamber in that frame. A death stands you up again on the left ledge 64 frames later, until M5 brings lives.
 

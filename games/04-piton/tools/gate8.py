@@ -26,6 +26,8 @@ Two kinds of player:
             reach the speed limit
   proof     replays a sample of gate 7's winning crossings, the longest
             first, from the state each starts in
+  hazard    walks into each hazard: stands under a drip, breaks rock
+            overhead and stands still, hangs at the bat's height
 Both count what they did, so a pass shows what was covered. The players
 reach the costliest frames, such as a piton holding in mid-air, more often
 than gates 4 and 5's random input does, so this gate also fails on any
@@ -96,6 +98,8 @@ def rom_state(run, sym):
     rb = sym["relicBits"] & 0x7F
     out["relic_bits"] = int.from_bytes(bytes(run.m.ram[rb:rb + 4]), "little")
     out["mark"] = b("mark")
+    out["hazard"] = b("hazard")
+    out["rock"] = None if b("m1y") == 0xFF else (b("m1x"), 88 - b("m1y"))
     roof = sym["roofPF0"] & 0x7F
     out["roof"] = [pm.pf_bits(run.m.ram[roof + r], run.m.ram[roof + 4 + r], run.m.ram[roof + 8 + r])
                    for r in range(4)]
@@ -114,7 +118,7 @@ def model_state(s, room):
         "seed": s.seed, "change": s.change,
         "state": s.state, "variation": s.variation, "lives": s.lives, "secs": s.secs, "cf": s.cf,
         "index": s.index, "echo": s.echo, "entry": s.entry, "relics": s.relics,
-        "relic_bits": s.relic_bits, "mark": s.mark,
+        "relic_bits": s.relic_bits, "mark": s.mark, "hazard": s.hazard, "rock": s.rock,
     }
 
 
@@ -161,6 +165,9 @@ def poke(run, sym, s):
     for k in range(4):
         ram[rb + k] = s.relic_bits >> (8 * k) & 0xFF
     b("mark", s.mark)
+    b("hazard", s.hazard)
+    b("m1x", s.rock[0] if s.rock else 0)
+    b("m1y", 88 - s.rock[1] if s.rock else 0xFF)
 
 
 def in_range(st):
@@ -278,6 +285,35 @@ class Swing:
         return {"stick": st + ("U" if self.t < 400 else "" if self.t < 800 else "D")}
 
 
+def hazard_cases():
+    """Start states that walk into each hazard: (name, State, inputs).
+    Under a drip, standing; under rotten rock, throwing straight up into
+    it and standing still; on a short rope at the bat's height."""
+    out = []
+    drips = rots = bats = 0
+    for sd in range(1, 256):
+        if sd >> 5 == 0b101:
+            continue
+        hz = (sd << 3) & 0xFF
+        hs = pm.roof_heights(sd)
+        cols = hs + hs[::-1]
+        base = dict(seed=pm.prev_room(sd), change=1)
+        dx = (sd & 0x7C) + 16
+        if hz & pm.DRIP and sd >> 1 & 3 == 0 and drips < 4:
+            drips += 1
+            out.append((f"under the drip in room ${sd:02X}", pm.State(x=dx << 8, **base), []))
+        if sd >> 1 & 3 == 0 and cols[10] >= 3 and not hz & pm.DRIP and rots < 4:
+            rots += 1
+            out.append((f"under broken rock in room ${sd:02X}", pm.State(x=42 << 8, **base),
+                        [("", False), ("U", True)]))
+        if hz & pm.BAT and not hz & pm.DRIP and bats < 4:
+            bats += 1
+            st = pm.State(mode=pm.ROPE, ax=80, ay=8, L=24, **base)
+            pm.place_on_rope(st)
+            out.append((f"at the bat's height in room ${sd:02X}", st, []))
+    return out
+
+
 class Script:
     """A winning input from the room proof, from its start state."""
     def __init__(self, inputs):
@@ -302,6 +338,11 @@ def play(args):
         pm.place_on_rope(s)
         poke(run, sym, s)
         player = Swing()
+    elif kind == "hazard":                              # seed is (name, State, inputs)
+        name, s, inputs = seed
+        room = pm.Room.empty()
+        poke(run, sym, s)
+        player, seed = Script(inputs), name
     elif kind == "proof":                               # seed is (room, direction, inputs)
         import prove_rooms
         room_seed, d, inputs, goal = seed
@@ -309,10 +350,10 @@ def play(args):
         poke(run, sym, s)
         player, frames = Script(prove_rooms.unruns(inputs)), sum(n for _, _, n in inputs)
         seed = (f"room ${room_seed:02X}", d, goal)
-    elif kind != "swing":
+    elif kind not in ("swing", "hazard"):
         player = (Player if kind == "random" else Climber)(seed)
     seen = {m: 0 for m in MODES}
-    events = {"rooms entered": 0, "w at its limit": 0, "landings over 3.0": 0, "throws": 0, "attaches standing": 0, "attaches in the air": 0, "releases": 0,
+    events = {"rocks and drips": 0, "lives lost to them": 0, "knocked off by a bat": 0, "rooms entered": 0, "w at its limit": 0, "landings over 3.0": 0, "throws": 0, "attaches standing": 0, "attaches in the air": 0, "releases": 0,
               "side exits": 0, "rock broken": 0, "landings": 0, "deaths": 0, "respawns": 0, "resets": 0}
     reset_prev = select_prev = False
     hold = False
@@ -323,6 +364,7 @@ def play(args):
         if kind == "climber":                               # a press needs a release between
             fire, hold = fire and not hold, fire and not hold
         before = (s.mode, s.piton is not None, sum(map(sum, room.roof)), s.exits, s.change)
+        fall0, knocks0 = s.rock, s.knocks
         vy0 = s.vy + pm.G
         new_sel, new_res = select and not select_prev, reset and not reset_prev
         select_prev, reset_prev = select, reset
@@ -364,7 +406,7 @@ def play(args):
         if kind == "proof" and f == frames - 1 and not prove_rooms.won(s, seed[1], seed[2]):
             return {"kind": kind, "seed": seed, "fail": "the proof's input did not reach its goal"}
         seen[s.mode] += 1
-        if abs(s.w) == pm.W_MAX and s.mode == pm.ROPE:
+        if abs(s.w) >= pm.W_MAX and s.mode == pm.ROPE:
             events["w at its limit"] += 1
         if before[0] == pm.AIR and vy0 > 0x300 and (s.mode == pm.GROUND or
                                                     s.mode == pm.DEAD and s.died.startswith("landed")):
@@ -382,6 +424,11 @@ def play(args):
             events["side exits"] += 1
         if before[4] and not s.change:
             events["rooms entered"] += 1
+        if s.rock and (fall0 is None or s.rock[1] < fall0[1]):
+            events["rocks and drips"] += 1
+        if m0 != pm.DEAD and s.mode == pm.DEAD and "rock" in s.died:
+            events["lives lost to them"] += 1
+        events["knocked off by a bat"] += max(0, s.knocks - knocks0)
         if sum(map(sum, room.roof)) < rock0:
             events["rock broken"] += 1
         if m0 == pm.AIR and s.mode == pm.GROUND:
@@ -419,6 +466,7 @@ def main():
     jobs = [(rom, sym, kind, seed, args.frames, mutate)
             for kind in ("random", "climber") for seed in range(1, args.seeds + 1)]
     jobs += [(rom, sym, "swing", k, 1200, mutate) for k in range(4)]
+    jobs += [(rom, sym, "hazard", case, 400, mutate) for case in hazard_cases()]
     if os.path.exists(args.proof):                      # the longest crossings, then a spread
         proof = json.load(open(args.proof))
 
@@ -447,7 +495,9 @@ def main():
     import collections
     goals = collections.Counter(j[3][3] for j in jobs if j[2] == "proof")
     nswing = sum(1 for r in results if r["kind"] == "swing")
-    print(f"gate 8: {len(results) - nproof - nswing} runs of {args.frames:,} frames, {nswing} hard swings and "
+    nhaz = sum(1 for r in results if r["kind"] == "hazard")
+    print(f"gate 8: {len(results) - nproof - nswing - nhaz} runs of {args.frames:,} frames, {nswing} hard swings, "
+          f"{nhaz} walks into a hazard and "
           f"{nproof} of gate 7's runs replayed ({goals['cross']} crossings, {goals['relic']} relics, "
           f"{goals['rail']} rail ends), {len(fails)} failed. Frames compared: {total:,}")
     if ok:

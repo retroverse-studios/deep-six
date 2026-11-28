@@ -22,7 +22,14 @@ nearest the far side, is tried first.
 Each search starts as the ROM does on entering a room: one room back with
 the change pending, so the first frame builds the room. The winning input,
 frame by frame, is written to the JSON file with the model's hash, and
-gate 8 replays a sample of them on the ROM. A room that cannot be crossed
+gate 8 replays a sample of them on the ROM.
+
+Hazards. A room's drip and bat run on the clock, and each proof starts at
+one moment of it. That is enough: the entry ledge is safe to stand on (a
+drip falls at x 16 to 140 and reaches 3 pixels; the climber enters at 12
+or 147; a bat only troubles a climber on the rope), and the hazards
+repeat every 32 seconds, so from any moment the player can wait on the
+ledge for the proof's. A room that cannot be crossed
 fails the gate; the fix is to the generator, never to one room.
 """
 import argparse
@@ -72,9 +79,13 @@ def clone(s, room):
 
 
 def key(s, room):
+    """A state, coarsely. Where the hazards are is part of it, so that
+    waiting for one to pass counts as getting somewhere."""
     broken = sum(map(sum, room.roof))
+    rock = (s.rock[1] >> 3) if s.rock else (-1 - (s.cf >> 4) if s.hazard & pm.DRIP else None)
+    bat = (s.frame & 255) >> 4 if s.hazard & pm.BAT else None
     return (s.mode, s.x >> 9, s.y >> 9, s.vx >> 6, s.vy >> 6, s.angle >> 9, s.w >> 5,
-            s.L >> 1, s.piton is not None, broken)
+            s.L >> 1, s.piton is not None, broken, rock, bat)
 
 
 def won(s, d, goal):
@@ -185,12 +196,14 @@ def moves(s, d):
             if r.frame() or r.s.mode != pm.AIR:
                 return
 
+    busy = bool(s.hazard) or s.rock is not None        # something to wait for
+    wait = [("wait", hold("", 16))] if busy else []
     if s.mode == pm.GROUND:
         return [("walk on", walk(fwd, 4)), ("walk on far", walk(fwd, 16)), ("walk back", walk(back, 6)),
-                ("throw up", throw(True)), ("throw ahead", throw(False))]
+                ("throw up", throw(True)), ("throw ahead", throw(False))] + wait
     if s.mode == pm.TIED:
         return [("climb", hold("U", 6)), ("climb far", hold("U", 16)), ("walk on", walk(fwd, 4)),
-                ("walk on far", walk(fwd, 16)), ("walk back", walk(back, 6)), ("let go", let_go)]
+                ("walk on far", walk(fwd, 16)), ("walk back", walk(back, 6)), ("let go", let_go)] + wait
     if s.mode == pm.ROPE:
         out = [("pump", pump(30, False)), ("pump long", pump(90, False)), ("pump and climb", pump(60, True)),
                ("climb", hold("U", 8)), ("slide", hold("D", 8)), ("wait", hold("", 20))]
@@ -293,7 +306,7 @@ def main():
     ap = argparse.ArgumentParser(description="Gate 7: every Piton room can be crossed both ways")
     ap.add_argument("out")
     ap.add_argument("--rooms", help="comma-separated room bytes, for trying the search")
-    ap.add_argument("--budget", type=int, default=6000, help="states expanded per room and direction")
+    ap.add_argument("--budget", type=int, default=60000, help="states expanded per room and direction")
     args = ap.parse_args()
     seeds = [int(x, 0) for x in args.rooms.split(",")] if args.rooms else list(range(1, 256))
     t = time.time()

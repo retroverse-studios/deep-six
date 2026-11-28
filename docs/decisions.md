@@ -372,6 +372,29 @@ Cost in the ROM, estimated: the arctangent table (33 bytes), two more `KTab` ent
    - That last change is less exact on short ropes: `KTab` steps every 4 pairs, so the error is up to 25% at 13 to 15 pairs. But it matches gravity's own rounding at that length.
 10. **Cost.** ROM 48 bytes free, RAM 104 of 128. Overscan's tightest frame keeps 2.8 lines spare, vertical blank's 1.9.
 
+## 26. Piton: room for the bat, the drip and the falling rock
+
+**Status:** Done by the implementer, 2026-11-28, at the author's request for one last pass. All three hazards are in. 133 bytes are left for sound.
+
+1. **The shrinking pass took the ROM from 48 bytes free to 270.**
+   - **The arithmetic works on sizes and puts the sign back.** Letting go, starting a swing and gravity each multiply 8 bits by 8, so the 71-byte signed multiply is gone. Left and right are now exact mirrors. Free swings drift at most 3.0% a minute, against 4.1% before.
+   - **The rope set-up uses the anchor's pair.** An anchor is always at pair 4 or 8, so two multiplies became shifts and the ball's position fits a byte. The 200-rope test still passes to the pixel.
+   - **The roof walk** keeps its generator in the accumulator through both bits: smaller and faster.
+   - **The head bump** tests the rock at the hands. It used to scan the roof.
+   - **SELECT makes a new game that waits**, so the waiting strip is the playing one, and the strip no longer shows the game number. The clock to come, 6:00 to 9:00, shows which game it is.
+   - **Gate 8 compares each value only in the modes that use it**, which lets the ROM use dead bytes as scratch.
+2. **The falling rock and the drip are one mechanism**, 76 bytes: missile 1, a pair a frame, from where your piton broke rotten rock or, in a room with a drip, from the top of the screen each time the clock's second turns with none in flight. That comes to one every two seconds. The author asked what feels natural: there is no water elsewhere in the game and the pit reads as lava, so the drip is a trickle of grit.
+3. **The bat**, 48 bytes: player 1, back and forth a pixel a frame at one height, its place worked out from the frame count, so it needs no RAM. It knocks a climber off the rope and troubles nobody else. The spec's push while walking is dropped: the bat flies well above a walker's head.
+4. **Quiet rooms.** A relic's room and the echo's have no bat and no drip. The first room is a relic's, so a new game starts quiet. Of the other 223 rooms, 56 have a drip, 56 a bat, 56 both and 55 neither.
+5. **Dying is once.** A second hit while already dead takes no second life.
+6. **Gate 7 with hazards.** All 510 crossings, 64 relic runs and 8 rail-end runs are found. The search waits for hazards to pass and remembers where they are. One room, $1F, needed 14,077 states, so the limit is now 60,000.
+   - **Why one starting moment is enough.** Each proof starts at one moment of the clock. The entry ledge is safe to stand on, and the hazards repeat every 32 seconds, so from any moment a player can wait there for the proof's.
+7. **Gate 8 with hazards.** Twelve new runs walk into each hazard: standing under a drip, breaking rock overhead and standing still, hanging at the bat's height. Without them the ordinary runs lost no life to a rock and met no bat, so those paths were not compared at all. Now 118,222 frames are identical, with 10 lives lost to rocks and 9 knocks by bats. Changing the bat's height, the climber's height, the speed limit or the landing limit in the model alone fails the gate.
+8. **Cost now.** ROM 133 bytes free, RAM 105 of 128. Vertical blank keeps 5.8 lines spare, overscan 2.9.
+9. **Held in reserve** if sound needs more:
+   - A looped multiply, about 50 bytes, at about 45 cycles a multiply.
+   - Landing on a ledge from its side, about 12 bytes.
+
 ## Open
 
 1. **Licence.** MIT for code and CC BY-NC-SA for story and manuals, as in Stella's Evolution, or something else?

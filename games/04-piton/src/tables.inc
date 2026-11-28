@@ -27,6 +27,7 @@ RAIL_X          = 76
 RAIL_P          = 20
 TOUCH_X         = 5
 TOUCH_P         = 6
+BAT_P           = 30
 START_ROOM_BACK = $05             ; one room back from the first, $BA
 ROOF_XOR        = $5A
 
