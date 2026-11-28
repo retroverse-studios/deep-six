@@ -69,6 +69,8 @@ model:
 	$(PY) tools/model_report.py build/model
 
 run: $(ROM)
+	@echo "Stella keys: F2 starts a game (Fn+F2 on a Mac laptop), F1 picks the game,"
+	@echo "arrows move, Space is fire."
 	stella $(ROM)
 
 clean:

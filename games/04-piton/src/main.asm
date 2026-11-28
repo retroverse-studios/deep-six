@@ -165,6 +165,8 @@ roomIndex       ds 1            ; rooms from the first, 0 to 254, going right
 echoIndex       ds 1            ; the echo's room
 entry           ds 1            ; 1 or -1: this room was entered going right or left
 hazard          ds 1            ; bit 7 a bat, bit 6 a drip; 0 in a quiet room
+snd0            ds 1            ; sound: each channel's count. Its low four bits
+snd1            ds 1            ; are the volume
         ENDIF
 RamEnd
         IFNCONST ROPETEST
@@ -233,6 +235,18 @@ MainLoop
 
         jsr ReadSwitches        ; read here, acted on in overscan, where the
         sta swNew               ; climber moves
+        IFNCONST ROPETEST
+        ldx #1                  ; sound: each channel's count runs down, and
+.snd                            ; its low four bits are the volume. 15 fades
+        ldy snd0,x              ; once and 31 twice
+        beq .silent
+        dey
+        sty snd0,x
+.silent
+        sty AUDV0,x
+        dex
+        bpl .snd
+        ENDIF
         IFCONST ROPETEST
         and #%10
         beq .switchesDone
@@ -794,7 +808,13 @@ SceneInit                       ; roofPF0[4] roofPF1[4] roofPF2[4], floor PF0-2,
                                 ; so that changing them moves no code
 
 CodeEnd
-        ECHO "ROM bytes free:", [$FFFA - CodeEnd]d
+; Nothing may read $FFE0 to $FFF9, where bankswitched cartridges keep their
+; switches: gate 1. So the room ends at $FFE0, 26 bytes short of the vectors.
+        ECHO "ROM bytes free:", [$FFE0 - CodeEnd]d, "below $FFE0"
+        IF CodeEnd > $FFE0
+            ECHO "the code runs past $FFE0, into bytes nothing may read"
+            ERR
+        ENDIF
         ECHO "RAM bytes used:", [RamEnd - $80]d, "of 128, plus the stack"
 
         ORG $FFFA

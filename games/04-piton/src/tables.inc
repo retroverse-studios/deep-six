@@ -30,6 +30,15 @@ TOUCH_P         = 6
 BAT_P           = 30
 START_ROOM_BACK = $05             ; one room back from the first, $BA
 ROOF_XOR        = $5A
+SND_THROW       = $08             ; sound: tone in the low four bits, pitch in the low five
+SND_STRIKE      = $04
+SND_BREAK       = $18
+SND_LAND        = $06
+SND_DIE         = $07
+SND_RELIC       = $14
+SND_ECHO        = $0C
+CREAK           = $01
+PING            = $1C             ; tone and count in one
 
 ; the floor's PF1 and PF2 by room bits 1-2; PF0 is always $F0, the ledges
 FloorPF1

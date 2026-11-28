@@ -25,7 +25,7 @@ During this review, a 30-line script on top of `headless.py` measured the origin
 
 ### Gate 1. Size
 
-The ROM is exactly 4,096 bytes. The build prints bytes free. No hotspot addresses are read or written.
+The ROM is exactly 4,096 bytes. The build prints bytes free. No hotspot addresses are read or written. The hotspots are $FFE0 to $FFFB, so code and tables must end by $FFDF and the build counts free bytes to there: a game has 4,064 bytes to use. Piton found this at M6 (decision 27).
 
 ### Gate 2. Opcodes
 

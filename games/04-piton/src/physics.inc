@@ -15,7 +15,7 @@
 ;   pDir            the piton in flight: 0 none, else its dx + 2
 ;   pxLo/pxHi       its x, 8.8                pyLo/pyHi   its y, 8.8
 ;   tick            the model's frame. Only the low bit is used
-;   firePrev        fire last frame, bit 7    deadTime    frames since dying
+;   firePrev        last frame's INPT4        deadTime    frames since dying
 ;
 ; Signed arithmetic: a product is made exact (size times size, then the
 ; sign), and a shift right of a signed value rounds down, as the model's >>
@@ -49,16 +49,12 @@ Physics
         lda SWCHA
         eor #$FF
         sta stick
-        lda INPT4               ; fire, as a 1 in bit 7
-        eor #$FF
-        and #$80
-        tax
-        lda firePrev            ; press = fire and not last_fire
-        eor #$80
-        stx firePrev
-        stx press
-        and press
+        lda INPT4               ; press = fire and not last_fire, in bit 7. Fire
+        tax                     ; is a 0 there, and firePrev is last frame's
+        eor #$FF                ; INPT4 as it was read
+        and firePrev
         sta press
+        stx firePrev
         inc tick                ; s.frame += 1
 
         lda roomChange          ; a side was crossed last frame: the new room,
@@ -135,6 +131,8 @@ Physics
         sec
         sbc pyHi
         sta m1y
+        lda #SND_BREAK
+        jsr Snd
         jmp .throw
 .solid
         lda pMode               ; it holds
@@ -154,6 +152,8 @@ Physics
         sta ropeL
         lda #0
         sta pDir
+        lda #SND_STRIKE
+        jsr Snd
         lda pMode               ; and the swing starts next frame
         bne .fromAir
         lda #TIED               ; standing: tied on
@@ -190,8 +190,9 @@ Physics
         sta pxLo,x
         dex
         bpl .copy
-        lda #0
+        lda #SND_THROW          ; and bit 7 clear: the press is used up
         sta press
+        jsr Snd
 
 ; ---- the modes -------------------------------------------------------
 .modes
@@ -211,6 +212,25 @@ RopeMode
         ldx #wLo                ; w = max(-W_MAX, min(W_MAX, w)): keeps every
         lda #W_MAX_HI           ; product in range
         jsr Clamp16
+        lda snd0                ; the rope creaks while nothing else sounds:
+        bne .quiet              ; louder and higher the faster the swing, from
+        lda wLo                 ; w / 128, and silent when that is 0
+        asl
+        lda wHi
+        rol
+        bpl .cw
+        eor #$FF
+.cw
+        beq .quiet
+        tay
+        iny
+        iny
+        sty snd0
+        eor #$0F
+        sta AUDF0
+        lda #CREAK
+        sta AUDC0
+.quiet
         lda cxHi                ; out of a side last frame: the rope lets go,
         cmp #160                ; and you come in at the other side
         bcc .inside
@@ -459,6 +479,8 @@ AirMode
         lda vyLo
         bne .die
 .land
+        lda #SND_LAND
+        jsr Snd
         lda #GROUND
         sta pMode
         jmp Stand
@@ -1027,6 +1049,20 @@ ApplyChange
         ldx #254
 .index
         stx roomIndex
+        lda echoIndex           ; the ping. The byte's sign is the side the echo
+        sec                     ; lies on by the shorter way round. Turned over
+        sbc roomIndex           ; if you came in going left, its bit 7 is clear
+        ldy #PING               ; when you are heading for the echo
+        sty AUDC1               ; PING is the tone and the count in one
+        eor entry
+        bpl .toward
+        eor #$FF
+        ldy #PING/2             ; heading away: one note and no answer
+.toward
+        sty snd1
+        lsr                     ; the higher, the nearer
+        lsr
+        sta AUDF1
         lda #0
         sta roomChange
         sta pDir                ; a piton in flight is lost
@@ -1068,10 +1104,21 @@ Clock
 Die
         lda #DEAD
         cmp pMode
-        beq .rts                ; once
+        beq SndRts              ; once
         sta pMode
         dec lives
-.rts
+        lda #SND_DIE
+; Snd: channel 0 plays A, whose low four bits are the tone and low five the
+; pitch. Snd2: twice over. Leaves A, takes X.
+Snd2
+        ldx #31
+        .byte $2C               ; bit abs: steps over Snd's ldx. It reads SWCHB
+Snd
+        ldx #15
+        sta AUDC0
+        sta AUDF0
+        stx snd0
+SndRts
         rts
 
 ; Rock: missile 1, a rock falling a pair a frame, kept as the kernel wants
@@ -1167,6 +1214,8 @@ Objects
         ldy #RAIL_P
         jsr Touch
         bcs .rts
+        lda #SND_ECHO
+        jsr Snd2
         lda #1                  ; the far side of the world
         jmp End
 .relic
@@ -1188,6 +1237,8 @@ Objects
         adc #1
         sta relics
         cld
+        lda #SND_RELIC
+        jmp Snd2
 .rts
         rts
 .bat

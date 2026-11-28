@@ -51,6 +51,15 @@ def main():
         f"BAT_P           = {pm.BAT_P}",
         f"START_ROOM_BACK = ${pm.prev_room(pm.START_ROOM):02X}             ; one room back from the first, ${pm.START_ROOM:02X}",
         f"ROOF_XOR        = ${pm.ROOF_XOR:02X}",
+        f"SND_THROW       = ${pm.SND_THROW:02X}             ; sound: tone in the low four bits, pitch in the low five",
+        f"SND_STRIKE      = ${pm.SND_STRIKE:02X}",
+        f"SND_BREAK       = ${pm.SND_BREAK:02X}",
+        f"SND_LAND        = ${pm.SND_LAND:02X}",
+        f"SND_DIE         = ${pm.SND_DIE:02X}",
+        f"SND_RELIC       = ${pm.SND_RELIC:02X}",
+        f"SND_ECHO        = ${pm.SND_ECHO:02X}",
+        f"CREAK           = ${pm.CREAK:02X}",
+        f"PING            = ${pm.PING:02X}             ; tone and count in one",
         "",
         "; the floor's PF1 and PF2 by room bits 1-2; PF0 is always $F0, the ledges",
         "FloorPF1",
@@ -77,6 +86,7 @@ def main():
         assert 0 <= v < 256
     assert pm.SPLAT & 0xFF == 0 and pm.W_MAX & 0xFF == 0 and pm.HOOK & 0xFF == 0 and pm.WALK & 0xFF == 0
     assert pm.G < 256
+    assert pm.PING & 15 == 12 and pm.PING < 32 and pm.W_MAX >> 7 < 16
     assert all(f[0] == 0xF0 for f in pm.FLOORS)
     open(out, "w").write("\n".join(lines))
 

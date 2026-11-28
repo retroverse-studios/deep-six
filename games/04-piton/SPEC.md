@@ -24,7 +24,7 @@ The claim to earn: a pendulum the player can pump and reel, drawn at any angle, 
 
 Somewhere round the Hollow the echo comes in from the far side of the world. Reach that chamber before the clock runs out.
 
-On entering any chamber you hear the series ping. The higher its pitch, the closer you are. The Hollow is a ring of 255 chambers, so the echo can be reached in either direction, and the ping is how you learn which way is shorter.
+On entering any chamber you hear the series ping. The higher its pitch, the closer you are. The Hollow is a ring of 255 chambers, so the echo can be reached in either direction, and the ping is how you learn which way is shorter. If you came in heading the shorter way, the ping is answered: a second, louder note follows the first. Heading the longer way you hear one note and no answer. (Decision 27.)
 
 ### Controls
 
@@ -198,7 +198,7 @@ That is three multiplies a frame. The sine comes from a 33-byte quarter-wave tab
 
 **Letting go.** Speed along the arc is `3 L w / 128`, which is within 5 percent of `L w / 40.74`. It is kept in sixteenths of a pair a frame: `m = 3 L (|w| >> 3) >> 8`. Across is `m cos >> 3`, down is `m |sin| >> 3`, with the signs of `w` and the angle put back. You turn to face the way you fly. (Decisions 23 and 26.)
 
-**Throwing.** Fire throws the way you face, on the ground or in the air, or straight up while up is held. The piton moves 3 pixels and 3 pairs a frame. The model reads the room's playfield bytes, as the kernel draws them, rather than the collision latch, so the ROM and the model see the same rock. It gives up off a side, out of the top, or when the rope it would need is longer than 64 pairs. On solid rock the anchor is the rock's underside. The rope is as long as the distance from the hands to the anchor: the larger offset plus three eighths of the smaller. Standing, you stay standing, tied on. In the air, you are put on the rope at the angle you hang, from the arctangent table, with your sideways speed as angular speed: `m = min(|vx| >> 2, 255) * KTab[L]`, `w = (m >> 4) + (m >> 5)`, with the sign of `vx`. The swing starts the frame after the piton holds. (Decision 23.)
+**Throwing.** Fire throws the way you face, on the ground or in the air, or straight up while up is held. A throw needs a new press, and after RESET or power-on fire counts as already held, so it has to be let go first. (Decision 27.) The piton moves 3 pixels and 3 pairs a frame. The model reads the room's playfield bytes, as the kernel draws them, rather than the collision latch, so the ROM and the model see the same rock. It gives up off a side, out of the top, or when the rope it would need is longer than 64 pairs. On solid rock the anchor is the rock's underside. The rope is as long as the distance from the hands to the anchor: the larger offset plus three eighths of the smaller. Standing, you stay standing, tied on. In the air, you are put on the rope at the angle you hang, from the arctangent table, with your sideways speed as angular speed: `m = min(|vx| >> 2, 255) * KTab[L]`, `w = (m >> 4) + (m >> 5)`, with the sign of `vx`. The swing starts the frame after the piton holds. (Decision 23.)
 
 **Speed limit.** Angular speed is held to 7 units a frame at the start of each frame on the rope, so every product stays in range. Only climbing hard on a fast swing reaches it.
 
@@ -224,7 +224,7 @@ That is three multiplies a frame. The sine comes from a 33-byte quarter-wave tab
 | Creature and drip | 5 | x, y and type for player 1. x and y for missile 1 |
 | Roof and floor | 15 | 12 bytes of roof, 3 of floor |
 | Kernel scratch | 7 | Two sprite pointers, two graphics bytes, a row counter |
-| Sound | 3 | Effect index, effect timer, pattern step |
+| Sound | 3 | Effect index, effect timer, pattern step. As built: 2, a count for each channel |
 | Scratch | 4 | Shared temporaries |
 | **Total** | **77** | |
 | Stack | 6 | |
@@ -256,21 +256,38 @@ Estimates. The right-hand column adds 30 percent, because first estimates of 650
 
 Piton has room. That is another reason it goes first. Spend the room on the stretch list in order, and stop when 32 bytes are left.
 
+**Measured at M6 (decision 27).** 8 bytes are free. The room ends at $FFE0 and not at the vectors: gate 1 lets nothing read the 26 bytes from $FFE0 to $FFF9, where bankswitched cartridges keep their switches. So a 4K game has 4,064 bytes to use, and every free figure before M6 was 26 too high.
+
 **Measured at M3 (decision 23).** The physics, with its four tables, takes about 1,700 bytes, against the 895 estimated above for walking, swinging, throwing and the arithmetic. The rope's set-up is 304. 577 bytes are free for M4 to M6. The estimates above for those come to 900, or 1,165 with margin. ROM is now the game's tightest resource: see decision 23 for the plan.
 
 ## 9. Sound
 
-| Channel | Use |
-|---|---|
-| 0 | Throw, piton strike, rock breaking, rope creak, release, landing, life lost, relic |
-| 1 | The compass ping on entering a room, and a slow drip pattern in between |
+As built in M6 (decision 27). It takes 107 bytes and 2 bytes of RAM, against the 235 bytes and 3 of RAM this spec first allowed.
 
-The rope creak's pitch follows angular speed. It is the cheapest feedback the game has and it tells the player when to let go.
+**The driver.** Each channel has a count that runs down by one a frame. The count's low four bits are the volume. So a count of 15 is one note that fades in a quarter of a second, and a count of 31 is the same note twice. There are no tables.
+
+**Channel 0** plays one byte at a time. The byte's low four bits go to the tone register and its low five to the pitch register, which is why each sound is a single number. A new sound cuts off the old one.
+
+| Sound | When | Byte | What it is |
+|---|---|---|---|
+| Throw | The piton leaves your hands | $08 | A short hiss |
+| Piton holds | It bites solid rock | $04 | A high clean note, 3,144 Hz |
+| Rock broken | It breaks rotten rock | $18 | A lower hiss |
+| Landing | You land on floor and live | $06 | A thump, 145 Hz |
+| Life lost | Any death | $07 | A low buzz, twice |
+| Relic | You touch a relic | $14 | A clean note, 748 Hz, twice |
+| The echo reached | You touch the rail end | $0C | A clean note, 403 Hz, twice |
+
+**The rope's creak** fills channel 0 whenever nothing else is sounding and you are on the rope. Its speed number is the swing's angular speed divided by 128, from 0 to 14. At 0 it is silent. Above that, it gets louder and higher as the swing gets faster, so it swells at the bottom of each swing and dies away at the turn. That tells the player when to let go. The tone is 1, a rasp, from 140 Hz at the slowest to 1,048 Hz at the speed limit. A normal swing peaks between 160 and 190 Hz.
+
+**Channel 1 is the ping.** It sounds when a room is built, which covers power-on, SELECT, RESET and every room you enter. The tone is 12, a clean note. The pitch register gets the distance to the echo divided by 4, by the shorter way round. A game at B starts at 582 Hz and one at A at 308 Hz. The last four rooms ping at 5,240 Hz. The pitch steps once every four rooms, so the answer is what tells you the side: two notes if you came in heading the shorter way, one if not.
+
+Not built, for want of room: a sound for letting go, and the slow drip pattern between pings.
 
 ## 10. Stretch list, in order
 
 1. Two walking frames and separate poses for swinging and falling. The walking frames are in, since M3 (43 bytes); the poses are not.
-2. A 48-pixel title logo and the series ping on the title screen.
+2. A 48-pixel title logo and the series ping on the title screen. The ping is in: it sounds at power-on, when the first room is built. The logo does not fit: 8 bytes are free after M6.
 3. A second creature that drops from the roof when you swing under it.
 4. Rising-air chambers, where falling is slower and one long glide can cross the room.
 5. Tinted chambers every 32 rooms, so the player can tell how far round the ring they are.
@@ -310,3 +327,8 @@ M2 goes to the author before any swing code is written in assembly. If the swing
 2. Should a bat cost a life?
 3. Does the echo's chamber need its own look, or is a void with a rail end hanging over it enough?
 4. Settled by decision 22: keep both. Climbing at the right moments is the skill, left and right the easy way in.
+5. Sound, after listening in Stella. Each of these is one number in the model:
+   - Is the creak loud enough to swing by, and is a rasp the right tone for a rope?
+   - Does the answered ping tell you the side clearly, or does it give too much away?
+   - Is the last four rooms' ping, at 5,240 Hz, too shrill?
+   - Do the hiss, the note, the thump and the buzz read as a throw, a hold, a landing and a death?

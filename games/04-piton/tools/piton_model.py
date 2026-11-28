@@ -60,6 +60,19 @@ RELIC_X, RELIC_P = 76, 36      # where a relic hangs: the hands must come within
 RAIL_X, RAIL_P = 76, 20        # TOUCH_X pixels and TOUCH_P pairs of it
 TOUCH_X, TOUCH_P = 5, 6
 BAT_P = 30                     # the bat's top pair; its wings are 2 to 5 pairs lower
+
+# Sound. Channel 0 plays one byte: its low four bits are the tone (AUDC) and
+# its low five the pitch (AUDF). A count runs down a frame at a time and its
+# low four bits are the volume, so 15 is one fading note and 31 is two.
+SND_THROW = 0x08                # hiss
+SND_STRIKE = 0x04               # the piton holds: a high clean note
+SND_BREAK = 0x18                # rotten rock: a lower hiss
+SND_LAND = 0x06                 # a low thump
+SND_DIE = 0x07                  # a low buzz, twice
+SND_RELIC = 0x14                # a clean note, twice
+SND_ECHO = 0x0C                 # the rail end: a higher clean note, twice
+CREAK = 0x01                    # the rope's tone: a rasp. Its pitch and volume follow the swing
+PING = 0x1C                     # channel 1: tone 12, clean, and a count of 28: a note and its answer
 DRIP, BAT = 0x40, 0x80         # bits of State.hazard
 WAIT, PLAY, OVER = "wait", "play", "over"
 
@@ -194,9 +207,10 @@ def new_game(variation=0, far=False):
     a change pending, so the first frame builds it like any other. The game
     number sets the clock, 6 to 9 minutes, and the side the echo is on:
     right in games 1 and 3, left in 2 and 4. The left difficulty switch at
-    A puts it 64 rooms away, at B 32."""
+    A puts it 64 rooms away, at B 32. Fire counts as held, so it has to be
+    let go before it throws: the ROM's cleared byte reads that way."""
     d = ECHO_FAR if far else ECHO_NEAR
-    s = State(seed=prev_room(START_ROOM), change=1, index=254, variation=variation,
+    s = State(seed=prev_room(START_ROOM), change=1, index=254, variation=variation, last_fire=True,
               secs=(6 + variation) * 60, echo=d if variation % 2 == 0 else 255 - d)
     return s, Room.empty()
 
@@ -209,11 +223,53 @@ def power_on(variation=0, far=False):
     return s, room
 
 
+def sound_tick(s):
+    """The driver, once a frame before anything moves: each channel's count
+    runs down and its low four bits are the volume."""
+    s.heard = ()
+    if s.snd0:
+        s.snd0 -= 1
+    if s.snd1:
+        s.snd1 -= 1
+    s.vol0, s.vol1 = s.snd0 & 15, s.snd1 & 15
+
+
+def snd(s, v, name, count=15):
+    """Channel 0 plays the byte v, once, or twice with a count of 31."""
+    s.audc0, s.audf0, s.snd0 = v & 15, v & 31, count
+    s.heard += (name,)
+
+
+def creak(s):
+    """On the rope, while nothing else sounds: louder and higher the faster
+    the swing, from w / 128, and silent when that is 0."""
+    if s.snd0:
+        return
+    q = s.w >> 7
+    v = q if q >= 0 else ~q
+    if v:
+        s.snd0, s.audf0, s.audc0 = v + 2, v ^ 15, CREAK & 15
+        s.heard += ("creak",)
+
+
+def ping(s):
+    """On entering a room: the higher, the nearer the echo by the shorter
+    way round. Answered, a second note, if you came in heading that way."""
+    off = (s.echo - s.index) & 0xFF                    # the ROM's byte: the sign is the side
+    t = off ^ (s.entry & 0xFF)                         # turned over if you came in going left
+    toward = t < 128
+    near = t if toward else t ^ 0xFF                   # the distance, give or take one
+    s.audc1, s.audf1 = PING & 15, near >> 2
+    s.snd1 = PING if toward else PING >> 1
+    s.heard += ("ping, answered" if toward else "ping",)
+
+
 def apply_change(s, room):
     """A side was crossed last frame: the next room, built."""
     s.seed = next_room(s.seed) if s.change > 0 else prev_room(s.seed)
     s.index = (s.index + s.change) % 255
     s.entry = s.change
+    ping(s)
     room.load(s.seed, echo=s.index == s.echo)
     s.change, s.piton, s.rock = 0, None, None
     # Hazards, from room bits 3 and 4. The echo's room and a relic's room are quiet.
@@ -233,6 +289,7 @@ def die(s, why):
         return
     s.mode, s.died = DEAD, why
     s.lives -= 1
+    snd(s, SND_DIE, "life lost", 31)
 
 
 def rock_step(s):
@@ -379,6 +436,15 @@ class State:
     hazard: int = 0             # the room byte shifted left 3: bit 7 a bat, bit 6 a drip; 0 if quiet
     rock: tuple = None          # (x, pair): a falling rock, or a drip, which is the same thing
     knocks: int = 0             # for the reports only: times knocked off by a bat
+    snd0: int = 0               # sound: each channel's count,
+    snd1: int = 0
+    vol0: int = 0               # the volume the driver last wrote,
+    vol1: int = 0
+    audc0: int = 0              # and the tone and pitch last written
+    audf0: int = 0
+    audc1: int = 0
+    audf1: int = 0
+    heard: tuple = ()           # for the reports only: the sounds started this frame
 
     def hands(self):
         return self.x >> 8, self.y >> 8
@@ -472,6 +538,7 @@ def stand(s):
 def step(s, room, stick="", fire=False):
     """One frame of the game, as overscan runs it: the clock, the climber,
     then what the climber touches. Nothing moves unless a run is on."""
+    sound_tick(s)
     if s.state != PLAY:
         if s.change:                                   # waiting or over: a room still to build
             apply_change(s, room)
@@ -492,6 +559,7 @@ def step(s, room, stick="", fire=False):
     hx, hy = s.hands()
     if s.index == s.echo:
         if abs(hx - RAIL_X) <= TOUCH_X and abs(hy - RAIL_P) <= TOUCH_P:
+            snd(s, SND_ECHO, "the echo reached", 31)
             end(s, 1)                                  # the rail end: the far side
     else:
         n = relic_here(s)
@@ -499,6 +567,7 @@ def step(s, room, stick="", fire=False):
             if abs(hx - RELIC_X) <= TOUCH_X and abs(hy - RELIC_P) <= TOUCH_P:
                 s.relic_bits |= 1 << n
                 s.relics += 1
+                snd(s, SND_RELIC, "relic", 31)
         elif (s.hazard & BAT and s.mode == ROPE and abs(hx - (bat_x(s) + 4)) <= TOUCH_X
               and abs(hy - (BAT_P - 1)) <= TOUCH_P):
             release(s)                                 # the bat knocks you off the rope
@@ -539,9 +608,11 @@ def move(s, room, stick="", fire=False):
             if hit == "rotten":
                 room.break_rotten(x8, y8)
                 s.rock = (x8, y8)                              # and the piece falls
+                snd(s, SND_BREAK, "rock broken")
             elif hit == "solid":
                 s.piton = None
                 if s.mode != ROPE:
+                    snd(s, SND_STRIKE, "piton holds")
                     attach(s, x8, (y8 | 3) + 1)                # holds at the rock's underside
                     return                                     # and the swing starts next frame
 
@@ -549,10 +620,12 @@ def move(s, room, stick="", fire=False):
     # else the way you face.
     if press and s.mode in (GROUND, AIR) and not s.piton:
         s.piton = (s.x, s.y, 0 if "U" in stick else s.facing)
+        snd(s, SND_THROW, "throw")
         press = False
 
     if s.mode == ROPE:
         s.w = max(-W_MAX, min(W_MAX, s.w))             # keeps every product in range
+        creak(s)
         if not 0 <= s.x >> 8 < 160:
             release(s)                  # out of a side last frame: the rope lets go,
             wrap(s)                     # and you come in at the other side
@@ -623,6 +696,7 @@ def move(s, room, stick="", fire=False):
             if s.vy > SPLAT:
                 die(s, f"landed at {s.vy / 256:.2f} pairs a frame")
             else:
+                snd(s, SND_LAND, "landing")
                 s.mode = GROUND
                 stand(s)
         elif feet >= PIT_TOP + 5:

@@ -74,8 +74,8 @@ LST_LINE = re.compile(r"^\s*\d+\s+([0-9a-fA-F]{4})\s+((?:[0-9a-fA-F]{2} )+)\s*(.
 def static_gates(rom, sym, lst_path, rep):
     rep.say(1, "the ROM is exactly 4,096 bytes", len(rom) == 4096, f"{len(rom)} bytes")
     if "CodeEnd" in sym:
-        free = 0xFFFA - sym["CodeEnd"]
-        rep.say(1, f"bytes free before the vectors: {free}", free >= 0)
+        free = 0xFFE0 - sym["CodeEnd"]                  # nothing may read $FFE0 to $FFF9: see below
+        rep.say(1, f"bytes free below the hotspot area at $FFE0: {free}", free >= 0)
     checked, bad = 0, []
     for raw in open(lst_path, errors="replace"):
         m = LST_LINE.match(raw.rstrip("\n"))

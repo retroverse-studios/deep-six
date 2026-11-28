@@ -395,6 +395,29 @@ Cost in the ROM, estimated: the arctangent table (33 bytes), two more `KTab` ent
    - A looped multiply, about 50 bytes, at about 45 cycles a multiply.
    - Landing on a ledge from its side, about 12 bytes.
 
+## 27. Piton's M6: sound
+
+**Status:** Done by the implementer, 2026-11-28, after the author played the silent build and asked whether there should be sound. Points 2 to 4 are things a player will hear, and nobody has listened to them yet: the tools check what is sent to the sound chip, and only the author's ears in Stella can say whether it is pleasant. Each sound is one number in the model.
+
+1. **What is in**, in 107 bytes and 2 bytes of RAM: the ping, the rope's creak, and seven sounds for a throw, the piton holding, rock breaking, a landing, a lost life, a relic and the rail end. The spec's table has each one.
+2. **The driver has no tables.** Each channel has a count that runs down a frame at a time, and the count's low four bits are the volume. A count of 15 is one fading note and 31 is the same note twice. Channel 0 plays one byte, written to the tone register and the pitch register both, because the chip reads four bits of one and five of the other. That limits which pitches go with which tone, and it is why a sound costs 4 or 5 bytes where it starts.
+3. **The ping is answered.** This adds to the spec. The spec has pitch alone tell the distance. The pitch register has 32 steps for 128 rooms, so it changes once every four rooms, and at ten seconds a room a player would lose 40 seconds finding out they had set off the wrong way. So the ping has a second, louder note when you came in heading the shorter way, and one note when you did not. The series bible calls the ping two notes. Here they are the ping and its answer.
+   - The echo's side stays fixed by the game number, as in decision 25. The first ping of a game now tells the player which side that is.
+   - The ping also sounds at power-on, when the waiting room is built. That is the title screen's ping from the stretch list.
+4. **The creak follows the swing.** It is silent when the speed number, angular speed over 128, is 0. Above that both its volume and its pitch rise with speed. I measured gate 7's 510 crossings first: the climber is under speed 2 for 57% of its time on the rope and a crossing's fastest moment is most often 3 to 5, so a creak driven by the speed's high byte alone would have been silent in normal play.
+5. **Sound is in the model, and gate 8 compares it.** Every frame it checks both counts, the tone and pitch last sent to each channel, and both volumes. All 118,222 frames are identical, with 5,932 creaks, 239 pings of which 153 were answered, 1,350 throws, 284 holds, 167 rocks broken, 42 landings, 148 lives lost, 21 relics and 8 rail ends.
+   - Changing any of the nine sound numbers in the model alone fails the gate.
+   - The gate now fails if any of the ten sounds was never made in its runs, so a sound cannot go unchecked the way the hazards once did.
+   - A second emulator, the Atari skill's checker, lists the same writes to the sound chip: the ping at power-on and after RESET, the hiss on a throw, the double buzz on a fall into the pit.
+6. **Not built, for want of room:** a sound for letting go, the slow drip pattern between pings, and the 48-pixel title logo. The first two are a few bytes each and the logo is far more than is left.
+7. **Asked and not answered:** whether the fire button should start a game as well as RESET. The author could not start the game in Stella until told that RESET is F2. It would cost about 10 bytes. `make run` now prints the keys.
+8. **The room was 26 bytes smaller than the ledger said.** Gate 1 lets nothing read $FFE0 to $FFFB, where bankswitched cartridges keep their switches. The build counted free bytes up to the vectors at $FFFA, so the 133 bytes decision 26 left for sound were really 107. The first sound build ran 6 bytes into that area and the full gate run caught it: the short runs I use while working do not include that check.
+   - The build now counts to $FFE0 and stops with an error past it. The verification spec says so for the other five games: each has 4,064 bytes to use.
+   - Three changes found 14 bytes. The ping works out its answer and its pitch from one byte. A throw clears the press with the sound's own number. And `firePrev` keeps last frame's fire as the port gives it, which is 8 bytes shorter.
+   - That last one changes one thing a player could notice. After RESET or power-on, fire counts as already held, so holding fire through RESET no longer throws on the first frame. The model's new game starts the same way.
+   - A question for the author. The rule covers every bankswitching scheme's switches. Would a narrower rule do? Covering only the scheme a six-game cartridge would use, $FFF4 to $FFFB, would give each game 20 bytes back.
+9. **Cost now.** ROM 8 bytes free of 4,064, RAM 107 of 128. Vertical blank keeps 4.8 lines spare, overscan 2.7. The two reserves in decision 26, about 62 bytes, are untouched.
+
 ## Open
 
 1. **Licence.** MIT for code and CC BY-NC-SA for story and manuals, as in Stella's Evolution, or something else?

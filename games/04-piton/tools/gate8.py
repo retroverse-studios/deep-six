@@ -79,7 +79,7 @@ def rom_state(run, sym):
         "ax": b("ancX"), "ay": b("ancY"), "L": b("ropeL"),
         "angle": s("ang"), "w": s("w"),
         "piton": None if b("pDir") == 0 else (u("px"), u("py"), b("pDir") - 2),
-        "last_fire": bool(b("firePrev") & 0x80),
+        "last_fire": not b("firePrev") & 0x80,        # last frame's INPT4: bit 7 clear is held
         "dead_time": b("deadTime"),
         "parity": b("tick") & 1,
     }
@@ -106,6 +106,11 @@ def rom_state(run, sym):
     out["floor"] = pm.pf_bits(b("floorPF0"), b("floorPF1"), b("floorPF2"))
     out["seed"] = b("roomSeed")
     out["change"] = s16(b("roomChange"), 0xFF if b("roomChange") & 0x80 else 0)
+    t = run.m.tia                                       # sound: the counts, and what the chip was last sent
+    out["snd"] = (b("snd0"), b("snd1"))
+    out["tone0"] = (t[0x15] & 15, t[0x17] & 31)
+    out["tone1"] = (t[0x16] & 15, t[0x18] & 31)
+    out["vol"] = (t[0x19] & 15, t[0x1A] & 15)
     return out
 
 
@@ -119,6 +124,8 @@ def model_state(s, room):
         "state": s.state, "variation": s.variation, "lives": s.lives, "secs": s.secs, "cf": s.cf,
         "index": s.index, "echo": s.echo, "entry": s.entry, "relics": s.relics,
         "relic_bits": s.relic_bits, "mark": s.mark, "hazard": s.hazard, "rock": s.rock,
+        "snd": (s.snd0, s.snd1), "tone0": (s.audc0, s.audf0), "tone1": (s.audc1, s.audf1),
+        "vol": (s.vol0, s.vol1),
     }
 
 
@@ -146,7 +153,7 @@ def poke(run, sym, s):
     w("w", s.w)
     b("pDir", 0 if s.piton is None else s.piton[2] + 2)
     b("tick", s.frame)
-    b("firePrev", 0x80 if s.last_fire else 0)
+    b("firePrev", 0 if s.last_fire else 0x80)
     b("deadTime", s.dead_time)
     b("roomSeed", s.seed)
     b("roomChange", s.change)
@@ -168,6 +175,8 @@ def poke(run, sym, s):
     b("hazard", s.hazard)
     b("m1x", s.rock[0] if s.rock else 0)
     b("m1y", 88 - s.rock[1] if s.rock else 0xFF)
+    b("snd0", s.snd0)
+    b("snd1", s.snd1)
 
 
 def in_range(st):
@@ -392,6 +401,12 @@ def play(args):
             dead |= {"vx"}
         if s.mode != pm.AIR:
             dead |= {"vy"}
+        if not s.snd0:                                      # a silent channel's tone is whatever
+            dead |= {"tone0"}                               # was last played on it
+        if not s.snd1:
+            dead |= {"tone1"}
+        if new_sel or new_res:                              # the driver ran before the switches were
+            dead |= {"vol"}                                 # acted on: the volume is one frame behind
         diff = [k for k in want if want[k] != got[k] and k not in dead]
         if oob or diff:
             lines = [f"frame {f}, input stick '{stick}' fire {fire} reset {reset}"]
@@ -406,6 +421,8 @@ def play(args):
         if kind == "proof" and f == frames - 1 and not prove_rooms.won(s, seed[1], seed[2]):
             return {"kind": kind, "seed": seed, "fail": "the proof's input did not reach its goal"}
         seen[s.mode] += 1
+        for name in s.heard:
+            events["sound: " + name] = events.get("sound: " + name, 0) + 1
         if abs(s.w) >= pm.W_MAX and s.mode == pm.ROPE:
             events["w at its limit"] += 1
         if before[0] == pm.AIR and vy0 > 0x300 and (s.mode == pm.GROUND or
@@ -489,7 +506,10 @@ def main():
         print(f"  FAIL  {r['kind']} seed {r['seed']}: {r['fail']}")
     ok = [r for r in results if not r["fail"]]
     seen = {m: sum(r["seen"][m] for r in ok) for m in MODES}
-    events = {k: sum(r["events"][k] for r in ok) for k in (ok[0]["events"] if ok else {})}
+    events = {}
+    for r in ok:
+        for k, n in r["events"].items():
+            events[k] = events.get(k, 0) + n
     total = sum(seen.values())
     nproof = sum(1 for r in results if r["kind"] == "proof")
     import collections
@@ -513,7 +533,14 @@ def main():
             f"{'overscan' if pc > sym['KernelDone'] else 'vertical blank'} at least {h} cycles ({h / 76:.1f} lines)"
             for pc, h in sorted(head.items())))
         print("  frames by mode: " + ", ".join(f"{m} {n:,}" for m, n in seen.items()))
-        print("  events: " + ", ".join(f"{k} {n:,}" for k, n in events.items()))
+        print("  events: " + ", ".join(f"{k} {n:,}" for k, n in events.items() if not k.startswith("sound")))
+        heard = {k[7:]: n for k, n in sorted(events.items()) if k.startswith("sound")}
+        print("  sounds: " + ", ".join(f"{k} {n:,}" for k, n in heard.items()))
+        want = {"throw", "piton holds", "rock broken", "landing", "life lost", "relic", "creak", "ping",
+                "ping, answered", "the echo reached"}
+        if not mutate and want - set(heard):
+            print(f"  FAIL  no run made these sounds, so they were not compared: {sorted(want - set(heard))}")
+            sys.exit(1)
     sys.exit(1 if fails else 0)
 
 
