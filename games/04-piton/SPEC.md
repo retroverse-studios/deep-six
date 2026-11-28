@@ -192,9 +192,13 @@ All positions and speeds are 8.8 fixed point. Angles are in units of 256 to the 
 
 That is three multiplies a frame. The sine comes from a 33-byte quarter-wave table.
 
-**Letting go.** Speed along the arc is `L * angular speed / 40.74`. The ROM uses `(L * w) >> 5` minus `(L * w) >> 7`, which is within 5 percent. Split it into across and down with the sine and cosine.
+**Letting go.** Speed along the arc is `3 L w / 128`, which is within 5 percent of `L w / 40.74`. It is kept in sixteenths of a pair a frame, `v16 = asr(3 L w, 11)`, so that it fits a byte. Across is `asr(v16 cos, 3)`, down is `-asr(v16 sin, 3)`. You turn to face the way you fly. (Decision 23.)
 
-**Throwing.** The piton leaves the climber's hands and moves until missile 0 touches the playfield, read from the collision latch, or until it leaves the top. On solid rock the anchor is where it hit. `L` is the height difference for a straight throw, and that times 1.375 for a 45-degree throw. The starting angle is 0 or 32 units to the side away from the throw. The starting angular speed comes from the climber's sideways speed.
+**Throwing.** Fire throws the way you face, on the ground or in the air, or straight up while up is held. The piton moves 3 pixels and 3 pairs a frame. The model reads the room's playfield bytes, as the kernel draws them, rather than the collision latch, so the ROM and the model see the same rock. It gives up off a side, out of the top, or when the rope it would need is longer than 64 pairs. On solid rock the anchor is the rock's underside. The rope is as long as the distance from the hands to the anchor: the larger offset plus three eighths of the smaller. Standing, you stay standing, tied on. In the air, you are put on the rope at the angle you hang, from the arctangent table, with your sideways speed as angular speed, `w = vx * WTab[L] / 64`, where `WTab[L] = 2624 / L`. The swing starts the frame after the piton holds. (Decision 23.)
+
+**Speed limit.** Angular speed is held to 7 units a frame, so every value fits 16 bits. Only climbing hard on a fast swing reaches it.
+
+**Sides, in M3.** M3's test room leads back into itself: out of one side, in at the other, with the speed you had. On the rope, the frame the hands pass the side they are off the screen, and the rope lets go the next frame; M4 builds the next chamber in that frame. A death stands you up again on the left ledge 64 frames later, until M5 brings lives.
 
 **In the air.** Gravity adds to downward speed. Sideways speed does not change.
 
@@ -245,6 +249,8 @@ Estimates. The right-hand column adds 30 percent, because first estimates of 650
 | **Free of 4,096** | **1,916** | **1,251** |
 
 Piton has room. That is another reason it goes first. Spend the room on the stretch list in order, and stop when 32 bytes are left.
+
+**Measured at M3 (decision 23).** The physics, with its four tables, takes about 1,700 bytes, against the 895 estimated above for walking, swinging, throwing and the arithmetic. The rope's set-up is 304. 577 bytes are free for M4 to M6. The estimates above for those come to 900, or 1,165 with margin. ROM is now the game's tightest resource: see decision 23 for the plan.
 
 ## 9. Sound
 

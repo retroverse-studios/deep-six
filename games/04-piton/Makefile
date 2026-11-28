@@ -6,16 +6,26 @@ SYM     := build/piton.sym
 LST     := build/piton.lst
 SHARED  := ../../shared
 DASM_INC := $(shell dirname $$(dirname $$(readlink -f $$(which dasm))))/machines/atari2600
-SRC     := $(wildcard src/*.asm src/*.inc) $(wildcard $(SHARED)/*.inc)
+SRC     := $(wildcard src/*.asm src/*.inc) $(wildcard $(SHARED)/*.inc) src/tables.inc
+DASM    = dasm src/main.asm -Isrc -I$(SHARED) -I$(DASM_INC) -f3 -v0
 PY      := python3
 GATES   := $(PY) $(SHARED)/tools/gates.py --rom $(ROM) --sym $(SYM) --lst $(LST) --rules tools/timing.py
 
-all: $(ROM) gates
+all: $(ROM) gates gate8
+
+# The ROM's constants and tables come from the physics model.
+src/tables.inc: tools/piton_model.py tools/make_tables.py
+	$(PY) tools/make_tables.py $@
+
+# M1's rope test, built with ROPETEST: no physics, the test pattern instead.
+build/ropetest.bin: $(SRC)
+	@mkdir -p build
+	$(DASM) -DROPETEST=1 -obuild/ropetest.bin -lbuild/ropetest.lst -sbuild/ropetest.sym
 
 # Gate 1 is here: the ROM must be exactly 4,096 bytes.
 $(ROM): $(SRC)
 	@mkdir -p build
-	dasm src/main.asm -Isrc -I$(SHARED) -I$(DASM_INC) -f3 -v0 -o$(ROM) -l$(LST) -s$(SYM)
+	$(DASM) -o$(ROM) -l$(LST) -s$(SYM)
 	@size=$$(wc -c < $(ROM)); \
 	if [ $$size -ne 4096 ]; then \
 		echo "gate 1 FAIL: ROM is $$size bytes, not 4096"; rm -f $(ROM); exit 1; \
@@ -34,12 +44,17 @@ selftest:
 	$(PY) $(SHARED)/tools/selftest.py
 
 # Gate 6: render the named scenes with Gopher2600 and compare with the approved pictures.
-pictures: $(ROM)
+pictures: $(ROM) build/ropetest.bin
 	$(PY) $(SHARED)/tools/scenes.py --rom $(ROM) --scenes tools/scenes.txt --out build/scenes
+	$(PY) $(SHARED)/tools/scenes.py --rom build/ropetest.bin --scenes tools/scenes-ropetest.txt --out build/scenes
 
 # M1's test: 200 ropes drawn by Gopher2600 and measured against the true line.
-sweep: $(ROM)
-	$(PY) tools/rope_sweep.py $(ROM) $(SYM) --samples 200
+sweep: build/ropetest.bin
+	$(PY) tools/rope_sweep.py build/ropetest.bin build/ropetest.sym --samples 200
+
+# Gate 8: the ROM against the physics model, frame by frame.
+gate8: $(ROM)
+	$(PY) tools/gate8.py $(ROM) $(SYM)
 
 # M2: the physics model's pictures and numbers, for the author (build/model).
 model:
@@ -51,4 +66,4 @@ run: $(ROM)
 clean:
 	rm -rf build
 
-.PHONY: all gates quick selftest pictures sweep model run clean
+.PHONY: all gates gate8 quick selftest pictures sweep model run clean

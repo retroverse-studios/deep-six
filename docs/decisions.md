@@ -312,6 +312,28 @@ With the new numbers, the quickest crossing of the M1 room from the floor, found
 
 Cost in the ROM, estimated: the arctangent table (33 bytes), two more `KTab` entries, and about 60 bytes for the new state. RAM: none.
 
+## 23. Piton's M3: the physics in the cartridge
+
+**Status:** Done by the implementer, 2026-11-28. Gate 8 holds the ROM to the model, frame for frame. Points 1 and 6 are for the author to know about; none changes what the author decided.
+
+1. **The model changed in small ways, so that the ROM can follow it.** The model owns the physics, so each change was made there first and the pictures in `make model` were run again. The crossing from the floor still takes 2.8 s.
+   - A piton that holds makes the rope as long as the distance from the hands, at the angle it really lies, whether you stand or fly. This replaces the fixed 45-degree rule.
+   - You throw the way you face, on the ground or in the air, or straight up while up is held. Letting go of the rope turns you to face the way you fly.
+   - The frame a piton holds, it only ties you on. The swing starts the next frame.
+   - Swing speed is limited to 7 angle units a frame, so every number fits 16 bits. Only climbing hard on a fast swing reaches it.
+   - The speed you let go with is worked in sixteenths of a pair a frame. Sideways speed turns into swing speed through a 53-byte table of 2624 / L. Both are the old formulas to within a rounding.
+   - Division rounds toward zero.
+2. **M3's room leads back into itself.** Leaving by a side brings you in at the other side, with your speed. On the rope, the frame your hands pass the side you are off the screen, and the next frame the rope lets go. M4 will build the next chamber in that frame. A death stands you up again on the left ledge 64 frames later. M5 replaces that with lives.
+3. **Frame order.** Vertical blank makes the picture: the rope, the pointers and the five objects. Overscan reads RESET and moves the climber. SELECT and the clock moved to vertical blank. The frame RESET is pressed builds everything afresh, and the climber does not move.
+4. **Cost.** The costliest frame is a piton holding in mid-air: 1,661 cycles, 22 lines. A plain rope frame is about 1,085. To get there, the physics reuses the sine from the last placing for gravity, and each rope frame does three 8 by 8 multiplies. `Mul8` is now unrolled, at about 115 cycles. Overscan keeps at least 6.5 lines spare, vertical blank 3.1.
+5. **Gate 8 exists**, as `games/04-piton/tools/gate8.py`, in `make`. Two players, one random and one that plays the game, run 24 runs of 3,000 frames. After every frame, the climber's whole state and the roof's rock must match the model. The gate also fails on a timer overrun, a frame that is not 262 lines, or the stack past its 8 bytes. `--mutate` checks the checker: changing the pump strength, the landing limit or the speed limit in the model alone makes it fail.
+6. **ROM is the risk.** The physics takes about 1,700 bytes with its tables. The spec budgeted about 900. 577 bytes are free, after small helpers were moved into the gaps the kernel's pages leave. The spec's estimate for M4 to M6 is 900 bytes, or 1,165 with margin. The plan:
+   - Make the rope's set-up and the physics smaller as M4 goes, with gate 8 as the safety net.
+   - Measure again at M4's end.
+   - If it is still short, the author chooses what to trim from M5 and M6. The stretch list was always optional.
+   - An 8K cartridge would break the series rule, so it is not on the list.
+7. **M1's tests still run.** `make sweep` and the two M1 pictures use a test ROM built with `ROPETEST`, which keeps M1's frame order and its test pattern. Both pass unchanged, so the kernel is as it was.
+
 ## Open
 
 1. **Licence.** MIT for code and CC BY-NC-SA for story and manuals, as in Stella's Evolution, or something else?

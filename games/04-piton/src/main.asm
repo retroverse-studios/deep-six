@@ -1,15 +1,14 @@
 ; Piton. Deep Six No. 4.
 ;
-; Milestone M1: the Cave kernel. A fixed roof and floor, the climber, a
-; creature, both missiles, and a rope between two test points that move
-; through the screen. No physics yet: that is M2 and M3.
+; Milestone M3: the physics model's climber in one test room. Walk,
+; throw, stand tied on, swing, climb, let go, land, die and stand again. The
+; room's sides lead back into it; M4 puts the next chamber there.
 ;
-; The test points come from three counters stepped once a test step:
-;   the rope's top    x steps by 37 mod 140, plus 10; pair 4 or 8
-;   the rope's bottom x steps by 53 mod 140, plus 10; pair 20 to 75
-;   the climber hangs from the bottom point, hands on it
-; A test step comes every 64 frames, or every frame while fire is held,
-; which is how tools/rope_sweep.py drives it.
+; Built with ROPETEST defined (make sweep), it is M1's test instead: no
+; physics, and the rope between two test points that move through the
+; screen, every 64 frames or every frame while fire is held. Their counters
+; step the top x by 37 mod 140 plus 10, at pair 4 or 8, and the bottom x by
+; 53 mod 140 plus 10, at pair 20 to 75, with the climber hanging from it.
 ;
 ; The status strip, at the bottom since M1 (decision 20):
 ;   character 0   the game number, 1 to 4, chosen with SELECT
@@ -39,9 +38,23 @@ frameCnt        ds 1
 secLo           ds 1            ; BCD seconds, two digits
 secHi           ds 1            ; and two more
 swPrev          ds 1            ; switches.inc
+swNew           ds 1            ; this frame's presses, for overscan
 T48Ptr          ds 12           ; text48.inc
 T48Line         ds 1
 T48Tmp          ds 1
+; physics.inc's scratch shares Text48's bytes: the physics runs in overscan,
+; after the strip, and Text48's are made again in vertical blank.
+p0              = T48Ptr
+p1              = T48Ptr+1
+p2              = T48Ptr+2
+ma              = T48Ptr+3      ; 2 bytes
+mb              = T48Ptr+5
+sgn             = T48Ptr+6
+t0              = T48Ptr+7
+t1              = T48Ptr+8
+t2              = T48Ptr+9
+t3              = T48Ptr+10
+vTmp            = T48Ptr+11     ; 2 bytes, to T48Line
 ; the kernel's inputs
 gfx0            ds 2            ; climber
 mask0           ds 2
@@ -88,63 +101,106 @@ creatX          ds 1
 creatP          ds 1
 m0x             ds 1
 m1x             ds 1
-; the M1 test pattern
-testTop         ds 1            ; counters for the test points
+        IFCONST ROPETEST
+testTop         ds 1            ; M1's test: counters for the test points
 testBot         ds 1
 testBotP        ds 1
 testStep        ds 1
+        ELSE
+; the climber: physics.inc, and the model's State
+pMode           ds 1
+cxLo            ds 1
+cxHi            ds 1
+cyLo            ds 1
+cyHi            ds 1
+vxLo            ds 1
+vxHi            ds 1
+vyLo            ds 1
+vyHi            ds 1
+facing          ds 1
+ancX            ds 1
+ancY            ds 1
+ropeL           ds 1
+angLo           ds 1
+angHi           ds 1
+wLo             ds 1
+wHi             ds 1
+pDir            ds 1
+pxLo            ds 1
+pxHi            ds 1
+pyLo            ds 1
+pyHi            ds 1
+tick            ds 1
+firePrev        ds 1
+deadTime        ds 1
+stick           ds 1
+press           ds 1
+sinM            ds 1            ; 127 |sin(angle)|, kept by PlaceOnRope
+        ENDIF
 RamEnd
 
 ; ---------------------------------------------------------------------
         SEG code
         ORG $F000
 
+; PAGE_FITS: what came before stops short of the page at {1}, so the
+; ALIGN 256 after it does not skip a page.
+        MAC PAGE_FITS
+        IF * > {1}
+            ECHO "a gap filler runs past", {1}
+            ERR
+        ENDIF
+        ENDM
+
 ; The four blocks that must each sit inside one page come first, from
 ; $F000, each topped up with routines that have no page rule of their own.
 ; The rest of the code follows them with no gaps.
         include "kernel.inc"    ; $F000: line 40, the roof and the cave
         include "pos.inc"
-        include "math.inc"      ; Mul8, then Div16
+        IFNCONST ROPETEST
+        include "fill0.inc"     ; the physics' smallest helpers fill the gaps
+        ENDIF
+        PAGE_FITS $F100
 
         ALIGN 256
         include "kernel2.inc"   ; $F100: the floor, the pit, line 219, the strip
+        IFNCONST ROPETEST
+        include "fill1.inc"
+        ENDIF
+        PAGE_FITS $F200
 
         ALIGN 256
         include "text48.inc"    ; $F200: Text48's loops and the font
         include "font.inc"
+        IFNCONST ROPETEST
+        include "fill2.inc"
+        ENDIF
+        PAGE_FITS $F300
 
         ALIGN 256
         include "gfx.inc"       ; $F300: everything the kernel reads
+        include "tables.inc"    ; made from the model: constants, sine, arctangent, KTab
 
 Reset
         COLD_START
         jsr NewScene
-        jsr FrameSetup
-        jsr PlaceObjects
+        IFCONST ROPETEST
+        jsr FrameSetup          ; M1's order: the picture is made in overscan
+        ENDIF
 
+; Each frame: vertical blank draws up the picture of the state overscan
+; left, and overscan reads the switches and moves the climber. So the
+; picture shows the climber as it is.
 MainLoop
         FRAME_START
 
-        jsr ReadSwitches
-        lsr                     ; C = RESET pressed
-        bcc .noReset
-        ldy variation
-        ldx #RamEnd-$80-1
-        lda #0
-.clear
-        sta $80,x
-        dex
-        bpl .clear
-        sty variation
-        lda #%11                ; switches still held count as seen
-        sta swPrev
-        jsr NewScene
-        jmp .switchesDone
-.noReset
-        lsr                     ; C = SELECT pressed
-        bcc .switchesDone
+        jsr ReadSwitches        ; SELECT and the clock here; RESET is acted
+        sta swNew               ; on in overscan, where the climber moves
+        and #%10
+        beq .switchesDone
         lda variation
-        adc #0                  ; C is set: + 1
+        clc
+        adc #1
         and #3
         sta variation
 .switchesDone
@@ -182,25 +238,50 @@ MainLoop
         ldx #8
         jsr T48Bcd
         jsr T48Prep
-        jsr PlaceObjects
+        IFNCONST ROPETEST
+        jsr FrameSetup          ; the rope and the pointers
+        ENDIF
+        jsr PlaceObjects        ; the five objects
 
         VBLANK_END              ; line 40, A = 0
         jmp Kernel              ; lines 40 to 231
 KernelDone
         OVERSCAN_START          ; line 232
-        jsr FrameSetup          ; next frame's picture
+
+        lsr swNew               ; C = RESET pressed
+        bcc .noReset
+        ldy variation           ; RESET: everything afresh, and nothing moves
+        ldx #RamEnd-$80-1       ; this frame
+        lda #0
+.clear
+        sta $80,x
+        dex
+        bpl .clear
+        sty variation
+        lda #%11                ; switches still held count as seen
+        sta swPrev
+        jsr NewScene
+        jmp .frameDone
+.noReset
+        IFNCONST ROPETEST
+        jsr Physics             ; one frame of the climber
+        ENDIF
+.frameDone
+        IFCONST ROPETEST
+        jsr FrameSetup          ; M1's order, which its tests were written for
+        ENDIF
         OVERSCAN_END
         jmp MainLoop
 
 ; ---------------------------------------------------------------------
-; The next frame's picture is made in two parts, both after the status
-; strip, which moves both players:
-;   FrameSetup, in overscan: the test pattern, the rope, the pointers.
-;   PlaceObjects, in vertical blank: the five objects' positions, which take
-;     six lines, and the registers the kernel expects.
-; Both also run once at power-on.
+; The picture is made in two parts, both in vertical blank, after the
+; last frame's status strip moved both players:
+;   FrameSetup: the climber's picture, the rope, the pointers.
+;   PlaceObjects: the five objects' positions, which take six lines, and
+;     the registers the kernel expects.
         SUBROUTINE
 FrameSetup
+        IFCONST ROPETEST
         inc testStep            ; the test pattern
         bit INPT4
         bpl .step               ; fire held: a step every frame
@@ -210,6 +291,42 @@ FrameSetup
 .step
         jsr TestStep
 .noStep
+        ELSE
+        lda ancX                ; the rope, while it is held
+        sta ropeTopX
+        lda ancY
+        sta ropeTopP
+        lda cxHi
+        sta ropeBotX
+        cmp #160
+        bcs .off                ; hands past a side: no climber, no rope
+        sec                     ; the climber: hands at its column 3
+        sbc #CLIMBER_HANDS
+        bcs .cx
+        adc #160
+.cx
+        sta climbX
+        lda cyHi
+        sta climbP
+        ldx pMode
+        cpx #ROPE
+        beq .rope
+        cpx #TIED
+        beq .rope
+.noRope
+        lda ancY                ; no rope: no span
+.rope
+        sta ropeBotP
+        jmp .placed
+.off
+        lda #0
+        sta climbX
+        sta ropeBotX
+        lda #89                 ; pair 89 is off the screen
+        sta climbP
+        bne .noRope
+.placed
+        ENDIF
         lda frameCnt            ; the pit's colour cycles
         lsr
         lsr
@@ -285,7 +402,8 @@ PosMB
 .ok
         jmp PosObject
 
-; NewScene: the fixed roof and floor, and the test pattern's start.
+; NewScene: the fixed roof and floor, and the climber's start, or the
+; test pattern's.
         SUBROUTINE
 NewScene
         ldx #15
@@ -296,10 +414,18 @@ NewScene
         bpl .copy
         lda #110
         sta creatX
-        lda #40
-        sta creatP
         lda #70
         sta m1x
+        IFNCONST ROPETEST
+        lda #89                 ; no creature in M3: pair 89 is off the screen
+        sta creatP
+        jsr StartClimber        ; the model's State(): standing on the left
+        lda #40                 ; ledge, facing right, a 40-pair rope
+        sta ropeL
+        rts
+        ELSE
+        lda #40
+        sta creatP
                                 ; fall into TestStep
 ; TestStep: the next pair of test points.
         SUBROUTINE
@@ -349,6 +475,7 @@ TestStep
         sta ropeBotP
         sta climbP
         rts
+        ENDIF
 
 ; SetPointers: the climber's and the creature's gfx and mask pointers,
 ; and the two missiles' pairs.
@@ -360,6 +487,7 @@ SetPointers
         lda creatP
         ldx #4
         jsr .one
+        IFCONST ROPETEST
         lda testStep            ; the drip falls through the cave
         and #31
         eor #$FF
@@ -371,6 +499,38 @@ SetPointers
         sbc ropeTopP
         sta m0y
         rts
+        ELSE
+        lda #$FF                ; no drip in M3
+        sta m1y
+        lda pDir                ; the piton: in flight, or at the anchor while
+        beq .noFlight           ; the rope is held
+        lda pxHi
+        sta m0x
+        lda pyHi
+        jmp .m0
+.noFlight
+        ldx pMode
+        cpx #ROPE
+        beq .anchor
+        cpx #TIED
+        bne .noPiton
+.anchor
+        lda ancX
+        sta m0x
+        lda ancY
+.m0
+        cmp #89                 ; a pair on the screen: Y = 88 - pair
+        bcs .noPiton
+        eor #$FF
+        sec
+        adc #88
+        sta m0y
+        rts
+.noPiton
+        lda #$FF
+        sta m0y
+        rts
+        ENDIF
 .one                            ; A = pair of the top row, X = 0 climber, 4 creature
         eor #$FF
         sec
@@ -410,7 +570,11 @@ SceneInit                       ; roofPF0[4] roofPF1[4] roofPF2[4], floor PF0-2,
 
 ; ---------------------------------------------------------------------
         include "rope.inc"
+        include "math.inc"      ; Mul8, then Div16
         include "switches.inc"
+        IFNCONST ROPETEST
+        include "physics.inc"
+        ENDIF
 
 CodeEnd
         ECHO "ROM bytes free:", [$FFFA - CodeEnd]d

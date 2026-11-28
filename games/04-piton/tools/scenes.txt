@@ -1,32 +1,77 @@
 # Gate 6 scenes for Piton. See shared/tools/scenes.py.
-# Frame numbers count from power-on in Gopher2600.
+# Frame numbers count from power-on in Gopher2600. STICK LEFT is player 0.
+# The climber starts standing at x 20 on the left ledge.
 
-# M1: the cave with the third test rope, game 1, both difficulties at B
-[m1-cave]
-BREAK FR 200
+# M3: standing, game 1, both difficulties at B
+[m3-standing]
+BREAK FR 100
 RUN
 
-# M1: game 4 after three presses of SELECT, left difficulty at A (Gopher2600
-# calls it PRO), so the strip shows the pip. Fire held from frame 300, so
-# the rope changes every frame; the picture is the 60th after that.
-[m1-game4-pip]
-BREAK FR 30
+# M3: walk right for 30 frames to x 50, throw straight up. The piton
+# breaks the rotten block above (pair 8 to 11, x 48 to 51) and flies on.
+[m3-flight]
+BREAK FR 60
 RUN
-PANEL HOLD SELECT
-STEP FRAME
-PANEL RELEASE SELECT
-STEP FRAME
-PANEL HOLD SELECT
-STEP FRAME
-PANEL RELEASE SELECT
-STEP FRAME
-PANEL HOLD SELECT
-STEP FRAME
-PANEL RELEASE SELECT
-STEP FRAME
-PANEL SET P0PRO
-BREAK FR 300
+STICK LEFT RIGHT
+BREAK FR 90
 RUN
+STICK LEFT NORIGHT
+STICK LEFT UP
 STICK LEFT FIRE
-BREAK FR 360
+BREAK FR 92
+RUN
+STICK LEFT NOFIRE
+STICK LEFT NOUP
+BREAK FR 100
+RUN
+
+# M3: the same throw holds in the solid rock: standing, tied on, the rotten
+# block and its mirror gone
+[m3-tied]
+BREAK FR 60
+RUN
+STICK LEFT RIGHT
+BREAK FR 90
+RUN
+STICK LEFT NORIGHT
+STICK LEFT UP
+STICK LEFT FIRE
+BREAK FR 92
+RUN
+STICK LEFT NOFIRE
+STICK LEFT NOUP
+BREAK FR 130
+RUN
+
+# M3: then climb for 10 frames, which lifts the climber off the floor, and
+# pump right and left with the swing for a second and a half
+[m3-swing]
+BREAK FR 60
+RUN
+STICK LEFT RIGHT
+BREAK FR 90
+RUN
+STICK LEFT NORIGHT
+STICK LEFT UP
+STICK LEFT FIRE
+BREAK FR 92
+RUN
+STICK LEFT NOFIRE
+STICK LEFT NOUP
+BREAK FR 130
+RUN
+STICK LEFT UP
+BREAK FR 140
+RUN
+STICK LEFT NOUP
+STICK LEFT RIGHT
+BREAK FR 165
+RUN
+STICK LEFT NORIGHT
+STICK LEFT LEFT
+BREAK FR 190
+RUN
+STICK LEFT NOLEFT
+STICK LEFT RIGHT
+BREAK FR 215
 RUN

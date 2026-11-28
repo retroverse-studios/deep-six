@@ -14,8 +14,12 @@
    cycle L appears at pixel 3L - 63, before HMOVE. That rule is the one
    Text48 is built on, and gate 6 has measured it there, at x = 56 and
    64, in Gopher2600. The full sweep on screen is Piton's M1 test.
+5. Mul8 gives the right product for all 65,536 pairs of bytes, and Div16
+   the right quotient and remainder for 20,000 divisions whose quotient
+   fits a byte.
 """
 import os
+import random
 import subprocess
 import sys
 import tempfile
@@ -214,6 +218,30 @@ def main():
                 bad.append((x, landing, left))
         say("PosObject puts player 0 at every x from 0 to 159", not bad,
             "; ".join(f"x {x}: RESP0 at {L}, HM {h:+d}" for x, L, h in bad[:4]))
+        print("selftest: math.inc")
+        m = Machine(rom)
+        m.sym_sentinel = sym["Sentinel"]
+        lo, hi, dv = sym["mulLo"] & 0x7F, sym["mulHi"] & 0x7F, sym["divisor"] & 0x7F
+        bad = []
+        for a in range(256):
+            for x in range(256):
+                call(m, sym["Mul8"], a=a, x=x)
+                got = m.ram[hi] << 8 | m.ram[lo]
+                if got != a * x:
+                    bad.append((a, x, got))
+        say("Mul8: A times X, all 65,536 pairs", not bad,
+            "; ".join(f"{a} x {x} gave {g}" for a, x, g in bad[:4]))
+        q = random.Random(7)
+        bad = []
+        for _ in range(20000):
+            d = q.randint(1, 255)
+            n = q.randint(0, d * 256 - 1)
+            m.ram[hi], m.ram[lo], m.ram[dv] = n >> 8, n & 0xFF, d
+            call(m, sym["Div16"])
+            if (m.ram[lo], m.a, m.ram[hi]) != (n // d, n % d, n % d):
+                bad.append((n, d, m.ram[lo], m.a))
+        say("Div16: quotient and remainder, 20,000 divisions", not bad,
+            "; ".join(f"{n} / {d} gave {g} r {r}" for n, d, g, r in bad[:4]))
     print(f"selftest: {'all pass' if not fails else str(len(fails)) + ' FAILED'}")
     sys.exit(1 if fails else 0)
 

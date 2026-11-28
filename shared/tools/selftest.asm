@@ -21,6 +21,10 @@ randHi          ds 1
 roomSeed        ds 1
 swPrev          ds 1
 xpos            ds 1
+mulLo           ds 1            ; math.inc
+mulHi           ds 1
+mulTmp          ds 1
+divisor         ds 1
 RamEnd
 
         SEG code
@@ -96,6 +100,7 @@ Sentinel                        ; the self-test returns subroutines here
         include "rand.inc"
         include "pos.inc"
         include "switches.inc"
+        include "math.inc"
 CodeEnd
 
         ORG $FFFA

@@ -4,33 +4,35 @@
 ; mulHi as its dividend, so the two share bytes:
 ;   divLo = mulLo, divHi = mulHi.
 ;
-; Mul8: A * X -> mulHi:mulLo. About 130 cycles. Uses A and X.
+; Mul8: A * X -> mulHi:mulLo. About 100 cycles, unrolled. Uses A and X.
 ;
 ; Div16: mulHi:mulLo / divisor -> quotient in mulLo, remainder in A and
 ;   mulHi. mulHi must be less than divisor, so the quotient fits a byte.
 ;   About 150 cycles. Uses A and X.
 ;
-; The quarter-wave sine table will be added with the swing physics in M3.
 
 divLo           = mulLo
 divHi           = mulHi
 
         SUBROUTINE
 Mul8
-        sta mulTmp
-        stx mulLo
-        lda #0
-        ldx #8
+        stx mulLo               ; the multiplier, shifted out a bit at a time
+        tax
+        beq .zero
+        dex
+        stx mulTmp              ; the multiplicand less one: each add comes
+        lda #0                  ; with the carry set, so it adds the whole
         lsr mulLo
-.bit
-        bcc .noAdd
-        clc
+        REPEAT 8
+        bcc *+4
         adc mulTmp
-.noAdd
         ror
         ror mulLo
-        dex
-        bne .bit
+        REPEND
+        sta mulHi
+        rts
+.zero
+        sta mulLo
         sta mulHi
         rts
 

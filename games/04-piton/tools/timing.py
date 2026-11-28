@@ -35,7 +35,7 @@ KERNELS = {
         "VDELP0": ANY, "VDELBL": ANY, "REFP0": ANY, "REFP1": ANY}),
 }
 
-STACK_RESERVED = 8          # three calls deep: overscan's set-up, the rope, Div16. Decision 20
+STACK_RESERVED = 8          # four calls deep: Physics, WFromVx, SMul, Mul8 (ToRope is reached by jmp)
 
 WALK = [
     (120, {}),

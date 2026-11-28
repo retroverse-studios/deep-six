@@ -8,6 +8,7 @@ ROM and RAM after each milestone's build, as the handoff brief asks. The spec's 
 | 2026-11-27 | M1 | 2,246 of 4,096 | 79 of 128 | 6 of 8 | Vertical blank keeps 8.1 lines spare, overscan 9.4. The physics in M3 needs room: the rope's arithmetic, about 1,100 cycles, is the first thing to make cheaper. RAM is generous for now: Text48's 14 bytes can overlap the kernel's |
 | 2026-11-27 | M2 | no ROM change | | | The physics model, `make model`. Waiting for the author's review: decision 21 |
 | 2026-11-28 | M2 answers | no ROM change | | | Decision 22: standing tied on, a 64-pair rope, landing at 4.0, reeling kept. About 100 more bytes for M3 |
+| 2026-11-28 | M3 | 577 of 4,096 | 104 of 128 | 8 of 8 | The physics, about 1,700 bytes with its tables, twice the spec's estimate: decision 23. Overscan keeps 6.5 lines spare, vertical blank 3.1. The costliest frame, a piton holding in mid-air, is 1,661 cycles. Gate 8: 72,000 frames identical to the model |
 
 ## M0 in detail
 

@@ -182,11 +182,10 @@ def main():
         for _ in range(240):
             pm.step(s, r2)
             path.append((s.x / 256, s.y / 256))
-            if s.mode in (pm.GROUND, pm.DEAD) or not 0 <= s.x >> 8 < 160:
+            if s.mode in (pm.GROUND, pm.DEAD) or s.exits:
                 break
         how = ("stood" if s.mode == pm.GROUND else "splat" if "landed" in s.died
-               else "out of the side, to the next chamber" if not -8 < s.x / 256 < 168 or not 0 <= s.x >> 8 < 160
-               else "pit")
+               else "out of the side, to the next chamber" if s.exits else "pit")
         outcomes[how] += 1
         col = {"stood": "#2a2", "splat": "#d22", "out of the side, to the next chamber": "#36c", "pit": "#999"}[how]
         ax.plot([p[0] for p in path], [p[1] for p in path], color=col, lw=0.8)
@@ -226,11 +225,11 @@ def main():
                 pm.step(s, r, stick, fire)
             if keep:
                 path.append((s.x / 256, s.y / 256, s.mode))
-            if let_go and (s.mode in (pm.DEAD, pm.GROUND) or not 0 <= s.x >> 8 < 160):
+            if let_go and (s.mode in (pm.DEAD, pm.GROUND) or s.exits):
                 break
             if s.mode == pm.DEAD:
                 break
-        how = ("out right" if s.x >> 8 >= 160 else "splat" if "landed" in s.died else "pit"
+        how = ("out right" if s.exits else "splat" if "landed" in s.died else "pit"
                if s.mode == pm.DEAD else "stood right" if s.x >> 8 >= 104 and s.mode == pm.GROUND
                else "never let go" if not let_go else "stood left")
         return how, f, path

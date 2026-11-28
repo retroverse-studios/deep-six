@@ -16,6 +16,18 @@ Units
   L        rope length in pairs, a whole number, 12 to 64
 One pixel counts as one pair (SPEC.md, section 3).
 
+Every number fits the ROM's sizes: x, y, vx, vy, angle and w are 16 bits,
+signed where they can be negative; L, the anchor and the piton's direction
+are bytes. W_MAX keeps w, and so every speed made from it, in range.
+Products are exact, and shifts of signed values round down, as above.
+Division rounds toward zero: the ROM divides the size and puts the sign
+back (div0 below).
+
+M3's test room has no neighbours: leaving by a side brings you back in at
+the other, with the speed you left with. M4 puts the next chamber there. On
+the rope, the frame the hands pass the side they are off the screen, and
+the next frame the rope lets go: the room change gets a frame of its own.
+
 The climber's position is the hands: the top row of the sprite. The feet
 are 10 pairs lower.
 """
@@ -33,6 +45,11 @@ PUMP = 0x0004           # added to w each frame the stick is held
 L_MIN, L_MAX = 12, 64   # whole pairs. 64 so a straight-up throw from the floor reaches rock (decision 22)
 ANGLE_MAX = 56          # whole angle units either side of straight down
 REEL_EVERY = 2          # frames per pair of reeling
+W_MAX = 0x0700          # the fastest swing, angle units a frame. A full swing on the
+                        # shortest rope peaks near 0x0630; only reeling in goes past it
+WIDTH = 160 << 8        # the screen, 8.8
+START_X = 20            # where a new climber stands
+RESPAWN = 64            # frames between dying and standing again
 
 HEIGHT = 10             # the climber, pairs
 FLOOR_TOP = 76          # the pair the floor row starts on
@@ -50,6 +67,25 @@ KTAB = {L >> 2: 1794 // L for L in range(12, 81, 4)}   # up to 80, so L_MAX can 
 # roof no lower than pair 4, with a 64-pair rope, the angle is under 40
 # degrees, so the limit is never reached from the floor.
 ATAN = [round(math.atan(r / 32) * 128 / math.pi) for r in range(33)]
+# 41 / L in sixty-fourths, for every length: sideways speed to angular speed
+# (vx 8.8 pixels a frame, w 8.8 units a frame) is w = vx * WTAB[L] / 64.
+WTAB = {L: round(2624 / L) for L in range(L_MIN, L_MAX + 1)}
+
+
+def div0(a, b):
+    """a / b rounded toward zero, b > 0."""
+    q = abs(a) // b
+    return -q if a < 0 else q
+
+
+def wrap(s):
+    """Across the side of the screen, back in at the other."""
+    if s.x < 0:
+        s.x += WIDTH
+        s.exits += 1
+    elif s.x >= WIDTH:
+        s.x -= WIDTH
+        s.exits += 1
 
 
 def sin_u(angle):
@@ -150,6 +186,8 @@ class State:
     frame: int = 0
     died: str = ""
     last_fire: bool = False
+    dead_time: int = 0
+    exits: int = 0              # for the reports only: times out of a side
 
     def hands(self):
         return self.x >> 8, self.y >> 8
@@ -169,11 +207,12 @@ def rope_angle(dx, dy):
 
 
 def to_rope(s):
-    """From standing tied on to swinging: the angle from where the climber
-    is, the rope as long as it is, the walking speed as angular speed."""
+    """Onto the rope from standing tied on or from the air: the angle from
+    where the climber is, the rope as long as it is, the speed across as
+    angular speed."""
     hx, hy = s.hands()
     s.angle = rope_angle(hx - s.ax, hy - s.ay)
-    s.w = (s.vx * 41) // s.L
+    s.w = div0(s.vx * WTAB[s.L], 64)
     s.mode = ROPE
     place_on_rope(s)
 
@@ -184,64 +223,97 @@ def place_on_rope(s):
 
 
 def release(s):
-    """Let go: the speed along the arc, split across and down."""
-    lw = s.L * s.w
-    v = asr(lw, 5) - asr(lw, 7)                       # L w / 42.7, the arc speed in 8.8
-    s.vx = asr(v * cos_u(s.angle), 7)
-    s.vy = -asr(v * sin_u(s.angle), 7)
+    """Let go: the speed along the arc, split across and down. You face the
+    way you fly. The arc speed is L w / 42.7 in 8.8, which is 3 L w / 128;
+    it is kept in sixteenths of a pair a frame, v16, so that it fits a byte
+    and each part takes one 8 by 8 multiply."""
+    v16 = asr(3 * s.L * s.w, 11)
+    s.vx = asr(v16 * cos_u(s.angle), 3)
+    s.vy = -asr(v16 * sin_u(s.angle), 3)
+    s.facing = 1 if s.vx >= 0 else -1
     s.mode = AIR
 
 
-def attach(s, px, py, dx):
-    """The piton holds at (px, py), whole pixels and pairs."""
+def rope_to(s, px, py):
+    """The rope from the hands to a point, whole pixels and pairs."""
+    hx, hy = s.hands()
+    return rope_len(hx - px, hy - py)
+
+
+def attach(s, px, py):
+    """The piton holds at (px, py), whole pixels and pairs. The rope is as
+    long as the distance. Standing, you stay standing, tied on; in the air,
+    you swing from where you are, at the speed you were moving across."""
     s.ax, s.ay = px, py
-    if s.mode == GROUND:                              # standing: tied on, still standing
-        hx, hy = s.hands()
-        s.L = max(L_MIN, min(L_MAX, rope_len(hx - px, hy - py)))
+    s.L = max(L_MIN, min(L_MAX, rope_to(s, px, py)))
+    if s.mode == GROUND:
         s.mode = TIED
-        return
-    d = max((s.y >> 8) - py, 0)
-    L = d if dx == 0 else d + (d >> 2) + (d >> 3)    # times 1.375 for a throw at 45 degrees
-    s.L = max(L_MIN, min(L_MAX, L))
-    s.angle = (-dx * 32) << 8                         # hanging on the side away from the throw
-    s.w = (s.vx * 41) // s.L                          # the sideways speed, as an angular speed
-    s.mode = ROPE
-    place_on_rope(s)
+    else:
+        to_rope(s)
+
+
+def walk(s, stick):
+    """Left or right, one pixel; vx says which."""
+    s.vx = 0
+    if "L" in stick:
+        s.x -= WALK
+        s.facing, s.vx = -1, -WALK
+    elif "R" in stick:
+        s.x += WALK
+        s.facing, s.vx = 1, WALK
+
+
+def stand(s):
+    s.vx, s.vy = 0, 0
+    s.y = (FLOOR_TOP - HEIGHT) << 8
 
 
 def step(s, room, stick="", fire=False):
     """One frame. stick is a string of U D L R."""
-    if s.mode == DEAD:
-        return
     s.frame += 1
     press = fire and not s.last_fire
     s.last_fire = fire
+    if s.mode == DEAD:
+        s.dead_time += 1
+        if s.dead_time >= RESPAWN:                     # stand again on the left ledge
+            s.mode, s.dead_time, s.piton, s.facing = GROUND, 0, None, 1
+            s.x = START_X << 8
+            stand(s)
+        return
 
-    # the piton in flight. It gives up when the rope it would need is longer
-    # than L_MAX, so the climber never jumps to a shorter rope.
+    # The piton in flight. It gives up off the side, out of the top, or when
+    # the rope it would need is longer than L_MAX.
     if s.piton:
         px, py, dx = s.piton
         px += dx * HOOK
         py -= HOOK
-        d = max((s.y >> 8) - (py >> 8), 0)
-        need = d if dx == 0 else d + (d >> 2) + (d >> 3)
-        hit = room.rock(px >> 8, py >> 8) if need <= L_MAX else "too far"
-        if hit == "rotten":
-            room.break_rotten(px >> 8, py >> 8)
-            s.piton = (px, py, dx)
-        elif hit == "solid":
+        x8, y8 = px >> 8, py >> 8
+        s.piton = (px, py, dx)
+        if y8 < 0 or not 0 <= x8 < 160 or rope_to(s, x8, y8) > L_MAX:
             s.piton = None
-            if s.mode != ROPE:
-                attach(s, px >> 8, ((py >> 8) | 3) + 1, dx)   # holds at the rock's underside
-        elif hit == "too far" or py < 0 or not 0 <= px >> 8 < 160:
-            s.piton = None                                     # out of rope, up a chimney, or off the side
         else:
-            s.piton = (px, py, dx)
+            hit = room.rock(x8, y8)
+            if hit == "rotten":
+                room.break_rotten(x8, y8)
+            elif hit == "solid":
+                s.piton = None
+                if s.mode != ROPE:
+                    attach(s, x8, (y8 | 3) + 1)                # holds at the rock's underside
+                    return                                     # and the swing starts next frame
+
+    # Throwing, on the ground or in the air: straight up while up is held,
+    # else the way you face.
+    if press and s.mode in (GROUND, AIR) and not s.piton:
+        s.piton = (s.x, s.y, 0 if "U" in stick else s.facing)
+        press = False
 
     if s.mode == ROPE:
+        if not 0 <= s.x >> 8 < 160:
+            release(s)                  # out of a side last frame: the rope lets go,
+            wrap(s)                     # and you come in at the other side
+            return
         if press:
-            release(s)
-            press = False               # the press is used up by letting go
+            release(s)                  # and fall through to the air, this frame
         else:
             if "L" in stick:
                 s.w -= PUMP
@@ -255,14 +327,15 @@ def step(s, room, stick="", fire=False):
                     s.L += 1
                     s.w -= asr(s.w, 4)
             s.w -= asr(KTAB[s.L >> 2] * sin_u(s.angle), 7)
+            s.w = max(-W_MAX, min(W_MAX, s.w))
             s.angle += s.w
             if abs(s.angle) > ANGLE_MAX << 8:                 # the roof: back, at half speed
                 s.angle = (ANGLE_MAX << 8) * (1 if s.angle > 0 else -1)
                 s.w = -asr(s.w, 1)
             place_on_rope(s)
             if (s.y >> 8) + HEIGHT >= FLOOR_TOP and room.floor_at((s.x >> 8)):
-                s.mode, s.vx, s.vy = TIED, 0, 0                # feet on the floor: stand, rope still held
-                s.y = (FLOOR_TOP - HEIGHT) << 8
+                s.mode = TIED                                  # feet on the floor: stand, rope still held
+                stand(s)
             return
 
     if s.mode == TIED:
@@ -270,55 +343,43 @@ def step(s, room, stick="", fire=False):
             s.mode = GROUND             # fire lets go of the rope
             return
         old = s.x
-        s.vx = 0
-        if "L" in stick:
-            s.x -= WALK
-            s.facing, s.vx = -1, -WALK
-        elif "R" in stick:
-            s.x += WALK
-            s.facing, s.vx = 1, WALK
-        hx, hy = s.hands()
-        need = rope_len(hx - s.ax, hy - s.ay)
+        walk(s, stick)
+        hx = s.x >> 8
+        need = rope_to(s, s.ax, s.ay) if 0 <= hx < 160 else 255
         if need > L_MAX:
-            s.x, s.vx = old, 0          # the rope is out: it holds you back
+            s.x, s.vx = old, 0          # the rope is out, or the side: it holds you back
         else:
             s.L = max(L_MIN, need)      # walking pays the rope out, or takes it in
         if not room.floor_at(s.x >> 8):
             to_rope(s)                  # walked off the ledge: swing
         elif "U" in stick and s.frame % REEL_EVERY == 0 and s.L > L_MIN:
-            s.L -= 1                    # reeling in lifts you off the floor
+            s.L -= 1                    # climbing lifts you off the floor
             to_rope(s)
         return
 
     if s.mode == GROUND:
-        if "L" in stick:
-            s.x -= WALK
-            s.facing = -1
-        elif "R" in stick:
-            s.x += WALK
-            s.facing = 1
-        if press and not s.piton:
-            s.piton = (s.x, s.y, 0 if "U" in stick else s.facing)
+        walk(s, stick)
+        wrap(s)
         if not room.floor_at(s.x >> 8):
             s.mode, s.vx, s.vy = AIR, 0, 0
         return
 
     if s.mode == AIR:
-        if press and not s.piton:
-            s.piton = (s.x, s.y, 0 if "U" in stick else (1 if s.vx >= 0 else -1))
         s.vy += G
         s.x += s.vx
+        wrap(s)
         s.y += s.vy
         hx, hy = s.x >> 8, s.y >> 8
-        if s.vy < 0 and hy < room.roof_under(hx):              # head on the roof
+        if s.vy < 0 and hy < room.roof_under(hx):              # head on the roof (hy may be < 0)
             s.y, s.vy = room.roof_under(hx) << 8, 0
+            return
         feet = hy + HEIGHT
         if s.vy > 0 and feet >= FLOOR_TOP and feet - (s.vy >> 8) - 1 < FLOOR_TOP and room.floor_at(hx):
             if s.vy > SPLAT:
                 s.mode, s.died = DEAD, f"landed at {s.vy / 256:.2f} pairs a frame"
             else:
-                s.mode, s.vx, s.vy = GROUND, 0, 0
-                s.y = (FLOOR_TOP - HEIGHT) << 8
+                s.mode = GROUND
+                stand(s)
         elif feet >= PIT_TOP + 5:
             s.mode, s.died = DEAD, "fell into the pit"
 
