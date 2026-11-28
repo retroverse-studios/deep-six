@@ -26,6 +26,10 @@ where it belongs in the repository.
 It also prints each scene's line count as Gopher2600 measured it, and
 fails any scene whose frame is not 262 lines.
 
+A command may name a RAM address by its label in braces, as in
+`POKE {roomSeed} $7F`. It is looked up in the ROM's symbol file, the .sym
+beside the .bin, so a scene can set the game's state directly.
+
 Gopher2600 is looked for in $GOPHER2600, then in .tools/gopher2600 at the
 top of the repository. shared/tools/get-gopher2600.sh builds it.
 """
@@ -131,7 +135,13 @@ def main():
     os.makedirs(args.out, exist_ok=True)
     fails = 0
     print(f"gate 6: {args.rom}")
+    sym_path = os.path.splitext(args.rom)[0] + ".sym"
+    sym = {}
+    if os.path.exists(sym_path):
+        from vcs import symbols
+        sym = symbols(sym_path)
     for name, cmds in read_scenes(args.scenes).items():
+        cmds = [re.sub(r"\{(\w+)\}", lambda m: f"${sym[m.group(1)]:04X}", c) for c in cmds]
         with tempfile.TemporaryDirectory() as tmp:
             shot = os.path.join(tmp, "shot.png")
             top, bottom, total, _ = render(os.path.abspath(args.rom), cmds, shot)

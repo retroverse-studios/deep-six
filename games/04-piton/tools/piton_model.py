@@ -54,6 +54,12 @@ WIDTH = 160 << 8        # the screen, 8.8
 START_X = 12            # where a new climber stands: on the left ledge of any room, clear
                         # of the 8 pixels on the left that HMOVE blanks on every line
 RESPAWN = 64            # frames between dying and standing again
+LIVES = 3
+ECHO_NEAR, ECHO_FAR = 32, 64   # rooms to the echo: left difficulty at B, at A
+RELIC_X, RELIC_P = 76, 36      # where a relic hangs: the hands must come within
+RAIL_X, RAIL_P = 76, 20        # TOUCH_X pixels and TOUCH_P pairs of it
+TOUCH_X, TOUCH_P = 5, 6
+WAIT, PLAY, OVER = "wait", "play", "over"
 
 HEIGHT = 10             # the climber, pairs
 FLOOR_TOP = 76          # the pair the floor row starts on
@@ -71,9 +77,6 @@ KTAB = {L >> 2: 1794 // L for L in range(12, 81, 4)}   # up to 80, so L_MAX can 
 # roof no lower than pair 4, with a 64-pair rope, the angle is under 40
 # degrees, so the limit is never reached from the floor.
 ATAN = [round(math.atan(r / 32) * 128 / math.pi) for r in range(33)]
-# 41 / L in sixty-fourths, for every length: sideways speed to angular speed
-# (vx 8.8 pixels a frame, w 8.8 units a frame) is w = vx * WTAB[L] / 64.
-WTAB = {L: round(2624 / L) for L in range(L_MIN, L_MAX + 1)}
 
 
 def div0(a, b):
@@ -184,10 +187,58 @@ def room_bytes(seed):
             + list(FLOORS[seed >> 1 & 3]))
 
 
-def new_game():
+def new_game(variation=0, far=False):
     """(State, Room) as RESET leaves them: one room back from the first with
-    a change pending, so the first frame builds it like any other."""
-    return State(seed=prev_room(START_ROOM), change=1), Room.empty()
+    a change pending, so the first frame builds it like any other. The game
+    number sets the clock, 6 to 9 minutes, and the side the echo is on:
+    right in games 1 and 3, left in 2 and 4. The left difficulty switch at
+    A puts it 64 rooms away, at B 32."""
+    d = ECHO_FAR if far else ECHO_NEAR
+    s = State(seed=prev_room(START_ROOM), change=1, index=254, variation=variation,
+              secs=(6 + variation) * 60, echo=d if variation % 2 == 0 else 255 - d)
+    return s, Room.empty()
+
+
+def power_on():
+    """(State, Room) at power-on: a new game's first room, built, waiting."""
+    s, room = new_game()
+    apply_change(s, room)
+    s.state = WAIT
+    return s, room
+
+
+def select(s):
+    """SELECT: the next game number, and wait for RESET."""
+    s.variation = (s.variation + 1) & 3
+    s.state = WAIT
+
+
+def apply_change(s, room):
+    """A side was crossed last frame: the next room, built."""
+    s.seed = next_room(s.seed) if s.change > 0 else prev_room(s.seed)
+    s.index = (s.index + s.change) % 255
+    s.entry = s.change
+    room.load(s.seed, echo=s.index == s.echo)
+    s.change, s.piton = 0, None
+
+
+def end(s, reached):
+    """The run is over: its mark, one pip each for reaching the echo, two
+    minutes or more left, six relics or more, and no life lost. At least 1."""
+    s.state = OVER
+    s.mark = max(1, reached + (s.secs >= 120) + (s.relics >= 6) + (s.lives == LIVES))
+
+
+def die(s, why):
+    s.mode, s.died = DEAD, why
+    s.lives -= 1
+
+
+def relic_here(s):
+    """The relic number of this room, if it has one not yet collected."""
+    if s.index != s.echo and s.seed >> 5 == 0b101 and not s.relic_bits >> (s.seed & 31) & 1:
+        return s.seed & 31
+    return None
 
 
 def pf_bits(pf0, pf1, pf2, mirror=True):
@@ -214,10 +265,11 @@ class Room:
         room.load(seed)
         return room
 
-    def load(self, seed):
+    def load(self, seed, echo=False):
+        """The echo's room has nothing between its ledges: a void."""
         b = room_bytes(seed)
         self.roof = [pf_bits(b[r], b[4 + r], b[8 + r]) for r in range(4)]
-        self.floor = pf_bits(*b[12:15])
+        self.floor = pf_bits(*(FLOORS[3] if echo else b[12:15]))
 
     @classmethod
     def m1(cls):
@@ -286,6 +338,17 @@ class State:
     seed: int = 1               # the room byte. Room $01 is the first
     change: int = 0             # +1 or -1: a side was crossed, build the next room
     exits: int = 0              # for the reports only: times out of a side
+    state: str = PLAY           # WAIT before a run, PLAY, OVER once it has a mark
+    variation: int = 0          # the game number less one
+    lives: int = LIVES
+    secs: int = 360             # the clock: whole seconds left
+    cf: int = 0                 # and frames into this second
+    index: int = 0              # rooms from the first, 0 to 254, going right
+    echo: int = ECHO_NEAR       # the echo's room index
+    entry: int = 1              # +1 if this room was entered going right
+    relics: int = 0
+    relic_bits: int = 0         # bit n: relic n is collected
+    mark: int = 0
 
     def hands(self):
         return self.x >> 8, self.y >> 8
@@ -310,7 +373,11 @@ def to_rope(s):
     angular speed."""
     hx, hy = s.hands()
     s.angle = rope_angle(hx - s.ax, hy - s.ay)
-    s.w = div0(s.vx * WTAB[s.L], 64)
+    # Sideways speed to angular speed is 41 / L: KTAB's 1794 / L times 3/128,
+    # the same two shifts as letting go. KTAB steps every 4 pairs, as gravity
+    # does, so the swing starts at the speed of the swing it joins.
+    p = s.vx * KTAB[s.L >> 2]
+    s.w = asr(p, 5) - asr(p, 7)
     s.mode = ROPE
     place_on_rope(s)
 
@@ -367,20 +434,47 @@ def stand(s):
 
 
 def step(s, room, stick="", fire=False):
-    """One frame. stick is a string of U D L R."""
+    """One frame of the game, as overscan runs it: the clock, the climber,
+    then what the climber touches. Nothing moves unless a run is on."""
+    if s.state != PLAY:
+        return
+    s.cf += 1
+    if s.cf == 60:
+        s.cf = 0
+        s.secs -= 1
+        if s.secs == 0:
+            end(s, 0)
+            return
+    move(s, room, stick, fire)
+    if s.mode == DEAD or s.change or s.state != PLAY or not 0 <= s.x >> 8 < 160:
+        return
+    hx, hy = s.hands()
+    if s.index == s.echo:
+        if abs(hx - RAIL_X) <= TOUCH_X and abs(hy - RAIL_P) <= TOUCH_P:
+            end(s, 1)                                  # the rail end: the far side
+    else:
+        n = relic_here(s)
+        if n is not None and abs(hx - RELIC_X) <= TOUCH_X and abs(hy - RELIC_P) <= TOUCH_P:
+            s.relic_bits |= 1 << n
+            s.relics += 1
+
+
+def move(s, room, stick="", fire=False):
+    """One frame of the climber. stick is a string of U D L R."""
     s.frame += 1
     press = fire and not s.last_fire
     s.last_fire = fire
     if s.change:                                       # a side was crossed: the new room
-        s.seed = next_room(s.seed) if s.change > 0 else prev_room(s.seed)
-        room.load(s.seed)
-        s.change, s.piton = 0, None
+        apply_change(s, room)
         return
     if s.mode == DEAD:
         s.dead_time += 1
-        if s.dead_time >= RESPAWN:                     # stand again on the left ledge
-            s.mode, s.dead_time, s.piton, s.facing = GROUND, 0, None, 1
-            s.x = START_X << 8
+        if s.dead_time >= RESPAWN:
+            if s.lives == 0:
+                end(s, 0)
+                return
+            s.mode, s.dead_time, s.piton, s.facing = GROUND, 0, None, s.entry
+            s.x = (START_X if s.entry > 0 else 159 - START_X) << 8    # the ledge you came in by
             stand(s)
         return
 
@@ -479,12 +573,12 @@ def step(s, room, stick="", fire=False):
         feet = hy + HEIGHT
         if s.vy > 0 and feet >= FLOOR_TOP and feet - (s.vy >> 8) - 1 < FLOOR_TOP and room.floor_at(hx):
             if s.vy > SPLAT:
-                s.mode, s.died = DEAD, f"landed at {s.vy / 256:.2f} pairs a frame"
+                die(s, f"landed at {s.vy / 256:.2f} pairs a frame")
             else:
                 s.mode = GROUND
                 stand(s)
         elif feet >= PIT_TOP + 5:
-            s.mode, s.died = DEAD, "fell into the pit"
+            die(s, "fell into the pit")
 
 
 # ---------------------------------------------------------------------

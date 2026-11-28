@@ -24,6 +24,10 @@
 ; Stack: 8 bytes at the deepest: Physics, WFromVx, SMul, Mul8. ToRope and
 ; the modes are reached by jmp, and the modes by a jump table.
 
+PLAY            = 0             ; gState
+WAIT            = 1
+OVER            = 2
+
 GROUND          = 0
 AIR             = 1
 ROPE            = 2
@@ -59,17 +63,7 @@ Physics
 
         lda roomChange          ; a side was crossed last frame: the new room,
         beq .noChange           ; and nothing else this frame
-        bmi .left
-        jsr NextRoom
-        jmp .build
-.left
-        jsr PrevRoom
-.build
-        jsr BuildRoom
-        lda #0
-        sta roomChange
-        sta pDir                ; a piton in flight is lost
-        rts
+        jmp ApplyChange
 .noChange
         lda pMode
         cmp #DEAD
@@ -78,7 +72,11 @@ Physics
         lda deadTime
         cmp #RESPAWN
         bcc .rts
-        jmp StartClimber        ; stand again on the left ledge
+        lda lives
+        bne .again
+        jmp End                 ; out of lives: A = 0, the echo not reached
+.again
+        jmp StartClimber        ; stand again on the ledge you came in by
 .rts
         rts
 
@@ -243,7 +241,8 @@ RopeMode
         cmp #L_MIN+1
         bcc .tryD
         dec ropeL               ; L -= 1, w += asr(w, 4)
-        jsr WAsr4
+        ldx #4
+        jsr AsrW
         jmp .reel
 .tryD
         lda stick
@@ -253,7 +252,8 @@ RopeMode
         cmp #L_MAX
         bcs .gravity
         inc ropeL               ; L += 1, w -= asr(w, 4)
-        jsr WAsr4
+        ldx #4
+        jsr AsrW
         jsr NegAY
 .reel
         ldx #wLo
@@ -468,8 +468,7 @@ AirMode
         cmp #PIT_DEPTH
         bcc .rts
 .die
-        lda #DEAD
-        sta pMode
+        jmp Die
 .rts
         rts
 
@@ -477,17 +476,20 @@ AirMode
 ; Helpers. The smallest live in fill0.inc, fill1.inc and fill2.inc, in the
 ; gaps at the ends of the kernel's and Text48's pages.
 
-; StartClimber: the model's State() as far as a respawn resets it.
+; StartClimber: standing on the ledge this room was entered by, facing in.
 StartClimber
         lda #GROUND
         sta pMode
         sta deadTime
         sta pDir
         sta cxLo
-        lda #1
+        ldx #START_X
+        lda entry
         sta facing
-        lda #START_X
-        sta cxHi
+        bpl .left
+        ldx #159-START_X
+.left
+        stx cxHi
 ; Stand: on the floor, still.
 Stand
         lda #0
@@ -689,21 +691,21 @@ Release
 .rts
         rts
 
-; WFromVx: w = div0(vx * WTab[L], 64), rounded toward zero.
+; WFromVx: w = asr(p, 5) - asr(p, 7), p = vx * KTab[L / 4]: sideways speed
+; as angular speed, 41 / L.
         SUBROUTINE
 WFromVx
         lda vxLo
         sta ma
         lda vxHi
         sta ma+1
-        ldx ropeL
-        lda WTab,x
+        lda ropeL
+        lsr
+        lsr
+        tax
+        lda KTab,x
         jsr SMul
-        bit sgn                 ; back to the size
-        bpl .pos
-        jsr NegP
-.pos
-        ldx #2                  ; / 64: two left, and the low byte dropped
+        ldx #3                  ; p >> 5: three left, the low byte dropped
 .s
         asl p0
         rol p1
@@ -714,21 +716,19 @@ WFromVx
         sta wLo
         lda p2
         sta wHi
-        bit sgn
-        bpl .rts
+        ldx #2                  ; less p >> 7: that, two more right
+        jsr AsrW
+        jsr NegAY
         ldx #wLo
-        jmp Neg16
-.rts
-        rts
+        jmp Add16
 
-; WAsr4: Y:A = asr(w, 4).
+; AsrW: Y:A = asr(w, X).
         SUBROUTINE
-WAsr4
+AsrW
         lda wLo
         sta t0
         lda wHi
         sta t1
-        ldx #4
 .s
         lda t1
         cmp #$80
@@ -1011,6 +1011,11 @@ BuildRoom
         lsr
         and #3
         tax
+        lda roomIndex
+        cmp echoIndex
+        bne .floor
+        ldx #3                  ; the echo's room: a void between the ledges
+.floor
         lda FloorPF1,x
         sta floorPF1
         lda FloorPF2,x
@@ -1060,4 +1065,187 @@ RoofStep
         lda t0
         eor #ROOF_TAPS
         sta t0
+        rts
+
+; ---------------------------------------------------------------------
+; The run: the room change, the clock, deaths, what the climber touches,
+; and the end with its mark. As the model's apply_change, step, die and end.
+
+; ApplyChange: a side was crossed last frame: the next or last room, built.
+        SUBROUTINE
+ApplyChange
+        lda roomChange
+        sta entry
+        bmi .left
+        jsr NextRoom
+        ldx roomIndex
+        inx
+        cpx #255
+        bne .index
+        ldx #0
+        beq .index
+.left
+        jsr PrevRoom
+        ldx roomIndex
+        dex
+        cpx #$FF
+        bne .index
+        ldx #254
+.index
+        stx roomIndex
+        jsr BuildRoom
+        lda #0
+        sta roomChange
+        sta pDir                ; a piton in flight is lost
+        rts
+
+; Clock: a frame off the clock. C set if it has run out, and the run is over.
+        SUBROUTINE
+Clock
+        inc frameCnt
+        lda frameCnt
+        cmp #60
+        bcc .rts                ; C clear: still running
+        lda #0
+        sta frameCnt
+        sed
+        lda secLo
+        sec
+        sbc #1
+        bcs .same
+        dec secHi               ; minutes are one digit: binary is BCD
+        lda #$59
+.same
+        sta secLo
+        cld
+        ora secHi
+        bne .running
+        jsr End                 ; A = 0: the echo not reached
+        sec
+        rts
+.running
+        clc
+.rts
+        rts
+
+; Die: a life lost.
+Die
+        lda #DEAD
+        sta pMode
+        dec lives
+        rts
+
+; End: A = 1 if the echo was reached. The mark: that, and one each for two
+; minutes or more left, six relics or more, and no life lost. At least 1.
+        SUBROUTINE
+End
+        ldx secHi
+        cpx #2
+        adc #0
+        ldx relics
+        cpx #$06
+        adc #0
+        ldx lives
+        cpx #LIVES
+        adc #0
+        bne .some
+        lda #1
+.some
+        sta mark
+        lda #OVER
+        sta gState
+        rts
+
+; Objects: after the climber moves, the rail end in the echo's room, or a
+; relic not yet collected.
+        SUBROUTINE
+Objects
+        lda pMode
+        cmp #DEAD
+        beq .rts
+        lda roomChange
+        ora gState
+        bne .rts
+        lda cxHi
+        cmp #160
+        bcs .rts
+        lda roomIndex
+        cmp echoIndex
+        bne .relic
+        lda #RAIL_X
+        ldy #RAIL_P
+        jsr Touch
+        bcs .rts
+        lda #1                  ; the far side of the world
+        jmp End
+.relic
+        jsr RelicHere
+        bcc .rts
+        sta t1
+        stx t2
+        lda #RELIC_X
+        ldy #RELIC_P
+        jsr Touch
+        bcs .rts
+        ldx t2
+        lda relicBits,x
+        ora t1
+        sta relicBits,x
+        sed
+        lda relics
+        clc
+        adc #1
+        sta relics
+        cld
+.rts
+        rts
+
+; Touch: A = x, Y = pair -> C clear if the hands are within TOUCH_X pixels
+; and TOUCH_P pairs of it.
+        SUBROUTINE
+Touch
+        sec
+        sbc cxHi
+        bcs .x
+        eor #$FF
+        adc #1
+.x
+        cmp #TOUCH_X+1
+        bcs .rts
+        tya
+        sec
+        sbc cyHi
+        bcs .y
+        eor #$FF
+        adc #1
+.y
+        cmp #TOUCH_P+1
+.rts
+        rts
+
+; RelicHere: C set if this room holds a relic not yet collected: room bits
+; 5-7 are 101 and bits 0-4 number it. X = its byte of relicBits, A = its bit.
+        SUBROUTINE
+RelicHere
+        lda roomSeed
+        and #%11100000
+        cmp #%10100000
+        bne .no
+        lda roomSeed            ; bits 3-4: the byte
+        lsr
+        lsr
+        lsr
+        and #3
+        tax
+        lda roomSeed
+        and #7
+        tay
+        lda Bits,y
+        and relicBits,x
+        bne .no
+        lda Bits,y
+        sec
+        rts
+.no
+        clc
         rts

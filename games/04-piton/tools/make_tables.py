@@ -39,6 +39,15 @@ def main():
         f"RESPAWN         = {pm.RESPAWN}",
         f"WIDTH_HI        = {pm.WIDTH >> 8}",
         f"ROOF_TAPS       = ${pm.ROOF_TAPS:02X}",
+        f"LIVES           = {pm.LIVES}",
+        f"ECHO_NEAR       = {pm.ECHO_NEAR}",
+        f"ECHO_FAR        = {pm.ECHO_FAR}",
+        f"RELIC_X         = {pm.RELIC_X}",
+        f"RELIC_P         = {pm.RELIC_P}",
+        f"RAIL_X          = {pm.RAIL_X}",
+        f"RAIL_P          = {pm.RAIL_P}",
+        f"TOUCH_X         = {pm.TOUCH_X}",
+        f"TOUCH_P         = {pm.TOUCH_P}",
         f"START_ROOM_BACK = ${pm.prev_room(pm.START_ROOM):02X}             ; one room back from the first, ${pm.START_ROOM:02X}",
         f"ROOF_XOR        = ${pm.ROOF_XOR:02X}",
         "",
@@ -58,17 +67,12 @@ def main():
         row(pm.ATAN[:17]),
         row(pm.ATAN[17:]),
         "",
-        f"; 2624 / L, for L = {pm.L_MIN} to {pm.L_MAX}: w = vx * WTab[L] / 64",
-        f"WTab = * - {pm.L_MIN}",
-        row([pm.WTAB[L] for L in range(pm.L_MIN, pm.L_MAX + 1)][:27]),
-        row([pm.WTAB[L] for L in range(pm.L_MIN, pm.L_MAX + 1)][27:]),
-        "",
         f"; 1794 / L for every fourth length: index with L / 4, from {k_lo}",
         f"KTab = * - {k_lo}",
         row([pm.KTAB[k] for k in range(k_lo, k_hi + 1)]),
         "",
     ]
-    for v in pm.SIN + pm.ATAN + list(pm.KTAB.values()) + list(pm.WTAB.values()):
+    for v in pm.SIN + pm.ATAN + list(pm.KTAB.values()):
         assert 0 <= v < 256
     assert pm.SPLAT & 0xFF == 0 and pm.W_MAX & 0xFF == 0 and pm.HOOK & 0xFF == 0 and pm.WALK & 0xFF == 0
     assert pm.G < 256

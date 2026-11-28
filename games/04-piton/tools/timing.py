@@ -58,7 +58,7 @@ WALK = [
 
 
 def check_walk(run, say):
-    """M0's switch and clock checks, which M1 keeps."""
+    """The switches, the clock and the run's states."""
     sym = run.sym
 
     def ram(name):
@@ -68,6 +68,7 @@ def check_walk(run, say):
     for _ in range(3):
         r.frame()
     say("game number starts at 1", ram("variation") == 0)
+    say("power-on waits for RESET", ram("gState") == 1, f"gState {ram('gState')}")
     for k in range(5):
         r.frame(select=True)
         r.frame()
@@ -78,10 +79,15 @@ def check_walk(run, say):
         f"variation {ram('variation')}")
     for _ in range(130):
         r.frame()
-    say("the clock counts seconds", ram("secLo") >= 0x02, f"secLo ${ram('secLo'):02X}")
+    say("waiting, the clock stands still", ram("secLo") == 0 and ram("frameCnt") == 0,
+        f"secLo ${ram('secLo'):02X}")
     r.frame(reset=True)
-    say("RESET clears the clock", ram("secLo") == 0 and ram("frameCnt") <= 1)
+    say("RESET starts a run", ram("gState") == 0, f"gState {ram('gState')}")
     say("RESET keeps the game number", ram("variation") == 2)
+    say("game 3's clock starts at 8:00", ram("secHi") == 8 and ram("secLo") == 0,
+        f"{ram('secHi')}:{ram('secLo'):02X}")
     for _ in range(60 * 10):
         r.frame()
-    say("ten seconds later the clock reads 10", ram("secLo") == 0x10, f"secLo ${ram('secLo'):02X}")
+    say("ten seconds later the clock reads 7:50", ram("secHi") == 7 and ram("secLo") == 0x50,
+        f"{ram('secHi')}:{ram('secLo'):02X}")
+    say("three lives", ram("lives") == 3, f"lives {ram('lives')}")

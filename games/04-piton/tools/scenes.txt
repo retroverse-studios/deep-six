@@ -1,15 +1,32 @@
 # Gate 6 scenes for Piton. See shared/tools/scenes.py.
 # Frame numbers count from power-on in Gopher2600. STICK LEFT is player 0.
-# A new game starts in room $BA, standing at x 8 on the left ledge.
+# Power-on waits; each scene presses RESET at frame 30, and a run starts in
+# room $BA, standing at x 12 on the left ledge. {label} names a RAM address
+# from the symbol file, for POKE.
+
+# M5: power-on, waiting: game 1, no pip (left difficulty at B), blank, 6:00
+[m5-wait]
+BREAK FR 60
+RUN
 
 # M4: the first room, standing, game 1, both difficulties at B
 [m4-start]
+BREAK FR 30
+RUN
+PANEL HOLD RESET
+STEP FRAME
+PANEL RELEASE RESET
 BREAK FR 100
 RUN
 
 # M4: walk right for 42 frames to x 50, over the ledge's edge, and throw
 # straight up. The picture is the piton on its way to the bare rock.
 [m4-throw]
+BREAK FR 30
+RUN
+PANEL HOLD RESET
+STEP FRAME
+PANEL RELEASE RESET
 BREAK FR 60
 RUN
 STICK LEFT RIGHT
@@ -27,6 +44,11 @@ RUN
 
 # M4: the piton holds: standing, tied on
 [m4-tied]
+BREAK FR 30
+RUN
+PANEL HOLD RESET
+STEP FRAME
+PANEL RELEASE RESET
 BREAK FR 60
 RUN
 STICK LEFT RIGHT
@@ -44,6 +66,11 @@ RUN
 
 # M4: then climb for 10 frames, off the floor, and pump right and left
 [m4-swing]
+BREAK FR 30
+RUN
+PANEL HOLD RESET
+STEP FRAME
+PANEL RELEASE RESET
 BREAK FR 60
 RUN
 STICK LEFT RIGHT
@@ -76,6 +103,11 @@ RUN
 
 # M4: walking right, on the legs-together pose
 [m4-walk]
+BREAK FR 30
+RUN
+PANEL HOLD RESET
+STEP FRAME
+PANEL RELEASE RESET
 BREAK FR 60
 RUN
 STICK LEFT RIGHT
@@ -85,8 +117,70 @@ RUN
 # M4: walk left out of the first room into the room before it, $5D,
 # coming in at its right side
 [m4-next-room]
+BREAK FR 30
+RUN
+PANEL HOLD RESET
+STEP FRAME
+PANEL RELEASE RESET
 BREAK FR 60
 RUN
 STICK LEFT LEFT
 BREAK FR 100
+RUN
+
+# M5: a relic room, $A2, entered from the left: the gem hangs in the middle
+[m5-relic]
+BREAK FR 30
+RUN
+PANEL HOLD RESET
+STEP FRAME
+PANEL RELEASE RESET
+BREAK FR 40
+RUN
+POKE {roomSeed} $35
+POKE {roomChange} $01
+BREAK FR 60
+RUN
+
+# M5: game 1's echo room, $7F, 32 rooms right: a void, and the rail end
+[m5-echo]
+BREAK FR 30
+RUN
+PANEL HOLD RESET
+STEP FRAME
+PANEL RELEASE RESET
+BREAK FR 40
+RUN
+POKE {roomSeed} $FE
+POKE {echoIndex} $01
+POKE {roomChange} $01
+BREAK FR 60
+RUN
+
+# M5: a run over with a mark of 3: game 1, blank, three pips and a blank
+[m5-over]
+BREAK FR 30
+RUN
+PANEL HOLD RESET
+STEP FRAME
+PANEL RELEASE RESET
+BREAK FR 40
+RUN
+POKE {mark} $03
+POKE {gState} $02
+BREAK FR 44
+RUN
+
+# M5: between lives, two left: two pips and a blank, then the clock
+[m5-dead]
+BREAK FR 30
+RUN
+PANEL HOLD RESET
+STEP FRAME
+PANEL RELEASE RESET
+BREAK FR 40
+RUN
+POKE {pMode} $04
+POKE {lives} $02
+BREAK FR 44
 RUN

@@ -18,6 +18,15 @@ START_X         = 12
 RESPAWN         = 64
 WIDTH_HI        = 160
 ROOF_TAPS       = $E1
+LIVES           = 3
+ECHO_NEAR       = 32
+ECHO_FAR        = 64
+RELIC_X         = 76
+RELIC_P         = 36
+RAIL_X          = 76
+RAIL_P          = 20
+TOUCH_X         = 5
+TOUCH_P         = 6
 START_ROOM_BACK = $05             ; one room back from the first, $BA
 ROOF_XOR        = $5A
 
@@ -36,11 +45,6 @@ SinTab
 AtanTab
         .byte 0, 1, 3, 4, 5, 6, 8, 9, 10, 11, 12, 13, 15, 16, 17, 18, 19
         .byte 20, 21, 22, 23, 24, 25, 25, 26, 27, 28, 29, 29, 30, 31, 31, 32
-
-; 2624 / L, for L = 12 to 64: w = vx * WTab[L] / 64
-WTab = * - 12
-        .byte 219, 202, 187, 175, 164, 154, 146, 138, 131, 125, 119, 114, 109, 105, 101, 97, 94, 90, 87, 85, 82, 80, 77, 75, 73, 71, 69
-        .byte 67, 66, 64, 62, 61, 60, 58, 57, 56, 55, 54, 52, 51, 50, 50, 49, 48, 47, 46, 45, 44, 44, 43, 42, 42, 41
 
 ; 1794 / L for every fourth length: index with L / 4, from 3
 KTab = * - 3

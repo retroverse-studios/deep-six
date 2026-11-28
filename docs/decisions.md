@@ -353,6 +353,25 @@ Cost in the ROM, estimated: the arctangent table (33 bytes), two more `KTab` ent
 10. **Cost.** ROM 314 bytes free, RAM 106 of 128. Overscan keeps at least 5.5 lines spare, vertical blank 2.1.
 11. **Left for M5:** the hazard bits (3 and 4), the relic bits (5 to 7), the room index and the echo's distance.
 
+## 25. Piton's M5, first half: the run
+
+**Status:** Done by the implementer, 2026-11-28. Points 2 to 4 settle questions the spec left open; the author may want to change any of them.
+
+1. **What is in.** Three lives; the clock counting down from 6:00 to 9:00 by game number; 32 relics, one in each room whose top three bits are 101, hanging in the middle of the room; the echo's room, a void with the rail end hanging from the roof; and the mark at the end.
+2. **States.** Power-on and SELECT wait for RESET. Waiting, the room shows, and the strip shows the game number, a pip for the left difficulty at A, and the clock to come. During a run the strip shows the relics, a blank and the clock, or the lives as pips between lives. Once the run is over, everything stops and the strip shows the game number and the mark as pips. The mark byte, $80, is 0 until a run ends, as the series bible has it.
+3. **The echo's side.** It lies to the right in games 1 and 3 and to the left in 2 and 4, 32 rooms away at B and 64 at A. Until the compass ping exists in M6 there is no other way for a player to learn the side, so it is fixed by the game number for now.
+4. **The mark** counts one pip each for reaching the echo, two minutes or more left, six relics or more, and no life lost, with at least one for any finished run. The spec lists the four pips but not what a run that never reaches the echo gets.
+5. **Losing a life** puts you on the ledge you entered the room by, facing in.
+6. **The first room, $BA, holds a relic.** That was not chosen, but it suits a first room.
+7. **Gate 7 grew.** It also proves that all 32 relics can be collected and that the rail end can be reached in each of the four rooms the echo can be in, entering from either side.
+8. **Gate 8 grew.** It replays 16 relic and 8 rail-end proofs on the ROM, and the random player now presses SELECT and moves the left difficulty switch.
+9. **Making room.**
+   - The rope set-up shares Text48's bytes, as the physics already did, so the strip is now made last in vertical blank.
+   - The mask table lost 10 bytes that are never read, and the sprites share their blank rows with it and with each other.
+   - Swing speed from sideways speed now uses `KTab` instead of a 53-byte table.
+   - That last change is less exact on short ropes: `KTab` steps every 4 pairs, so the error is up to 25% at 13 to 15 pairs. But it matches gravity's own rounding at that length.
+10. **Cost.** ROM 48 bytes free, RAM 104 of 128. Overscan's tightest frame keeps 2.8 lines spare, vertical blank's 1.9.
+
 ## Open
 
 1. **Licence.** MIT for code and CC BY-NC-SA for story and manuals, as in Stella's Evolution, or something else?

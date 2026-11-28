@@ -6,14 +6,46 @@
 ;   lda (gfx),y / and (mask),y
 ; where mask = MaskTab + 98 - yTop and gfx = Sprite + 9 - yTop, and yTop is
 ; the Y of the sprite's top pair. Outside the sprite's ten pairs the mask
-; is 0, so whatever gfx points at there does not matter. yTop may be 0 to
-; 98; mask = MaskTab + 99 hides the sprite. Sprites are ten pairs tall and
+; is 0, so whatever gfx points at there does not matter. yTop is 0 to 88;
+; mask = MaskTab + 99 hides the sprite. Sprites are ten pairs tall and
 ; stored bottom row first, because Y counts down.
+;
+; The kernel reads MaskTab at 98 - yTop + Y, for Y 0 to 88: 10 to 187. So
+; the first 10 zeros are never read, and MaskTab starts 10 bytes before the
+; page; its pointers are always inside it. The last 89 zeros end with the
+; bat's four blank bottom rows, and the sprites after it share blank rows
+; the same way: the relic starts on the bat's last two, the rail end on the
+; relic's.
 
-MaskTab
-        ds 89, $00
+MaskTab = MaskStart - 10
+MaskStart
+        ds 79, $00
         ds 10, $FF
-        ds 89, $00
+        ds 85, $00
+Bat                             ; rows 9-6 are MaskTab's last four zeros
+        .byte 0, 0, 0, 0
+        .byte %00100100
+        .byte %01111110
+        .byte %11011011
+        .byte %10000001
+Relic                           ; rows 9 and 8 are the bat's 1 and 0
+        .byte 0, 0
+        .byte 0
+        .byte %00011000
+        .byte %00111100
+        .byte %01111110
+        .byte %00111100
+        .byte %00011000
+RailEnd                         ; rows 9 and 8 are the relic's 1 and 0
+        .byte 0, 0
+        .byte 0
+        .byte %01100110         ; 6  the end, splayed
+        .byte %00111100
+        .byte %00011000         ; 4  the rail, up into the roof
+        .byte %00011000
+        .byte %00011000
+        .byte %00011000
+        .byte %00011000         ; 0
 
 RoofRowTab                      ; Y 72-88 -> roof row. Y 72 is the first cave pair
         .byte 3
@@ -49,15 +81,8 @@ ClimberStride                   ; walking: this and Climber in turn, legs togeth
         .byte %00100100         ; 1
         .byte %00011000         ; 0  hands
 
-Bat
-        .byte 0, 0, 0, 0
-        .byte %00100100
-        .byte %01111110
-        .byte %11011011
-        .byte %10000001
-        .byte 0, 0
 GfxPageEnd
-        IF (MaskTab / 256) != ((GfxPageEnd - 1) / 256)
+        IF (MaskStart / 256) != ((GfxPageEnd - 1) / 256)
             ECHO "gfx.inc does not fit its page"
             ERR
         ENDIF

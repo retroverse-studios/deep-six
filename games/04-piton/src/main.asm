@@ -76,7 +76,10 @@ floorPF0        ds 1
 floorPF1        ds 1
 floorPF2        ds 1
 pitCol          ds 1
-; rope.inc
+; rope.inc's working bytes share Text48's too: they are used in vertical
+; blank before PlaceObjects, and Text48's are made after it. Not in M1's
+; test, where the rope's end points are the test pattern's own state.
+        IFCONST ROPETEST
 ropeTopX        ds 1
 ropeTopP        ds 1
 ropeBotX        ds 1
@@ -89,6 +92,20 @@ ropeWhole       ds 1
 ropeHalf        ds 1
 ropeOffLo       ds 1
 ropeOffHi       ds 1
+        ELSE
+ropeTopX        = T48Ptr
+ropeTopP        = T48Ptr+1
+ropeBotX        = T48Ptr+2
+ropeBotP        = T48Ptr+3
+ballX           = T48Ptr+4
+ballSize        = T48Ptr+5
+ropeDy          = T48Ptr+6
+ropeLeft        = T48Ptr+7
+ropeWhole       = T48Ptr+8
+ropeHalf        = T48Ptr+9
+ropeOffLo       = T48Ptr+10
+ropeOffHi       = T48Ptr+11
+        ENDIF
 ; math.inc
 mulLo           ds 1
 mulHi           ds 1
@@ -138,6 +155,14 @@ press           ds 1
 sinM            ds 1            ; 127 |sin(angle)|, kept by PlaceOnRope
 roomSeed        ds 1            ; the room byte, rand.inc's LFSR
 roomChange      ds 1            ; 1 or -1: a side was crossed, build the next room
+; the run
+gState          ds 1            ; PLAY 0, WAIT 1, OVER 2
+lives           ds 1
+relics          ds 1            ; BCD
+relicBits       ds 4            ; bit n: relic n is collected
+roomIndex       ds 1            ; rooms from the first, 0 to 254, going right
+echoIndex       ds 1            ; the echo's room
+entry           ds 1            ; 1 or -1: this room was entered going right or left
         ENDIF
 RamEnd
         IFNCONST ROPETEST
@@ -193,6 +218,10 @@ Reset
         jsr NewScene
         IFCONST ROPETEST
         jsr FrameSetup          ; M1's order: the picture is made in overscan
+        ELSE
+        jsr ApplyChange         ; power-on: the first room, built, waiting for
+        lda #WAIT               ; RESET (the model's power_on)
+        sta gState
         ENDIF
 
 ; Each frame: vertical blank draws up the picture of the state overscan
@@ -201,18 +230,23 @@ Reset
 MainLoop
         FRAME_START
 
-        jsr ReadSwitches        ; SELECT and the clock here; RESET is acted
-        sta swNew               ; on in overscan, where the climber moves
+        jsr ReadSwitches        ; SELECT here; RESET is acted on in overscan,
+        sta swNew               ; where the climber moves
         and #%10
         beq .switchesDone
-        lda variation
+        lda variation           ; SELECT: the next game number, and wait
         clc
         adc #1
         and #3
         sta variation
+        IFNCONST ROPETEST
+        lda #WAIT
+        sta gState
+        ENDIF
 .switchesDone
 
-        inc frameCnt            ; the clock
+        IFCONST ROPETEST
+        inc frameCnt            ; M1's clock, counting up
         lda frameCnt
         cmp #60
         bcc .sameSecond
@@ -228,9 +262,14 @@ MainLoop
         sta secHi
         cld
 .sameSecond
+        ELSE
+        jsr FrameSetup          ; the rope and the pointers
+        ENDIF
+        jsr PlaceObjects        ; the five objects
 
-        ldx variation           ; the six characters
-        inx
+        IFCONST ROPETEST
+        ldx variation           ; M1's six characters, last: their bytes are
+        inx                     ; the rope set-up's until PlaceObjects is done
         stx T48Ptr
         lda #GLYPH_BLANK
         bit SWCHB
@@ -244,11 +283,10 @@ MainLoop
         lda secLo
         ldx #8
         jsr T48Bcd
+        ELSE
+        jsr Strip               ; the six characters, last: their bytes are the
+        ENDIF                   ; rope set-up's until PlaceObjects is done
         jsr T48Prep
-        IFNCONST ROPETEST
-        jsr FrameSetup          ; the rope and the pointers
-        ENDIF
-        jsr PlaceObjects        ; the five objects
 
         VBLANK_END              ; line 40, A = 0
         jmp Kernel              ; lines 40 to 231
@@ -271,7 +309,12 @@ KernelDone
         jmp .frameDone
 .noReset
         IFNCONST ROPETEST
+        lda gState              ; nothing moves unless a run is on
+        bne .frameDone
+        jsr Clock
+        bcs .frameDone          ; the clock ran out
         jsr Physics             ; one frame of the climber
+        jsr Objects             ; and what it touches
         ENDIF
 .frameDone
         IFCONST ROPETEST
@@ -428,15 +471,37 @@ NewScene
         lda #70
         sta m1x
         IFNCONST ROPETEST
-        lda #89                 ; no creature yet: pair 89 is off the screen
-        sta creatP
+        lda #RELIC_X-CLIMBER_HANDS      ; the relic and the rail end hang here
+        sta creatX
         lda #START_ROOM_BACK    ; the model's new_game(): one room back from
         sta roomSeed            ; the first with a change pending, so the
         lda #1                  ; first frame builds it like any other
         sta roomChange
+        sta entry
+        lda #254
+        sta roomIndex
         jsr StartClimber        ; standing on the left ledge, facing right,
         lda #40                 ; a 40-pair rope
         sta ropeL
+        lda #LIVES
+        sta lives
+        lda variation           ; the clock: 6 to 9 minutes by game number
+        clc
+        adc #6
+        sta secHi
+        lda #ECHO_NEAR          ; the echo: 32 rooms away, 64 with the left
+        bit SWCHB               ; difficulty at A; right in games 1 and 3,
+        bvc .near               ; left in 2 and 4
+        lda #ECHO_FAR
+.near
+        tay
+        lda variation
+        lsr
+        tya
+        bcc .right
+        eor #$FF                ; 255 - d
+.right
+        sta echoIndex
         rts
         ELSE
         lda #40
@@ -496,10 +561,20 @@ TestStep
 ; and the two missiles' pairs.
         SUBROUTINE
 SetPointers
-        lda climbP              ; yTop = 88 - pair
+        IFCONST ROPETEST
+        ldy #<(Climber+9)
+        ELSE
+        jsr StepPose            ; Y = the climber's top row: a step or not
+        ENDIF
+        lda climbP
         ldx #0
         jsr .one
+        IFCONST ROPETEST
+        ldy #<(Bat+9)
         lda creatP
+        ELSE
+        jsr Creature            ; the rail end, a relic, or nothing
+        ENDIF
         ldx #4
         jsr .one
         IFCONST ROPETEST
@@ -546,61 +621,143 @@ SetPointers
         sta m0y
         rts
         ENDIF
-.one                            ; A = pair of the top row, X = 0 climber, 4 creature
-        eor #$FF
+.one                            ; A = pair of the top row, Y = the low byte of the
+        eor #$FF                ; sprite's top row, X = 0 climber, 4 creature
         sec
         adc #88                 ; yTop = 88 - pair
-.hidden
         sta mulTmp
-        lda #<(MaskTab+98)      ; mask = MaskTab + 98 - yTop
+        lda #<(MaskTab+98)      ; mask = MaskTab + 98 - yTop: always in the page
         sec
         sbc mulTmp
         sta mask0,x
-        lda #>MaskTab
+        lda #>MaskStart
         sta mask0+1,x
-        lda SpriteLo,x          ; gfx = sprite + 9 - yTop
-        IFNCONST ROPETEST
-        cpx #0
-        bne .notClimber
-        jsr StepPose
-.notClimber
-        ENDIF
+        tya                     ; gfx = top row - yTop
         sec
         sbc mulTmp
         sta gfx0,x
-        lda SpriteHi,x
+        lda #>MaskStart         ; the sprites' page
         sbc #0
         sta gfx0+1,x
         rts
 
         IFNCONST ROPETEST
-; StepPose: A = the climber's low byte, moved on to ClimberStride while walking
-; on the second half of every 8 pixels: a two-pose walk, from x, no RAM.
+; StepPose: Y = the climber's top row: ClimberStride's while walking on the
+; second half of every 8 pixels, a two-pose walk from x and no RAM.
         SUBROUTINE
 StepPose
-        ldy pMode               ; standing, free or tied on
+        ldy #<(Climber+9)
+        lda pMode               ; standing, free or tied on
         beq .ground
-        cpy #TIED
+        cmp #TIED
         bne .rts
 .ground
-        ldy vxHi                ; and walking this frame
+        lda vxHi                ; and walking this frame
         beq .rts
-        tay
         lda cxHi
         and #4
-        beq .same
-        tya
-        clc
-        adc #ClimberStride-Climber
-        rts
-.same
-        tya
+        beq .rts
+        ldy #<(ClimberStride+9)
 .rts
         rts
-        ENDIF
 
-SpriteLo        .byte <(Climber+9), 0, 0, 0, <(Bat+9)     ; the top row: sprites are stored
-SpriteHi        .byte >(Climber+9), 0, 0, 0, >(Bat+9)     ; bottom row first
+; Creature: player 1. A = its top pair, Y = its sprite's top row: the rail
+; end in the echo's room, a relic not yet collected, or nothing (pair 89).
+        SUBROUTINE
+Creature
+        lda roomIndex
+        cmp echoIndex
+        bne .relic
+        ldy #<(RailEnd+9)
+        lda #RAIL_P
+        rts
+.relic
+        jsr RelicHere
+        lda #89
+        bcc .none
+        lda #RELIC_P
+.none
+        ldy #<(Relic+9)
+        rts
+
+; Strip: the six characters for the state of the run.
+;   waiting   game, a pip for the left difficulty at A, blank, the clock to come
+;   playing   relics, blank, minutes, seconds; while dead, lives as pips
+;             instead of relics and blank
+;   over      game, blank, the mark as four pips or blanks
+        SUBROUTINE
+Strip
+        lda gState
+        beq .play
+        ldx variation
+        inx
+        stx T48Ptr
+        cmp #WAIT
+        bne .over
+        lda #GLYPH_BLANK
+        bit SWCHB
+        bvc .noPip
+        lda #GLYPH_PIP
+.noPip
+        sta T48Ptr+2
+        lda #GLYPH_BLANK
+        sta T48Ptr+4
+        lda variation
+        clc
+        adc #6
+        sta T48Ptr+6
+        lda #0
+        ldx #8
+        jmp T48Bcd
+.over
+        lda #GLYPH_BLANK
+        sta T48Ptr+2
+        lda mark
+        ldx #4
+        ldy #12
+        jmp Pips
+.play
+        lda pMode
+        cmp #DEAD
+        bne .relics
+        lda lives
+        ldx #0
+        ldy #6
+        jsr Pips
+        jmp .clock
+.relics
+        lda relics
+        ldx #0
+        jsr T48Bcd
+        lda #GLYPH_BLANK
+        sta T48Ptr+4
+.clock
+        lda secHi
+        sta T48Ptr+6
+        lda secLo
+        ldx #8
+        jmp T48Bcd
+
+; Pips: A pips, then blanks, from the character at X to the one before Y.
+        SUBROUTINE
+Pips
+        sty mulHi
+        sta mulLo
+        ldy #0
+.next
+        lda #GLYPH_BLANK
+        cpy mulLo
+        bcs .blank
+        lda #GLYPH_PIP
+.blank
+        sta T48Ptr,x
+        iny
+        inx
+        inx
+        cpx mulHi
+        bne .next
+        rts
+        ENDIF
 
         IFCONST ROPETEST
 SceneInit                       ; roofPF0[4] roofPF1[4] roofPF2[4], floor PF0-2, spare
