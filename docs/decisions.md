@@ -518,6 +518,16 @@ The author liked the forward throw in the air and asked how to make it consisten
    - The manual and both pages say the paintings were made this way. The paintings are under CC BY-NC 4.0 with the text.
 4. **Checked.** The three pages load in headless Chrome with no errors and no sideways scroll at phone width.
 
+## 33. Public, and the site is live
+
+**Status:** Decided by the author, 2026-11-29, after seeing the site on his own machine: "Can we go live with that? Make the repo public".
+
+1. The repository is public.
+2. The site is at `https://retroverse-studios.github.io/deep-six/`, served by GitHub Pages from `hub/` through `.github/workflows/pages.yml`. A push that touches `hub/` publishes it. Nothing is built there: the manual pages, pictures, ROM and player are built on the author's machine and committed.
+3. The series page now shows the six games as boxes: Piton's painted box, which leads to its page, and five boxes marked as coming soon, each with its chapter of the story. The author asked for that.
+4. Checked on the live site in headless Chrome: the series page and its six boxes load, Piton's box leads to its page, the game starts in the browser on fire, and the manual, the 4,096-byte cartridge file and both source links answer.
+5. Not done: a `retroverse.studio` address, which needs a DNS record the implementer cannot make, and a card for the series on the studio's own site.
+
 ## Open
 
 1. **Licence.** Settled by decision 31: MIT for code, CC BY-NC 4.0 for text.
@@ -525,7 +535,7 @@ The author liked the forward throw in the air and asked how to make it consisten
 3. **Cartridges.** Physical carts or downloads only? Ask AtariAge whether they will carry AI-assisted games before planning any.
 4. **PAL.** No PAL build in version 1. Is one wanted later?
 5. **Units.** Fathoms going down and feet going up, or one unit?
-6. **Git.** Settled by decision 32: on GitHub, private. Public when the author says.
+6. **Git.** Settled by decision 33: on GitHub, public.
 7. Each game spec ends with its own open questions.
 8. **Updraft's title.** Settled by decision 16: Cloudbase.
 9. **Endings for Undercut and Rail Ghost.** Settled by decision 17. The two lengths still need tuning.

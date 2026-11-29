@@ -2,6 +2,8 @@
 
 Six games for the Atari 2600. Each one is a plain 4K cartridge: 4,096 bytes of ROM, 128 bytes of RAM, no bankswitching, no extra chips. Together they are one trip through the world: down through the sea and the rock, round the centre, and up and out on the far side.
 
+**[The site](https://retroverse-studios.github.io/deep-six/)** has the story, and **[Piton](https://retroverse-studios.github.io/deep-six/piton/)** can be played there in the browser.
+
 **Status, 2026-11-29:** specs written for all six. Piton is the pilot, and its M0 to M6 are done: it plays from start to finish with sound, and gates 1 to 8 pass. What is left for it is M7: the author's play and tuning, the manual, and a test on real hardware. The other five are not started. See `games/04-piton/LEDGER.md`.
 
 ## The six
