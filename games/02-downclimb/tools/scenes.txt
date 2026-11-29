@@ -1,0 +1,69 @@
+# Gate 6 scenes for Downclimb's M1. See shared/tools/scenes.py.
+# {label} names a RAM address from the symbol file, for POKE, and {label+3}
+# the third byte after it. Gopher2600 stops for a new frame part of the
+# way through vertical blank, so a scene holds SELECT, which keeps the
+# test still, sets RAM, and steps two frames for a picture drawn wholly
+# from it.
+
+# Power-on: the first room. A hole in the ceiling and a rope down through
+# it; a ladder, a bat, a coil and the shovel, one a level; a doorway on the
+# right of the bottom level; the climber on the second ledge
+[m1-start]
+BREAK FR 20
+RUN
+
+# The edges: the climber at the top left with his hands on the first pair;
+# a doorway on both sides of every level; the rope at the far left in every
+# band; a ladder at the far left of level 0 and a coil at the far right of
+# level 1; a drip as high as it goes in level 2 and a bat as low in level 3;
+# every ledge gone but the floor
+[m1-edges]
+BREAK FR 20
+RUN
+PANEL HOLD SELECT
+STEP FRAME
+POKE {climbX} $10
+POKE {climbG} $09
+POKE {ropeX} $10
+POKE {info} $02
+POKE {info+1} $02
+POKE {info+2} $02
+POKE {info+3} $02
+POKE {info+4} $02
+POKE {ledge} $2D
+POKE {ledge+1} $2D
+POKE {ledge+2} $2D
+POKE {ledge+3} $2D
+POKE {ledge+4} $00
+POKE {kind} $01
+POKE {objX} $10
+POKE {kind+1} $02
+POKE {objX+1} $88
+POKE {kind+2} $05
+POKE {objX+2} $50
+POKE {kind+3} $04
+POKE {objX+3} $50
+POKE {hazOff} $0F
+STEP FRAME
+STEP FRAME
+
+# The bottom right: the climber standing on the floor at his right limit,
+# walls on both sides, no rope, every ledge whole, the shovel beside him
+[m1-low]
+BREAK FR 20
+RUN
+PANEL HOLD SELECT
+STEP FRAME
+POKE {climbX} $88
+POKE {climbG} $53
+POKE {pose} $01
+POKE {info} $F0
+POKE {info+3} $F0
+POKE {ledge} $00
+POKE {ledge+1} $00
+POKE {ledge+2} $00
+POKE {ledge+3} $00
+POKE {kind+3} $03
+POKE {objX+3} $70
+STEP FRAME
+STEP FRAME

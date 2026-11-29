@@ -6,6 +6,45 @@ A cave 16 shafts wide and 16 levels deep. Somebody dug it and gave up, and their
 
 Read `docs/03-engine-spec.md` and `docs/04-verification-spec.md` first.
 
+## 0. Revised before building, and M1 as built
+
+The handoff brief gives each later spec one pass before its game starts, to fold in what the games before it taught. This is that pass, made on 2026-11-29 with M1 (decision 44). Where a section below disagrees with this one, this one is right.
+
+**From Piton and Soundings:**
+
+- A game has 4,064 bytes, not 4,096: nothing may sit in the last 26 before the vectors (decision 27).
+- The status strip is at the bottom, as in both (decision 20). Section 3 had it at the top.
+- With no run on, fire starts one, and after a run fire waits for the sound that ended it (decisions 28 and 42). Fire is also the jump, so the press that starts a run must not jump.
+- Nothing may cost the player that they could not see or hear coming (decision 28). A long pitch has to look different from a short drop before the climber steps off.
+- Rock that stops you and costs only time worked in Soundings (decision 40). The ledges here are the same kind of thing: test the move before making it, and the climber is never drawn inside rock.
+- A sound can say which side a thing is on, low for left and high for right (decision 42). The compass ping is a candidate.
+- Sound is one count a channel and no tables where that is enough (decision 27).
+- Every kernel gets a sweep: random states drawn by Gopher2600 and compared pixel by pixel with what the RAM says (decision 35).
+- The game gets a manual, a page with a player, a painted box and a section saying where it sits among the six (decisions 31, 32 and 34). Its first screen is the hatch Soundings ends on (decision 13).
+- The climber is the series' figure, the one in Piton, in the same yellow.
+
+**M1 as built** (`src/kernel.inc`), where it differs from sections 3, 4 and 7:
+
+- **The cave is 176 lines: five ledges of 8 lines and four levels of 34.** The fifth ledge is the ceiling, which is the floor of the room above, so the hole or the ladder you came down by is on the screen. Section 3 had four levels of 44 lines and no ceiling. A fall of one level is 42 lines.
+- **A ledge shows on 7 of its 8 lines.** The first is spent placing the next level's object and has walls only. It cannot be told from the open space above it.
+- **A ledge is 32 columns of 4 pixels in two halves, each with its own pattern from a table of eight.** That is 64 ledges from 40 bytes of table, and the two halves need not match. Section 4 had one pattern a room, mirrored or repeated. The kernel draws ledge lines with the playfield in repeat mode and writes each half as the beam reaches it, six writes a line, as Soundings' gauge does.
+- **Each of the five ledges has its own pair of patterns.** Whether a room uses that, or one pattern for all, is M2's to decide with the room model.
+- **Walls are 8 pixels, at x 8 to 15 and 144 to 151.** HMOVE is strobed on every line, as in the other two games, and blanks x 0 to 7. Nothing is drawn right of 151, so the picture is the same on both sides. The climber and the objects have x 16 to 136.
+- **Either wall can be open on any level,** by a byte a band. A doorway keeps both walls on its bottom line, a sill one line high: the line after it has no time to put a wall back.
+- **Each level's object is player 1,** placed on the first line of the ledge above its level: a ladder, a coil, the shovel, a bat or a drip. A ladder reaches up through the ledge over its head. A bat and a drip are the same picture at any height, by moving the pointer, so the drip needs no missile. Section 4 gave the drip missile 0.
+- **The rope is the ball,** 2 pixels wide, in the rock's colour, and is on or off a band at a time: from the last lines of the ledge above a level to the first of the ledge below it. A rope down a long pitch is one line through as many bands as it falls.
+- **The climber can be at any height,** drawn through a mask as in Piton. His boots rest on the line above a ledge.
+- **The strip's 14 bytes are the kernel's scratch while the cave is drawn,** and the game's RAM does not pay for them twice. The climber's and the objects' pictures are in the font's page, so the six pointers Text48 uses keep their high bytes for the whole frame, and only the low bytes are scratch. They are set again on a line of their own after the cave.
+- **Collisions are the TIA's latches,** read once a frame under the cave into one byte: the climber against rock, against the rope, and against a level's object.
+- **Cost.** The kernel is 400 bytes where section 8 allowed 320, or 415 with its margin. RAM is 65 of 128 for the test, 14 of it Text48's.
+
+**Not settled by M1, and M2's to settle on the model before any of it is built:**
+
+- Where across a floor's edge its hole, ladder or drop is. Section 5 gives the kind and no place.
+- Which level a doorway is on.
+- How the four levels inside a room connect: which have ladders, and where the gaps are. Section 5's hash has three bits for one ledge pattern and nothing for ladders.
+- How a long pitch looks from above, so that it is not mistaken for a short drop.
+
 ## 1. Why this one, and what to stay clear of
 
 Vertical caves exist on the 2600. H.E.R.O. has mine shafts in 8K. Pitfall II has caverns with a coprocessor. Dwarf and CAVERN descend in 4K. None was found with a generated world you can cross in both directions where what you place stays placed.
@@ -221,7 +260,7 @@ The compass routine is the same one Piton uses.
 
 | No. | What exists at the end | Gates |
 |---|---|---|
-| M1 | Fixed Band kernel with ledges, the climber, one object per level, a rope | 1 to 6 |
+| M1 | Fixed Band kernel with ledges, the climber, one object per level, a rope. Done 2026-11-29: section 0 | 1 to 6, and the sweep |
 | M2 | Hash, room build, room changes in four directions | 1 to 6, 8 |
 | M3 | `find_world.py` and `prove_cave.py`, a chosen constant | 7 |
 | M4 | Walk, climb, jump, fall, ropes, coils | 1 to 8 |
