@@ -13,7 +13,8 @@ both values.
 Collisions. vcs.py draws nothing, so it has no collision latches. Before
 each frame the model works out what the submarine's pixels touch in the
 picture of the state as it stands, `touch()`, and the latches are set to
-that. tools/trench_sweep.py checks `touch()` against Gopher2600's latches,
+that. Rock is solid, so the wall's bit must never be set: if the model
+ever draws the submarine in rock, the gate fails. tools/trench_sweep.py checks `touch()` against Gopher2600's latches,
 300 random trenches at a time. After the frame the ROM's own `hit` byte
 must be that value too.
 
@@ -111,6 +112,10 @@ class Diver:
         if s.subX > 80 and p:
             target = 152 - target
         stick = "R" if s.subX < target - 2 else "L" if s.subX > target + 2 else ""
+        if not stick and sm.solid(s, s.subX, s.scroll + 1):     # resting on rock with nowhere it meant
+            stick = "L" if s.subX > 76 else "R"                 # to go: off toward the middle
+            if p:
+                stick = "R" if s.subX >= 76 else "L"            # or away from a pillar
         return {"stick": stick + self.rate}
 
 
@@ -125,7 +130,7 @@ def play(args):
     s = sm.State()
     sm.power_on(s)
     player = Player(seed) if kind == "random" else Diver(seed, "D" if kind == "survey" else None)
-    ev = {"frames in a run": 0, "scrapes": 0, "bands made": 0, "tanks used": 0, "runs lost": 0,
+    ev = {"frames in a run": 0, "frames stopped by a wall": 0, "frames resting on rock": 0, "bands made": 0, "tanks used": 0, "runs lost": 0,
           "floor reached": 0, "started by fire": 0, "resets": 0, "selects": 0, "eel turns": 0,
           "trench states set at random": 0, "pillars held to the gap": 0,
           **{f"touched: {k}": 0 for k in KINDS[1:]}, **{f"bands made in zone {z}": 0 for z in range(5)}}
@@ -146,9 +151,18 @@ def play(args):
             s.rowByte[15], s.depthHi = b, d
             run.m.ram[(sym["rowByte"] & 0x7F) + 15], run.m.ram[sym["depthHi"] & 0x7F] = b, d
             ev["trench states set at random"] += 1
+            if poker.random() < 0.3 and s.gState == sm.PLAY:    # and the tank nearly dry, so that spare tanks
+                o = poker.randint(1, 3)                         # are used and runs are lost: with solid rock
+                s.oxygen = o                                    # a tank lasts longer than these runs do
+                run.m.ram[sym["oxygen"] & 0x7F] = o
         hit = sm.touch(s, tab)
+        if hit & 0x40:                                  # rock is solid: no pixel of it is ever in rock
+            return {"kind": kind, "seed": seed, "fail": f"frame {f}: the submarine is drawn in rock, at x {s.subX} "
+                    f"with {s.scroll} scrolled"}
         run.m.cx[2], run.m.cx[7] = (0x80 if hit & 0x40 else 0), (0x80 if hit & 0x80 else 0)
         before = (s.gState, s.oxygen, s.tanks, list(s.bandKind), s.scroll, s.wrecks, sm.zone(s))
+        making = s.flags & 0x40
+        x0, lo0 = s.subX, s.subLo
         new_sel, new_res = select and not select_prev, reset and not reset_prev
         select_prev, reset_prev = select, reset
         fresh = True
@@ -181,8 +195,11 @@ def play(args):
         g0, o0, t0, kinds0, sc0, w0, z0 = before
         if g0 == sm.PLAY:
             ev["frames in a run"] += 1
-            if hit & 0x40 and s.frameCnt & 3 == 0:
-                ev["scrapes"] += 1
+            if "L" in stick or "R" in stick:
+                if (s.subX, s.subLo) == (x0, lo0) and sm.SUB_MIN < s.subX < sm.SUB_MAX:
+                    ev["frames stopped by a wall"] += 1
+            if s.scroll == sc0 and s.scrollAcc == 3 and s.gState == sm.PLAY and sm.solid(s, s.subX, s.scroll + 1):
+                ev["frames resting on rock"] += 1
             for k0, k1 in zip(kinds0, s.bandKind):
                 if k0 & 7 and not k1 and s.scroll >= sc0:
                     ev[f"touched: {KINDS[k0 & 7]}"] += 1
@@ -192,7 +209,7 @@ def play(args):
                 ev["touched: jellyfish"] += 1
             if s.tanks < t0:
                 ev["tanks used"] += 1
-            if s.scroll < sc0:
+            if making:
                 ev["bands made"] += 1
                 ev[f"bands made in zone {z0}"] += 1
                 for b in s.rowByte[14:16]:              # a pillar at the widest its wall allows
@@ -243,7 +260,7 @@ def main():
         print("  timer headroom, least in any frame: " + ", ".join(
             f"{min(r['head'][i] for r in ok if len(r['head']) > i)} cycles" for i in range(2)) + " (the two waits)")
         print("  " + ", ".join(f"{k} {n:,}" for k, n in ev.items()))
-        need = ["scrapes", "tanks used", "runs lost", "floor reached", "started by fire", "eel turns",
+        need = ["frames stopped by a wall", "frames resting on rock", "tanks used", "runs lost", "floor reached", "started by fire", "eel turns",
                 "pillars held to the gap",
                 "touched: mine", "touched: eel", "touched: vent", "touched: wreck", "touched: jellyfish"] \
             + [f"bands made in zone {z}" for z in range(5)]

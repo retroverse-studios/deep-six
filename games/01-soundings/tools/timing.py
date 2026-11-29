@@ -48,7 +48,7 @@ KERNELS = {
     "status strip": ("Text48", "Text48End", TEXT48),
 }
 
-STACK_RESERVED = 6          # three calls deep: Logic, NextRow from NewBand, Rand16
+STACK_RESERVED = 8          # four calls deep: Logic, NewBand, NextRow, Rand16
 
 
 def collisions(n):
@@ -118,12 +118,29 @@ def check_walk(run, say):
     for _ in range(128):
         r.frame()
     say("oxygen drains a unit every 64 frames", ram("oxygen") == o - 2, f"{o} then {ram('oxygen')}")
-    r.m.cx[2] = 0x80
-    o = ram("oxygen")
-    for _ in range(64):
+    def rows(first, byte):
+        for k in range(first, 16):
+            r.m.ram[(sym["rowByte"] & 0x7F) + k] = byte
+    rows(0, 2 << 3)
+    rows(8, 2 << 3 | 4)                                 # a pillar 32 pixels wide, below the submarine
+    r.m.ram[sym["subX"] & 0x7F] = 76
+    for _ in range(120):
         r.frame()
-    r.m.cx[2] = 0
-    say("and a unit every 4 frames against a wall", o - ram("oxygen") in (16, 17), f"{o} then {ram('oxygen')}")
+    d, o = depth(), ram("oxygen")
+    for _ in range(128):
+        r.frame()
+    say("rock is solid: over a pillar the dive stops", depth() == d, f"{d:04X} then {depth():04X} fathoms")
+    say("and resting on it costs only the time", ram("oxygen") == o - 2, f"oxygen {o} then {ram('oxygen')}")
+    for _ in range(60):
+        r.frame(stick="R")
+    say("steered clear of it, the dive goes on", depth() > d and ram("subX") >= 96,
+        f"x {ram('subX')}, {depth():04X} fathoms")
+    r.m.ram[sym["subX"] & 0x7F] = 76                    # back to the middle, then walls 32 pixels wide
+    r.m.ram[sym["vx"] & 0x7F] = 0
+    rows(0, 8 << 3)
+    for _ in range(200):
+        r.frame(stick="RU")
+    say("and a wall stops the submarine at its edge", ram("subX") == 152 - 32, f"x {ram('subX')}")
     r.frame(select=True)
     say("SELECT picks game 2, with two spare tanks, and waits",
         (ram("variation"), ram("tanks"), ram("gState")) == (1, 2, 1))

@@ -5,8 +5,9 @@
 
 The trench is the same in every game: only the generator steps the LFSR.
 This makes all of it on the model, 1,200 rows and 600 bands, by diving
-blind at the double rate with the tank kept full, and then proves on the
-rows and things that came out:
+blind at the double rate with the tank kept full and the rock not solid,
+and then proves on the rows and things that came out. Rock is solid in
+the game (decision 40), so a way down has to exist:
 
   1. A way down exists at the double rate, the hardest. The submarine is
      taken as its whole 8-pixel box. It may move 6 pixels across for each
@@ -46,14 +47,22 @@ def whole_trench():
     s = sm.State()
     sm.new_game(s, 0)
     rows, bands = list(s.rowByte), [(0, 72, 0)] * 8
+    solid, sm.solid = sm.solid, lambda *a: False        # blind, and through the rock: this only
+    try:                                                # wants what the generator makes
+        _dive(s, rows, bands)
+    finally:
+        sm.solid = solid
+    return rows, bands
+
+
+def _dive(s, rows, bands):
     while s.gState == sm.PLAY:
         s.oxygen, z = sm.O2_FULL, sm.zone(s)
-        was = s.scroll
+        was = s.flags & 0x40
         sm.step(s, 0, "D")
-        if s.scroll < was and s.gState == sm.PLAY:      # the slots moved up: slot 7 is new
+        if was and s.gState == sm.PLAY:                 # the slots moved up last frame: slot 7 is new
             rows += s.rowByte[14:16]
             bands.append((s.bandKind[7] & 7, s.bandX[7], z))
-    return rows, bands
 
 
 def main():

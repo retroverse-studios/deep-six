@@ -37,8 +37,8 @@ The handoff brief gives each later spec one pass before its game starts, to fold
 
 - **The walls are lit all the time.** The ping, the dark and the zones' light are M3. There is no sound: M5. So this is a dive with the lights on.
 - **Collisions are the TIA's latches, read once a frame** at the bottom of the trench, into one byte: the wall, and the band's thing. Which thing is settled by which of the submarine's two bands has one within 8 pixels across.
-- **A dive begins in open water.** The first eight bands are empty and the trench comes up from below. Making eight bands at once took longer than overscan has.
-- **Rock is not solid.** The submarine passes through it, losing a unit of oxygen every 4 frames, which empties a tank in about four seconds. Section 2 says the walls are always solid. Section 13 asks the author which it should be.
+- **A dive begins in open water.** The first eight bands are empty and the trench comes up from below. Making eight bands at once took longer than overscan has. For the same reason a new band is made the frame after the slots move up, while it is still below the screen.
+- **Rock is solid, and touching it costs no oxygen** (decision 40). The submarine cannot be steered into a wall or a pillar: it stops at the edge. When rock comes up under it, it rests there and the dive stops until it is steered clear. The cost is the time, which the oxygen is counting. This replaces section 2's scrape, and section 6's 1 unit every 4 frames. The test is the submarine's whole 8-pixel box against the wall and pillar of the two or three rows it is in, worked out before it moves, so no pixel of it is ever drawn in rock.
 - **The generator.** A row's wall steps a column in or out, or holds, and its pillar a column wider one time in eight and narrower two. The gap between wall and pillar is never under 24 pixels. Where a zone's least width is more than the wall has, the wall moves in a column a row. No mine sits in a gap under 40 pixels. A thing is placed in the left gap or mirrored into the right, by a bit.
 - **What a band holds** is three bits of the LFSR through a table for its zone, and the rare things, vents, wrecks and some others, only one time in four. Over the whole trench that makes 20 vents, 123 mines, 86 eels, 33 jellyfish and 15 wrecks. The longest stretch without a vent is 66 seconds at the normal rate, where a tank lasts 68. These are the author's to tune.
 - **The drift.** The submarine's speed across rises by an eighth of a pixel a frame while the stick is held, to a pixel and a half, and falls by a sixteenth when it is not.
@@ -286,6 +286,6 @@ Test for the claim in section 1. The harness plays a full dive with the picture 
 5. From M1: the trench scrolls two lines at a time. Is that smooth enough, in a game that is mostly dark?
 6. Settled by decision 38: the ten lines above the trench are the oxygen gauge.
 7. From M1: the trench is 84 pairs tall where the spec had 90, and a thing sits in the lower two thirds of its band. Both come from making a band exactly two rows.
-8. From the dive: should rock be solid? As built the submarine passes through it at a heavy cost in oxygen. Solid rock would mean it rests on a ledge and the dive stops until it is steered clear.
+8. Settled by decision 40: rock is solid, and touching it costs no oxygen.
 9. From the dive: the bar HMOVE leaves hides the left wall's outer 8 pixels, so at its narrowest the left wall cannot be seen and the right one can. Piton has the same bar. It will matter less in the dark.
 10. From the dive: the numbers. Twenty vents in the whole trench, none in the Twilight zone as the LFSR falls, and 66 seconds at the longest between two.

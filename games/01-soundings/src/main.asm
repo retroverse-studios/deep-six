@@ -62,7 +62,7 @@ tanks           ds 1            ; spare tanks
 depthLo         ds 1            ; fathoms, four BCD digits
 depthHi         ds 1
 wrecks          ds 1
-flags           ds 1            ; bit 7: a mine was touched
+flags           ds 1            ; bit 7: a mine was touched. Bit 6: band slot 7 is to be made
 gState          ds 1            ; PLAY 0, WAIT 1, OVER $80
 lockT           ds 1            ; frames until fire can start a run
 firePrev        ds 1            ; last frame's fire: $80 held

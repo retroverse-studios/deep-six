@@ -71,7 +71,7 @@ class State:
     depthLo: int = 0        # BCD fathoms
     depthHi: int = 0
     wrecks: int = 0
-    flags: int = 0          # bit 7: a mine was touched
+    flags: int = 0          # bit 7: a mine was touched. Bit 6: band slot 7 is to be made
     gState: int = WAIT
     lockT: int = 0
     firePrev: int = 0       # last frame's fire: $80 held
@@ -202,6 +202,26 @@ def touch(s, tab):
     return out
 
 
+# ---- solid rock ------------------------------------------------------------
+# The submarine's picture is on pairs 28 to 34, and a row begins on the
+# second line of a pair. So with `scroll` pairs scrolled, the rows whose
+# rock can be on its lines run from (27 + scroll) / 6 to (34 + scroll) / 6:
+# two rows, or three.
+ROW_FIRST = [(SUB_TOP - 1 + sc) // 6 for sc in range(13)]
+ROW_LAST = [(SUB_TOP + 6 + sc) // 6 for sc in range(13)]
+
+
+def solid(s, x, scroll):
+    """Would the submarine's 8-pixel box at x, with that much scrolled, be in rock?"""
+    for r in range(ROW_FIRST[scroll], ROW_LAST[scroll] + 1):
+        w4, p4 = 4 * (s.rowByte[r] >> 3), 4 * (s.rowByte[r] & 7)
+        if x < w4 or x > 152 - w4:
+            return True
+        if p4 and 72 - p4 < x < 80 + p4:
+            return True
+    return False
+
+
 # ---- overscan's logic ----------------------------------------------------
 def bcd_add(v, n):
     """Two BCD digits plus n, 0 to 9. Past 99 the tens digit is 10: the caller carries."""
@@ -233,9 +253,14 @@ def step(s, hit, stick="", fire=False):
             return False
         return pressed
 
-    # what the submarine touched
-    if hit & 0x40 and s.frameCnt & 3 == 0:
-        lose_oxygen(s, 1)                               # a scrape
+    # The band the slots made room for last frame. Moving them and making it in
+    # one frame, with the rock tests, outlasted overscan. Slot 7 is still below
+    # the screen: none of it shows until the scroll is past 0.
+    if s.flags & 0x40:
+        s.flags &= ~0x40
+        new_band(s, 7)
+
+    # what the submarine touched. Rock is solid (decision 40): it is never in it
     if hit & 0x80:
         first = (SUB_TOP + s.scroll) // 12
         for band in (first, (SUB_TOP + 7 + s.scroll) // 12):
@@ -270,6 +295,7 @@ def step(s, hit, stick="", fire=False):
         s.vx -= 1
     elif s.vx < 0:
         s.vx += 1
+    old = s.subX, s.subLo
     x = (s.subX << 8 | s.subLo) + s.vx * 16
     s.subX, s.subLo = x >> 8 & 0xFF, x & 0xFF
     if s.subX < SUB_MIN:
@@ -278,6 +304,8 @@ def step(s, hit, stick="", fire=False):
         s.subX, s.subLo = SUB_MAX, 0
         if s.vx > 0:
             s.vx = 0
+    if solid(s, s.subX, s.scroll):                      # rock: it stays where it was, and stops
+        (s.subX, s.subLo), s.vx = old, 0
 
     # eels, a pixel a frame between the walls of their band
     for k in range(8):
@@ -297,6 +325,9 @@ def step(s, hit, stick="", fire=False):
     s.scrollAcc += 1 if "U" in stick else 4 if "D" in stick else 2
     if s.scrollAcc < 4:
         return False
+    if solid(s, s.subX, s.scroll + 1):                  # rock below: it rests there, and the dive
+        s.scrollAcc = 3                                 # waits until it is steered clear
+        return False
     s.scrollAcc -= 4
     s.scroll += 1
     if s.scroll in (6, 12):                             # a row has gone by: 5 fathoms
@@ -311,7 +342,7 @@ def step(s, hit, stick="", fire=False):
         for k in range(14):
             s.rowByte[k] = s.rowByte[k + 2]
         if s.depthHi < FLOOR >> 8:
-            new_band(s, 7)
+            s.flags |= 0x40                             # slot 7 is made next frame
     if s.depthHi >= FLOOR >> 8:                         # the floor. After the slots have moved: ending
         end(s, 1)                                       # the run with scroll at 12 left a state the
     return False                                        # kernel cannot draw, and gate 8's dive found it

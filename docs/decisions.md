@@ -615,6 +615,19 @@ The spike is a test cartridge with no game in it: `games/03-undercut`. It had to
 8. **Cost.** ROM 1,588 bytes free of 4,064, RAM 92 of 128, stack 6. Vertical blank keeps 11.7 lines spare and overscan 3.8 at the least, on a frame that makes a band.
 9. **Next:** M3, the ping and the dark, then M5, sound, which the spec says carries half the game.
 
+## 40. Soundings: rock is solid, and costs only time
+
+**Status:** Decided by the author, 2026-11-29: "I think rock should be solid, no oxygen as have time penalty to steer around". Built the same day.
+
+1. **The rule.** The submarine cannot be steered into a wall or a pillar: it stops at the edge. When rock comes up under it, it rests on it and the dive stops until it is steered clear. Touching rock costs no oxygen. The oxygen goes on draining with time, and that is the cost. The scrape, a unit every 4 frames, is gone.
+2. **How.** The TIA's latch says the submarine is in rock only after it is. So before each move the logic tests the submarine's whole 8-pixel box against the wall and pillar of the rows it would be in: across before it steers, and one pair further down before the trench scrolls. Its picture is on pairs 28 to 34, which is two rows or three. A move into rock is not made.
+3. **So it is never drawn in rock.** Gate 8 fails if the model's picture ever has a pixel of the submarine on a pixel of rock, and the latch's wall bit is no longer read. The latch still does the things: mines, eels, vents, wrecks.
+4. **No trap.** The generator keeps every gap at 24 pixels or more and moves an edge 4 pixels a row at most, and the proof finds a way down for the whole box. A submarine resting on rock is in rows that are open, so it can always be steered off.
+5. **It cost a frame's time, and a band is now made a frame late.** With the two tests, the frame that moves every slot up and makes a new band ran past overscan's timer: gate 8 found a frame with 1 cycle left and one over. The slots now move in one frame and the new band is made in the next. It is slot 7, below the screen until the scroll is past 0, so nothing shows.
+6. **Two of my own tests put the submarine inside rock** by setting RAM, and it stayed there: inside rock it cannot move at all. The game never puts it there. If a later rule could, such as a pillar that grows, it needs a way out.
+7. **Checked.** Gates 1 to 5 at full length: 105,346 frames of 262 lines, 106,827,068 kernel writes in their windows, and the walk now rests the submarine on a pillar, steers it off and stops it at a wall's edge. Gate 7 still finds a way down the whole trench. Gate 8: 78,800 frames, every byte the same, with 9,292 frames resting on rock and 4,427 stopped by a wall, the submarine never drawn in rock, and the floor reached twice. It now also runs the tank nearly dry at random, in both, because with solid rock a tank outlasts its runs: 61 spare tanks used and 45 runs lost. Gate 6's pictures and the 300-trench sweep pass. Overscan keeps 408 cycles at the least and vertical blank 890.
+8. **Cost.** ROM 1,446 bytes free of 4,064, RAM 92 of 128, stack 8.
+
 ## Open
 
 1. **Licence.** Settled by decision 31: MIT for code, CC BY-NC 4.0 for text.

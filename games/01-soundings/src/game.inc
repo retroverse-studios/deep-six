@@ -39,6 +39,8 @@ bandK           = T48Ptr+6
 rA              = T48Ptr+7      ; NewBand: the first row's LFSR bytes
 hA              = T48Ptr+8
 startAs         = T48Ptr+9
+oldX            = T48Ptr+10     ; the submarine's x before it moved
+oldLo           = T48Ptr+11
 
 ZoneTab                         ; by thousands of fathoms: Sunlight, Twilight, Midnight
         .byte 0, 1, 2, 2, 3, 4, 4       ; twice, Abyss, Hadal
@@ -99,18 +101,22 @@ Logic
 .rts
         rts
 
-; ---- what the submarine touched ----------------------------------------
+; ---- the band the slots made room for last frame ------------------------
+; Moving them and making it in one frame, with the rock tests, outlasted
+; overscan. Slot 7 is still below the screen.
 .run
-        bit hit                 ; V the wall, N a thing
-        bvc .noWall
-        lda frameCnt
-        and #3
-        bne .noWall
-        lda #1                  ; a scrape
-        jsr LoseO2
-.noWall
-        bit hit
-        bpl .noThing
+        bit flags
+        bvc .touched
+        lda flags
+        and #$BF
+        sta flags
+        ldx #BANDS-1
+        jsr NewBand
+
+; ---- what the submarine touched ----------------------------------------
+.touched
+        bit hit                 ; N a thing. Rock is solid (decision 40): the wall's
+        bpl .noThing            ; bit is never set
         ldx #2                  ; the band of the submarine's first pair: (28 + scroll) / 12
         lda scroll
         cmp #8
@@ -176,6 +182,10 @@ Logic
         adc #1
 .setV
         sta vx
+        ldx subX                ; where it was, in case it meets rock
+        stx oldX
+        ldx subLo
+        stx oldLo
         asl                     ; x += vx * 16, in 8.8
         asl
         asl
@@ -205,16 +215,26 @@ Logic
         lda #0
         sta subLo
         sta vx
-        beq .eels
+        beq .rock
 .notLow
         cmp #SUB_MAX
-        bcc .eels
+        bcc .rock
         lda #SUB_MAX
         sta subX
         lda #0
         sta subLo
         bit vx
-        bmi .eels
+        bmi .rock
+        sta vx
+.rock
+        ldy scroll              ; rock: it stays where it was, and stops
+        jsr Solid
+        bcc .eels
+        lda oldX
+        sta subX
+        lda oldLo
+        sta subLo
+        lda #0
         sta vx
 
 ; ---- eels, a pixel a frame between the walls of their band -------------
@@ -287,6 +307,16 @@ Logic
         sta scrollAcc
         cmp #4
         bcc .done
+        ldy scroll              ; rock below: it rests there, and the dive waits
+        iny                     ; until it is steered clear
+        jsr Solid
+        bcc .dive
+        lda #3
+        sta scrollAcc
+        rts
+.dive
+        lda scrollAcc
+        sec
         sbc #4
         sta scrollAcc
         inc scroll
@@ -329,8 +359,10 @@ Logic
         lda depthHi
         cmp #$60
         bcs .floor
-        ldx #BANDS-1
-        jmp NewBand
+        lda flags               ; slot 7 is made next frame
+        ora #$40
+        sta flags
+        rts
 .floor
         lda depthHi             ; 6,000 fathoms: the floor. After the slots have moved,
         cmp #$60                ; so that the run ends in a state the kernel can draw
@@ -391,6 +423,61 @@ TryBand
 .no
         clc
         rts
+
+; Solid: would the submarine's 8-pixel box at subX, with Y pairs scrolled, be
+; in rock? C set if so. Its picture is on pairs 28 to 34, so the rows whose
+; rock can be on its lines are (27 + Y) / 6 to (34 + Y) / 6: two, or three.
+        SUBROUTINE
+Solid
+        ldx RowFirst,y
+        lda RowLast,y
+        sta t1
+.row
+        lda rowByte,x
+        and #$F8
+        lsr                     ; 4 * the wall's width
+        sta t0
+        lda subX
+        cmp t0
+        bcc .in                 ; left of the left wall's edge
+        lda #152
+        sec
+        sbc t0
+        cmp subX
+        bcc .in                 ; right of the right wall's
+        lda rowByte,x
+        and #7
+        beq .next
+        asl
+        asl
+        sta t0                  ; 4 * the pillar's
+        lda #72
+        sec
+        sbc t0
+        cmp subX
+        bcs .next               ; clear of it on the left
+        lda #80
+        clc
+        adc t0
+        cmp subX
+        bcc .next               ; or on the right
+        beq .next
+.in
+        sec
+        rts
+.next
+        cpx t1
+        beq .clear
+        inx
+        bne .row
+.clear
+        clc
+        rts
+
+RowFirst                        ; (27 + scroll) / 6, scroll 0 to 12
+        .byte 4, 4, 4, 5, 5, 5, 5, 5, 5, 6, 6, 6, 6
+RowLast                         ; (34 + scroll) / 6
+        .byte 5, 5, 6, 6, 6, 6, 6, 6, 7, 7, 7, 7, 7
 
 ; LoseO2: oxygen -= A, not below 0. Keeps X and Y.
         SUBROUTINE
