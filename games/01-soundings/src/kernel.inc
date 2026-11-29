@@ -1,8 +1,9 @@
 ; kernel.inc: the scrolling Band kernel. Soundings' trench, lines 40 to 231.
 ;
 ; A two-line kernel. The trench is 84 pairs of lines, 51 to 218, and line
-; 50, which shows the top row's walls a line early. Above it are 10 black
-; lines, and below it line 219 and the status strip.
+; 50, which shows the top row's walls a line early. Above it, in lines 41
+; to 45, is the oxygen gauge, with black either side. Below it are line
+; 219 and the status strip.
 ;
 ; A band is 12 pairs and holds one thing, drawn with player 1. A wall row
 ; is 6 pairs: a band is two rows. Within a band:
@@ -38,12 +39,13 @@
 ; band, 11 down to 0. X is free except from pair 1's event to the
 ; reposition, when it holds the count.
 ;
-; Entered straight after VBLANK_END, at cycle 3 of line 40, with: CTRLPF
-; reflect; the top row's PF0, PF1 and PF2 on screen and in pf0, pf1 and
-; pf2, its colour in pfCol and COLUPF black; rowW and rowPil those of the row rowNext - 1; both
-; players placed and the HM registers clear; g0 and g1 the first pair's
-; pictures; gfx1 and COLUP1 band 0's; pairsLeft 11 - scroll; bandIdx 0;
-; ev + 1 the events' page. Leaves by `jmp KernelDone` early in line 232.
+; Entered straight after VBLANK_END, at cycle 3 of line 40, with: the
+; playfield registers clear and in repeat mode; the gauge's five playfield
+; bytes in gaugeA to gaugeE and its colour in gaugeCol; the top row's
+; playfield in pf0, pf1 and pf2 and its colour in pfCol; rowW and rowPil
+; those of the row rowNext - 1; both players placed and the HM registers
+; clear; gfx1 and COLUP1 band 0's; ev + 1 the events' page. Leaves by
+; `jmp KernelDone` early in line 232.
 ;
 ; Landing cycles are in the comments, and tools/timing.py holds gate 5 to
 ; them. The events, line B and the reposition sit in one page, for the
@@ -51,6 +53,7 @@
 ; after them, outside that page.
 
 PAIRS           = 84
+GAUGE_LINES     = 5
 
         SUBROUTINE
 ; ---- line A ----------------------------------------------------------
@@ -196,46 +199,3 @@ BandPageEnd
             ECHO "the Band kernel's lines and events cross a page"
             ERR
         ENDIF
-
-; ---- the way in: lines 40 to 50 -----------------------------------------
-        SUBROUTINE
-BandKernel                      ; line 40: black. The playfield's colour is 0
-        ldx #10
-.margin
-        sta WSYNC
-        dex
-        bne .margin
-        sta HMOVE               ; 3   line 50: the top row's walls, one line early,
-        lda pfCol               ;     so that the first pair's line A is not black
-        sta COLUPF              ; 9
-        ldy #PAIRS
-        lda pairsLeft
-        cmp #9
-        beq .repos
-        jmp PairW
-.repos
-        lda bandPos             ; the trench starts on band 0's reposition pair
-        sta HMP1
-        and #$0F
-        tax
-        jmp ReposW
-
-; ---- line 219: everything off, then the strip -------------------------
-Footer
-        sta WSYNC
-        sta HMOVE               ; 3   the bar stays even to the last line
-        lda #0
-        sta COLUPF              ; 8
-        sta GRP0
-        sta GRP1
-        sta GRP0                ; and player 1's delayed copy, which Text48 will show
-        sta PF0
-        sta PF1
-        sta PF2
-        sta CTRLPF
-        sta WSYNC
-        bit $80                 ; 3
-        lda #COL_TEXT           ; 5
-        jsr Text48              ; 11  lines 220-231
-        jmp KernelDone          ; early in line 232: overscan starts there
-BandEnd

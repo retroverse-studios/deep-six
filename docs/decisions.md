@@ -579,6 +579,18 @@ The spike is a test cartridge with no game in it: `games/03-undercut`. It had to
 8. **Cost.** ROM 2,464 bytes free of 4,064, with no game. The kernel's timed page is 229 bytes; its tables are 189, of which the submarine's 85 is the largest. RAM 78 of 128. Vertical blank keeps 10.6 lines spare with all eight bands' places worked out every frame, and overscan 13.9.
 9. **Next:** M2, the generator, the trench proof and collisions, with the Python model first.
 
+## 38. Soundings: the oxygen gauge
+
+**Status:** Decided by the author, 2026-11-29: "Yes oxygen gauge would be cool". Built the same day, in the M1 ROM.
+
+1. **Where.** M1 left ten lines spare above the trench. The gauge is in lines 41 to 45, with black above and below.
+2. **What it shows.** A bar from x = 16, 4 pixels for every 2 units of oxygen, so 128 pixels across for a full tank of 64 and 32 steps on the way down. Green from half a tank up, yellow from a quarter, red below that. The spec's gauge was two characters of the status strip.
+3. **How.** Those five lines use the playfield in repeat mode with different halves, as the engine spec's windows allow: left PF1 and PF2, then right PF0, PF1 and PF2 as the beam reaches each, then PF0 cleared. The five playfield bytes are worked out in vertical blank.
+4. **It costs no RAM** beyond the oxygen byte, which the game needs anyway. The five bytes and the colour are bytes the kernel uses for the trench, and the kernel now sets those after the gauge is drawn, in the four black lines under it. It costs 13 bytes more ROM than M1 had.
+5. **Checked.** The sweep now draws the gauge too: 300 random screens, 28,480 pixels each, every length of the gauge from 0 to 32 columns, all right. Gate 5's windows cover the gauge's lines, and the first build broke one: starting the trench on a reposition pair wrote the fine shift 20 cycles after an HMOVE where 24 are needed. Gates 1 to 5 pass at full length, 102,491 frames and 103,833,621 kernel writes. The three approved pictures show a full green gauge, a yellow one and a red one.
+6. **For now** the stick's up and down fill and empty the tank, so that the author can see the gauge move in Stella. M4 gives oxygen its rules and takes those back for the dive.
+7. **Cost now.** ROM 2,449 free of 4,064, RAM 79 of 128. Vertical blank keeps 8.4 lines spare and overscan 13.4.
+
 ## Open
 
 1. **Licence.** Settled by decision 31: MIT for code, CC BY-NC 4.0 for text.

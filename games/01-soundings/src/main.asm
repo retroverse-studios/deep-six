@@ -7,6 +7,8 @@
 ;   - 16 wall rows from 16 bytes of RAM, a width and a pillar each;
 ;   - 8 bands, one thing each, of any kind at any x from 16 to 143;
 ;   - the submarine at a fixed height, steered left and right;
+;   - the oxygen gauge above the trench: up fills the tank and down
+;     empties it, until the game has a use for them;
 ;   - the trench scrolling up a pair of lines every second frame.
 ;
 ; Every 12 pairs the bands move up a slot and a new one is made at the
@@ -29,6 +31,10 @@ OVERSCAN_TIM    = 34            ; the strip ends overscan's first line at about 
 COL_TEXT        = $0E           ; white
 COL_SUB         = $1C           ; yellow: the figure's colour in every cart
 COL_WALL        = $94           ; the walls, lit: M3 makes this the ping's light
+COL_O2_OK       = $C8           ; the gauge: green from half a tank up,
+COL_O2_LOW      = $1A           ; yellow from a quarter,
+COL_O2_OUT      = $44           ; red below that
+O2_FULL         = 64
 BANDS           = 8
 ROWS            = 16
 SUB_MIN         = 16
@@ -45,6 +51,7 @@ randLo          ds 1            ; rand.inc
 randHi          ds 1
 scroll          ds 1            ; pairs of band 0 scrolled away, 0 to 11
 subX            ds 1            ; the submarine's left edge
+oxygen          ds 1            ; 0 to 64
 rowByte         ds ROWS         ; wall width << 3 | pillar code
 bandX           ds BANDS        ; the band's thing: its left edge,
 bandKind        ds BANDS        ; its kind, 0 to 7,
@@ -64,6 +71,14 @@ pairsLeft       ds 1            ; pairs left in the band, 11 to 0
 bandIdx         ds 1
 ev              ds 2            ; the event's address
 tmp             ds 1
+; The gauge's playfield bytes and colour. The kernel draws the gauge first
+; and sets these five of its own bytes after it, so they cost no RAM.
+gaugeA          = g0            ; left PF1
+gaugeB          = g1            ; left PF2
+gaugeC          = pairsLeft     ; right PF0
+gaugeD          = bandIdx       ; right PF1
+gaugeE          = tmp           ; right PF2
+gaugeCol        = ev
 T48Ptr          ds 12           ; text48.inc
 T48Line         ds 1
 T48Tmp          ds 1
@@ -73,13 +88,15 @@ RamEnd
         SEG code
         ORG $F000
 
-        include "kernel.inc"    ; $F000: the Band kernel
+        include "kernel.inc"    ; $F000: the Band kernel's pairs
 
         ALIGN 256
         include "text48.inc"    ; Text48's loops and the font
         include "font.inc"
 
         ALIGN 256
+        include "kernel2.inc"   ; the way in, the oxygen gauge, line 219
+
 ; The things' pictures: 8 rows each, the bottom row first, with 4 blank
 ; rows before each one and after the last. The kernel reads a thing's
 ; picture with the pair counter, which runs on down past its bottom row
@@ -204,10 +221,6 @@ KernelSetup
         dex
         bpl .pack
 
-        lda #11
-        sec
-        sbc scroll
-        sta pairsLeft
         ldx #0                  ; the top row: row 0, or row 1 from pair 6 on
         lda scroll
         cmp #6
@@ -220,18 +233,13 @@ KernelSetup
         ldy rowW                ; and its playfield, as pairs 6 and 0 do
         lda WallPF0,y
         sta pf0
-        sta PF0
         lda WallPF1,y
         sta pf1
-        sta PF1
         lda WallPF2,y
         ora rowPil
         sta pf2
-        sta PF2
         lda #COL_WALL
         sta pfCol
-        lda #0
-        sta COLUPF              ; black until line 50
 
         ldx bandKind            ; band 0's thing: its colour and its picture. Pair 3
         lda KindCol,x           ; of band 0 would have been pair 81 + scroll
@@ -247,9 +255,6 @@ KernelSetup
         lda #>ShapePage
         sbc #0
         sta gfx1+1
-        ldy #PAIRS
-        lda (gfx1),y
-        sta g1                  ; the first pair's picture, or a blank row
 
         lda subX                ; place the players
         ldx #0
@@ -259,17 +264,74 @@ KernelSetup
         jsr PosObject
         sta WSYNC
         sta HMOVE               ; 3
-        lda #1                  ; 5
-        sta CTRLPF              ; 8   reflected playfield
-        lda #COL_SUB            ; 10
-        sta COLUP0              ; 13
-        lda #0                  ; 15
-        sta g0                  ; 18  no submarine on the top pair
-        sta bandIdx             ; 21
-        lda #>PairW             ; 23
-        sta ev+1                ; 26
-        sta HMCLR               ; 29  24 cycles after HMOVE
+        lda #COL_SUB
+        sta COLUP0
+        lda #>PairW
+        sta ev+1
+
+; The gauge: n = oxygen / 2 columns, 0 to 32, across five playfield bytes.
+; It takes far more than the 24 cycles HMCLR must wait after HMOVE.
+        lda #COL_O2_OUT
+        ldx oxygen
+        cpx #O2_FULL/4
+        bcc .colour
+        lda #COL_O2_LOW
+        cpx #O2_FULL/2
+        bcc .colour
+        lda #COL_O2_OK
+.colour
+        sta gaugeCol
+        txa
+        lsr
+        cmp #33
+        bcc .n
+        lda #32
+.n
+        tax                     ; X = columns still to place
+        jsr Seg8
+        lda FillHi,y
+        sta gaugeA              ; left PF1: columns 0 to 7, from its top bit
+        jsr Seg8
+        lda FillLo,y
+        sta gaugeB              ; left PF2: 8 to 15, from its bottom bit
+        ldy #4
+        jsr SegN
+        lda FillLo,y
+        asl
+        asl
+        asl
+        asl
+        sta gaugeC              ; right PF0: 16 to 19, bits 4 to 7
+        jsr Seg8
+        lda FillHi,y
+        sta gaugeD              ; right PF1: 20 to 27
+        jsr Seg8                ; uses tmp, which is gaugeE, before it is set
+        lda FillLo,y
+        sta gaugeE              ; right PF2: 28 to 31
+        sta HMCLR
         rts
+
+; Seg8, SegN: take up to 8, or Y, columns from X. Y = how many, X = what is left.
+        SUBROUTINE
+Seg8
+        ldy #8
+SegN
+        sty tmp
+        cpx tmp
+        bcs .full
+        txa
+        tay
+        ldx #0
+        rts
+.full
+        txa
+        sec
+        sbc tmp
+        tax
+        rts
+
+FillHi  .byte $00, $80, $C0, $E0, $F0, $F8, $FC, $FE, $FF
+FillLo  .byte $00, $01, $03, $07, $0F, $1F, $3F, $7F, $FF
 
 ; Pack: A = x, 16 to 151 -> A = the place packed: fine shift << 4 | count.
 ; The reposition pair strobes RESP1 at cycle 16 + 5 * count, which puts a
@@ -354,6 +416,8 @@ World
         bpl .band
         lda #76
         sta subX
+        lda #O2_FULL
+        sta oxygen
         lda #0
         sta scroll
         rts
@@ -403,6 +467,13 @@ Random
         sbc #12
 .scrollOk
         sta scroll
+        jsr Rand16
+        and #$7F
+        cmp #O2_FULL+1
+        bcc .o2Ok
+        lda #O2_FULL
+.o2Ok
+        sta oxygen
         rts
 
 ; Stick: the submarine goes left and right, a pixel a frame.
@@ -423,6 +494,19 @@ Stick
         bcc .noLeft
         dec subX
 .noLeft
+        asl                     ; down, up: bits 5 and 4. For now they empty and
+        bcs .noDown             ; fill the tank, so that the gauge can be seen
+        ldx oxygen
+        beq .noDown
+        dec oxygen
+.noDown
+        asl
+        bcs .noUp
+        ldx oxygen
+        cpx #O2_FULL
+        bcs .noUp
+        inc oxygen
+.noUp
         rts
 
 ; Creep: the trench scrolls up a pair every second frame. After 12 pairs

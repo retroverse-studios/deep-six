@@ -23,7 +23,7 @@ The handoff brief gives each later spec one pass before its game starts, to fold
 
 **M1 as built** (`src/kernel.inc`), where it differs from sections 3, 4 and 6:
 
-- **The trench is 84 pairs of lines, not 90,** and one more line above them. That is seven bands exactly, so the screen always shows part of band 0, six whole bands and part of band 7: eight band slots and sixteen row slots, with nothing left over. Ten black lines above the trench are spare. Section 13 asks what to put there.
+- **The trench is 84 pairs of lines, not 90,** and one more line above them. That is seven bands exactly, so the screen always shows part of band 0, six whole bands and part of band 7: eight band slots and sixteen row slots, with nothing left over. The ten lines above the trench hold the oxygen gauge.
 - **A band is exactly two wall rows.** The spec had band boundaries three pairs below row boundaries, to keep a row from starting on a reposition pair. As built, rows start on pairs 0 and 6 of a band and the reposition pair is pair 2. The thing's picture and colour are set on pair 3 and it shows on pairs 4 to 11: eight rows, in the lower two thirds of its band.
 - **The trench scrolls by the pair,** two lines at a time: a pair every second frame at the normal rate, which is the spec's line a frame. A one-line scroll would shift a two-line kernel down a line on alternate frames and the submarine would shake.
 - **HMOVE is strobed on every line,** so the left edge has an even black bar 8 pixels wide, as in Piton. Strobing it only on reposition pairs would leave a notch in the left wall every 24 lines.
@@ -31,6 +31,7 @@ The handoff brief gives each later spec one pass before its game starts, to fold
 - **The submarine is at a fixed height,** so its picture comes straight from an 85-byte table indexed by the pair. No mask table and no pointer.
 - **A thing's x is 16 to 143.** The reposition can reach any of them.
 - The row's colour is one value for now, lit, so that the walls can be checked. M3 makes it the ping's light, on the same store.
+- **The oxygen gauge** (decision 38) is a bar across the top, in lines 41 to 45: 4 pixels for every 2 units from x = 16, so 128 pixels for a full tank of 64. It is green from half a tank up, yellow from a quarter and red below that. The strip keeps the depth and no longer needs the two-character bar section 2 gave it. It costs no RAM beyond the oxygen byte itself: its five playfield bytes are kernel bytes that the kernel sets after the gauge is drawn. In M1 the stick's up and down fill and empty the tank so that it can be seen; they go back to the dive when M4 gives oxygen its rules.
 
 ## 1. Why this one, and what to stay clear of
 
@@ -200,7 +201,7 @@ The numbers are tuned so that a vent arrives roughly every 40 seconds of steady 
 
 Text48's pointers overlap the kernel scratch.
 
-**Corrected (section 0).** They cannot, with the strip at the bottom. Text48 is 14 bytes and only the 3 shared temporaries can live inside it, so the total is 91 and 31 bytes are free. M1 uses 78 with no game in it: 16 rows, 24 for the bands, 16 of kernel scratch where 12 were planned, and Text48's 14.
+**Corrected (section 0).** They cannot, with the strip at the bottom. Text48 is 14 bytes and only the 3 shared temporaries can live inside it, so the total is 91 and 31 bytes are free. M1 uses 79 with no game in it: 16 rows, 24 for the bands, 16 of kernel scratch where 12 were planned, and Text48's 14.
 
 ## 8. ROM budget
 
@@ -269,5 +270,5 @@ Test for the claim in section 1. The harness plays a full dive with the picture 
 3. Should a ping cost oxygen at all? Without a cost the player will hold the button.
 4. How loud should the story be? Inside the cartridges it is three sounds: the second echo here, the beacon in Downclimb, and the answered ping at the end of Cloudbase.
 5. From M1: the trench scrolls two lines at a time. Is that smooth enough, in a game that is mostly dark?
-6. From M1: ten lines above the trench are spare. An oxygen gauge right across the screen there would read far better than the strip's two characters. Wanted?
+6. Settled by decision 38: the ten lines above the trench are the oxygen gauge.
 7. From M1: the trench is 84 pairs tall where the spec had 90, and a thing sits in the lower two thirds of its band. Both come from making a band exactly two rows.

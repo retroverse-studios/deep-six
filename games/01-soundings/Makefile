@@ -46,7 +46,7 @@ pictures: $(ROM)
 # M1's test: random trenches drawn by Gopher2600 and compared, pixel by
 # pixel, with what the RAM says the picture should be.
 sweep: $(ROM)
-	$(PY) tools/trench_sweep.py $(ROM) $(SYM) --samples 200
+	$(PY) tools/trench_sweep.py $(ROM) $(SYM) --samples 300
 
 run: $(ROM)
 	@echo "Stella keys: left and right steer the submarine. Hold Space for a new random"

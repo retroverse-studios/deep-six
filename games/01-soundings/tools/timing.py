@@ -27,11 +27,22 @@ BAND = {
     "HMP1": HM_LATE, "HMCLR": HM_LATE,
     "RESP1": [(16, 71)], "COLUP1": ANY,
 }
+# The gauge, in repeat mode with different halves (docs/03-engine-spec.md, section 2).
+# COLUPF is written on line 40, where the playfield registers are clear.
+GAUGE = {
+    "WSYNC": ANY, "COLUPF": ANY,
+    "PF1": [(1, 27), (40, 53)],
+    "PF2": [(1, 37), (51, 64)],
+    "PF0": [(29, 48), (55, 76)],
+}
 FOOT = {"WSYNC": ANY, "HMOVE": [(3, 3)], "COLUPF": EARLY, "GRP0": EARLY, "GRP1": EARLY,
         "PF0": EARLY, "PF1": [(1, 28)], "PF2": [(1, 33)], "CTRLPF": ANY}
 
 KERNELS = {
-    "margin": ("BandKernel", "PairW", {"WSYNC": ANY, "HMOVE": [(3, 3)], "COLUPF": EARLY, "HMP1": HM_LATE}),
+    "gauge": ("BandKernel", "GaugeEnd", GAUGE),
+    "lines 46 to 50": ("GaugeEnd", "Footer", {
+        "WSYNC": ANY, "HMOVE": [(3, 3)], "COLUPF": EARLY, "HMP1": HM_LATE,
+        "PF0": ANY, "PF1": ANY, "PF2": ANY, "CTRLPF": ANY}),
     "trench": ("PairW", "BandPageEnd", BAND),
     "line 219": ("Footer", "BandEnd", FOOT),
     "status strip": ("Text48", "Text48End", TEXT48),

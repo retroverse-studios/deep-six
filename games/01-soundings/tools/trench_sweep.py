@@ -6,13 +6,16 @@ pixel by pixel, with what the RAM says the picture should be.
 
 The M1 ROM makes every row and band, the scroll and the submarine's x
 again at random each frame while fire is held. One Gopher2600 session
-holds fire and, for each sample, reads the 34 bytes the next frame will
+holds fire and, for each sample, reads the 35 bytes the next frame will
 draw from, steps one frame, and takes its picture.
 
-For each sample this works out the trench's 169 lines from those bytes
-and the ROM's own tables, as src/kernel.inc says they are drawn, and
-compares all 27,040 pixels:
+For each sample this works out 178 lines, the gauge and the trench, from
+those bytes and the ROM's own tables, as src/kernel.inc and kernel2.inc
+say they are drawn, and compares all 28,480 pixels:
 
+  - the oxygen gauge, lines 41 to 45: a bar from x = 16, 4 pixels for
+    every 2 units, green, yellow or red by how full the tank is, and the
+    four black lines under it;
   - the black bar HMOVE leaves over pixels 0 to 7 of every line;
   - each row's walls and pillar, mirrored, in the walls' colour. A row
     begins on the second line of a pair, at pairs 0 and 6 of a band;
@@ -46,8 +49,10 @@ from scenes import gopher, unscale  # noqa: E402
 from vcs import symbols  # noqa: E402
 
 PAIRS = 84
-LINES = 1 + 2 * PAIRS
-STATE = [("rowByte", 16), ("bandX", 8), ("bandKind", 8), ("scroll", 1), ("subX", 1)]
+GAUGE_LINES, GAP_LINES = 5, 4       # lines 41 to 45, then 46 to 49, black
+HEAD = GAUGE_LINES + GAP_LINES + 1  # and line 50
+LINES = HEAD + 2 * PAIRS
+STATE = [("rowByte", 16), ("bandX", 8), ("bandKind", 8), ("scroll", 1), ("subX", 1), ("oxygen", 1)]
 NBYTES = sum(n for _, n in STATE)
 BLACK = 0
 
@@ -102,6 +107,8 @@ class Rom:
         page = sym["ShapePage"] & 0xFF00
         self.shape = [self.at((page | lo) - 8, 8) for lo in self.table("ShapeTop", 8)]   # bottom row first
         self.col_sub, self.col_wall = sym["COL_SUB"], sym["COL_WALL"]
+        self.o2_full = sym["O2_FULL"]
+        self.o2_cols = sym["COL_O2_OUT"], sym["COL_O2_LOW"], sym["COL_O2_OK"]
 
     def at(self, addr, n):
         return list(self.b[addr - 0xF000: addr - 0xF000 + n])
@@ -119,7 +126,7 @@ class Rom:
 
 
 def expected(st, rom):
-    """169 lines of 160 TIA colour values: line 50, then 84 pairs."""
+    """178 lines of 160 TIA colour values: the gauge, 4 black, line 50, 84 pairs."""
     s = st["scroll"]
     walls = [rom.wall_line(b) for b in st["rowByte"]]
 
@@ -131,7 +138,11 @@ def expected(st, rom):
                     px[x0 + k] = col
         return px
 
-    out = [line(s // 6, [])]                             # line 50: the top row, no players
+    o2 = st["oxygen"]                                    # the gauge: 4 pixels for every 2 units, from x 16
+    col = rom.o2_cols[(o2 >= rom.o2_full // 4) + (o2 >= rom.o2_full // 2)]
+    bar = [col if 16 <= x < 16 + 4 * min(o2 >> 1, 32) else BLACK for x in range(160)]
+    out = [bar[:] for _ in range(GAUGE_LINES)] + [[BLACK] * 160 for _ in range(GAP_LINES)]
+    out.append(line(s // 6, []))                        # line 50: the top row, no players
     for p in range(PAIRS):
         y, bp, band = PAIRS - p, (p + s) % 12, (p + s) // 12
         sprites = []
@@ -185,6 +196,7 @@ def main():
         cover["kind"].update(st["bandKind"])
         cover["thing x"].update(st["bandX"])
         cover["submarine x"].add(st["subX"])
+        cover["oxygen"].add(st["oxygen"] >> 1)
         if wrong or total != 262:
             bad += 1
             if args.keep:
@@ -193,19 +205,23 @@ def main():
             if shown < 6:
                 shown += 1
                 y, x = wrong[0] if wrong else (0, 0)
-                where = "line 50" if y == 0 else f"pair {(y - 1) // 2} line {'AB'[(y - 1) % 2]}"
+                where = (f"gauge line {y}" if y < GAUGE_LINES else f"line {41 + y}" if y < HEAD
+                         else f"pair {(y - HEAD) // 2} line {'AB'[(y - HEAD) % 2]}")
                 print(f"  FAIL  sample {i}: scroll {st['scroll']}: {len(wrong)} wrong pixels, the first at {where}, "
                       f"x {x}: wanted colour ${exp[y][x]:02X}, got {px[x, r0 + y]}; {total} lines")
     if alike:
         print(f"  FAIL  these TIA colours look the same in the picture, so they cannot be told apart: {alike}")
     xs = cover["thing x"]
     full = (cover["scroll"] == set(range(12)) and cover["kind"] == set(range(8))
-            and min(xs) <= 17 and max(xs) >= 142 and len(xs) >= 120)
+            and min(xs) <= 17 and max(xs) >= 142 and len(xs) >= 120
+            and cover["oxygen"] == set(range(33)))
     if not full:
-        print(f"  FAIL  the samples did not cover every scroll and kind and the whole width: scroll "
-              f"{sorted(cover['scroll'])}, kinds {sorted(cover['kind'])}, {len(xs)} places from {min(xs)} to {max(xs)}")
+        print(f"  FAIL  the samples did not cover every scroll, kind and gauge length and the whole width: scroll "
+              f"{sorted(cover['scroll'])}, kinds {sorted(cover['kind'])}, {len(xs)} places from {min(xs)} to {max(xs)}, "
+              f"gauge lengths {sorted(cover['oxygen'])}")
     print(f"trench sweep: {len(states)} random trenches, {LINES * 160:,} pixels each, the trench from picture row {r0}; "
-          f"every scroll 0 to 11, every kind of thing, {len(xs)} places from x {min(xs)} to {max(xs)}: "
+          f"every scroll 0 to 11, every kind of thing, {len(xs)} places from x {min(xs)} to {max(xs)}, "
+          f"every length of the gauge: "
           f"{'all pass' if not (bad or alike or not full) else str(bad) + ' FAILED'}")
     sys.exit(1 if bad or alike or not full else 0)
 
