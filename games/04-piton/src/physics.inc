@@ -70,7 +70,7 @@ Physics
         bcc .rts
         lda lives
         bne .again
-        jmp End                 ; out of lives: A = 0, the echo not reached
+        jmp Fail                ; out of lives
 .again
         jmp StartClimber        ; stand again on the ledge you came in by
 .rts
@@ -169,16 +169,17 @@ Physics
 .throw
         bit press
         bpl .modes
-        lda pMode
-        cmp #ROPE
-        bcs .modes              ; GROUND or AIR only
         lda pDir
         bne .modes
-        ldx #2                  ; straight up while up is held
+        ldx #2                  ; straight up from the floor (decision 28),
+        lda pMode               ; and in the air while up is held
+        beq .dir
+        cmp #ROPE
+        bcs .modes              ; GROUND or AIR only
         lda stick
         and #STICK_U
         bne .dir
-        lda facing              ; else the way you face: 1 or 3
+        lda facing              ; else, in the air, the way you face: 1 or 3
         clc
         adc #2
         tax
@@ -242,7 +243,15 @@ RopeMode
         jmp WrapSub
 .inside
         bit press
-        bpl .hold
+        bmi .letGo              ; fire lets go
+        bit hazard              ; and a bat that touches the hands knocks you
+        bpl .hold               ; off. Tested here and not after the climber
+        jsr BatX                ; moves, so it can never fall on the frame a
+        adc #4                  ; piton holds in mid-air: the two together
+        ldy #BAT_P-1            ; outlasted overscan (decision 28). BatX
+        jsr Touch               ; leaves C clear: its middle
+        bcs .hold
+.letGo
         jsr Release             ; let go, and fall this frame
         jmp AirMode
 .hold
@@ -472,14 +481,7 @@ AirMode
         ldx cxHi
         jsr FloorAt
         beq .pit
-        lda vyHi                ; vy > SPLAT: too hard
-        cmp #SPLAT_HI
-        bcc .land
-        bne .die
-        lda vyLo
-        bne .die
-.land
-        lda #SND_LAND
+        lda #SND_LAND           ; any landing on floor is safe (decision 28)
         jsr Snd
         lda #GROUND
         sta pMode
@@ -1091,7 +1093,7 @@ Clock
         cld
         ora secHi
         bne .running
-        jsr End                 ; A = 0: the echo not reached
+        jsr Fail                ; out of time
         sec
         rts
 .running
@@ -1171,9 +1173,15 @@ BatX
         adc #16
         rts
 
+; Fail: the run is over and the echo not reached. The life-lost buzz, twice,
+; which also keeps fire from starting the next run for half a second.
 ; End: A = 1 if the echo was reached. The mark: that, and one each for two
 ; minutes or more left, six relics or more, and no life lost. At least 1.
         SUBROUTINE
+Fail
+        lda #SND_DIE
+        jsr Snd2
+        lda #0
 End
         ldx secHi
         cpx #2
@@ -1193,7 +1201,7 @@ End
         rts
 
 ; Objects: after the climber moves: the falling rock, then the rail end in
-; the echo's room, a relic not yet collected, or a bat.
+; the echo's room or a relic not yet collected. The bat is in RopeMode.
         SUBROUTINE
 Objects
         lda gState
@@ -1220,7 +1228,7 @@ Objects
         jmp End
 .relic
         jsr RelicHere
-        bcc .bat
+        bcc .rts
         sta t1
         stx t2
         lda #RELIC_X
@@ -1241,18 +1249,6 @@ Objects
         jmp Snd2
 .rts
         rts
-.bat
-        bit hazard              ; no relic: a bat knocks you off the rope
-        bpl .rts
-        lda pMode
-        cmp #ROPE
-        bne .rts
-        jsr BatX
-        adc #4                  ; its middle. C is clear
-        ldy #BAT_P-1
-        jsr Touch
-        bcs .rts
-        jmp Release
 
 ; Touch: A = x, Y = pair -> C clear if the hands are within TOUCH_X pixels
 ; and TOUCH_P pairs of it.

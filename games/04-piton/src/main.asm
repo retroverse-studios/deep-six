@@ -339,9 +339,9 @@ KernelDone
         dex
         bpl .clear
         jsr NewScene
-        lsr swNew               ; RESET: the run starts
-        bcs .frameDone
-        lda #WAIT               ; SELECT alone: it waits for RESET
+        lsr swNew               ; RESET, or fire below: the run starts
+        beq .frameDone
+        lda #WAIT               ; SELECT: it waits for RESET or fire
         sta gState
         bne .frameDone
         ENDIF
@@ -349,6 +349,11 @@ KernelDone
         IFNCONST ROPETEST
         lda gState              ; nothing moves unless a run is on
         beq .run
+        lda snd0                ; no run: fire starts one, as RESET does, once
+        bne .idle               ; channel 0 is silent. A run that ends starts
+        bit INPT4               ; a sound, so a press already on its way
+        bpl .sameGame           ; cannot start the next one
+.idle
         lda roomChange          ; but a room still to build is built
         beq .frameDone
         jsr ApplyChange
@@ -810,11 +815,9 @@ SceneInit                       ; roofPF0[4] roofPF1[4] roofPF2[4], floor PF0-2,
 CodeEnd
 ; Nothing may read $FFE0 to $FFF9, where bankswitched cartridges keep their
 ; switches: gate 1. So the room ends at $FFE0, 26 bytes short of the vectors.
+; The Makefile stops the build if CodeEnd is past $FFE0. An ERR here fired
+; on an early pass, when the sizes were up to 6 bytes too large.
         ECHO "ROM bytes free:", [$FFE0 - CodeEnd]d, "below $FFE0"
-        IF CodeEnd > $FFE0
-            ECHO "the code runs past $FFE0, into bytes nothing may read"
-            ERR
-        ENDIF
         ECHO "RAM bytes used:", [RamEnd - $80]d, "of 128, plus the stack"
 
         ORG $FFFA

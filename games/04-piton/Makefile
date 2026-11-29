@@ -22,13 +22,20 @@ build/ropetest.bin: $(SRC)
 	@mkdir -p build
 	$(DASM) -DROPETEST=1 -obuild/ropetest.bin -lbuild/ropetest.lst -sbuild/ropetest.sym
 
-# Gate 1 is here: the ROM must be exactly 4,096 bytes.
+# Gate 1 is here: the ROM must be exactly 4,096 bytes, and its code and
+# tables must end by $FFDF. The second check reads the symbol file: inside
+# the assembler it fired on an early pass, when the sizes are not yet final.
 $(ROM): $(SRC)
 	@mkdir -p build
 	$(DASM) -o$(ROM) -l$(LST) -s$(SYM)
 	@size=$$(wc -c < $(ROM)); \
 	if [ $$size -ne 4096 ]; then \
 		echo "gate 1 FAIL: ROM is $$size bytes, not 4096"; rm -f $(ROM); exit 1; \
+	fi
+	@end=$$(awk '$$1 == "CodeEnd" { print $$2 }' $(SYM)); \
+	if [ $$((0x$$end)) -gt $$((0xFFE0)) ]; then \
+		echo "gate 1 FAIL: the code ends at $$end, past ffe0, in bytes nothing may read"; \
+		mv $(ROM) build/piton-over.bin; exit 1; \
 	fi
 
 # Gates 1 to 5, full length: 100,000 frames over 20 seeds.
@@ -69,8 +76,8 @@ model:
 	$(PY) tools/model_report.py build/model
 
 run: $(ROM)
-	@echo "Stella keys: F2 starts a game (Fn+F2 on a Mac laptop), F1 picks the game,"
-	@echo "arrows move, Space is fire."
+	@echo "Stella keys: Space is fire, and starts a game. Arrows move. F1 picks the game,"
+	@echo "F2 restarts at any time (Fn+F1 and Fn+F2 on a Mac laptop)."
 	stella $(ROM)
 
 clean:

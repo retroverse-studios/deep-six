@@ -25,8 +25,7 @@ def main():
         f"G_LO            = {pm.G & 0xFF}",
         f"PUMP            = {pm.PUMP}",
         f"HOOK_HI         = {pm.HOOK >> 8}             ; the piton moves whole pairs and pixels",
-        f"SPLAT_HI        = {pm.SPLAT >> 8}             ; SPLAT has a zero low byte",
-        f"W_MAX_HI        = {pm.W_MAX >> 8}             ; so has W_MAX",
+        f"W_MAX_HI        = {pm.W_MAX >> 8}             ; W_MAX has a zero low byte",
         f"WALK_HI         = {pm.WALK >> 8}",
         f"L_MIN           = {pm.L_MIN}",
         f"L_MAX           = {pm.L_MAX}",
@@ -84,7 +83,7 @@ def main():
     ]
     for v in pm.SIN + pm.ATAN + list(pm.KTAB.values()):
         assert 0 <= v < 256
-    assert pm.SPLAT & 0xFF == 0 and pm.W_MAX & 0xFF == 0 and pm.HOOK & 0xFF == 0 and pm.WALK & 0xFF == 0
+    assert pm.W_MAX & 0xFF == 0 and pm.HOOK & 0xFF == 0 and pm.WALK & 0xFF == 0
     assert pm.G < 256
     assert pm.PING & 15 == 12 and pm.PING < 32 and pm.W_MAX >> 7 < 16
     assert all(f[0] == 0xF0 for f in pm.FLOORS)

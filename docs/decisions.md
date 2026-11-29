@@ -410,13 +410,48 @@ Cost in the ROM, estimated: the arctangent table (33 bytes), two more `KTab` ent
    - The gate now fails if any of the ten sounds was never made in its runs, so a sound cannot go unchecked the way the hazards once did.
    - A second emulator, the Atari skill's checker, lists the same writes to the sound chip: the ping at power-on and after RESET, the hiss on a throw, the double buzz on a fall into the pit.
 6. **Not built, for want of room:** a sound for letting go, the slow drip pattern between pings, and the 48-pixel title logo. The first two are a few bytes each and the logo is far more than is left.
-7. **Asked and not answered:** whether the fire button should start a game as well as RESET. The author could not start the game in Stella until told that RESET is F2. It would cost about 10 bytes. `make run` now prints the keys.
+7. **Asked, and settled by decision 28:** whether the fire button should start a game as well as RESET. The author could not start the game in Stella until told that RESET is F2. It would cost about 10 bytes. `make run` now prints the keys.
 8. **The room was 26 bytes smaller than the ledger said.** Gate 1 lets nothing read $FFE0 to $FFFB, where bankswitched cartridges keep their switches. The build counted free bytes up to the vectors at $FFFA, so the 133 bytes decision 26 left for sound were really 107. The first sound build ran 6 bytes into that area and the full gate run caught it: the short runs I use while working do not include that check.
    - The build now counts to $FFE0 and stops with an error past it. The verification spec says so for the other five games: each has 4,064 bytes to use.
    - Three changes found 14 bytes. The ping works out its answer and its pitch from one byte. A throw clears the press with the sound's own number. And `firePrev` keeps last frame's fire as the port gives it, which is 8 bytes shorter.
    - That last one changes one thing a player could notice. After RESET or power-on, fire counts as already held, so holding fire through RESET no longer throws on the first frame. The model's new game starts the same way.
    - A question for the author. The rule covers every bankswitching scheme's switches. Would a narrower rule do? Covering only the scheme a six-game cartridge would use, $FFF4 to $FFFB, would give each game 20 bytes back.
 9. **Cost now.** ROM 8 bytes free of 4,064, RAM 107 of 128. Vertical blank keeps 4.8 lines spare, overscan 2.7. The two reserves in decision 26, about 62 bytes, are untouched.
+
+## 28. Piton: any landing is safe, the floor throw goes up, fire starts a run
+
+**Status:** Decided by the author, 2026-11-29, after playing the M6 build. Built the same day. Points 5 and 6 hold two things the implementer added, and the author has not yet heard or judged them.
+
+The author lost a life and could not tell why. They asked whether a hard landing should be shown or dropped, and whether the piton can only be thrown up. Checking the model for the answers found two faults in the controls and rules, and the gates found a third in the cartridge.
+
+1. **Two deaths gave no visible cause.** Measured on the model.
+   - A rock from your own throw. 1,178 of 3,570 straight-up throws from the entry ledge go through rotten rock. The piece lands 56 frames later, and standing still cost a life every time. Six pixels to the side is clear.
+   - A hard landing, over 4.0 pairs a frame. Decision 21 put it at about one let-go in ten that reaches floor. Nothing on the screen shows the speed.
+2. **Any landing on floor is safe.** The author: it is too hard to see coming. `SPLAT` is gone from the model, the cartridge and the spec. It gave back 12 bytes. Showing a splat picture was the other choice. It needs no RAM, and the implementer put it at 15 to 20 bytes of ROM when 8 were free. It was not built.
+3. **From the floor the piton goes straight up.** A 45-degree throw from the floor held in 0 of 3,570 tries. It needs 79 pairs of rope and has 64, and it gives up before it reaches even the rotten rock. Decision 21 noted that geometry at M2. The control stayed in through four milestones, which was the implementer's miss. It cost 2 bytes to take out.
+   - In the air both throws stay, because there they hold. The author wrote "fire always throws up", and the implementer read that as the floor, where the throw failed.
+   - The other reading was measured. With every throw straight up, all 510 crossings, 64 relics and 8 rail ends can still be done. The 96-pixel pits then take 9.7 seconds against 7.1, and rooms with no floor 11.4 against 9.2. Game 1's clock allows 11.25 seconds a room. Cutting the forward throw in the air too would save about 30 bytes. It is the author's to choose.
+4. **The falling rock stays deadly.** The author's decision. Its warning is the lower hiss and the falling block. The manual has to say so, and say that grey rock is safe to throw into and brown rock drops a piece.
+5. **Fire starts a run.** With no run on, fire held does what RESET does. 8 bytes.
+   - It is guarded. Fire starts a run only while channel 0 is silent. A run can end in the middle of a press: the clock runs out as you let go of the rope, or you touch the rail end. Without a guard that press would start the next run at once, and the player would see a reset with no reason, which is what the author had just complained of.
+   - So a lost run now makes a sound, the life-lost buzz again, when the last life goes and when the clock runs out. 7 bytes. A clock running out was silent before. This is the implementer's addition and a sound, so it is the author's to judge.
+   - The guard is half a second: the buzz for a lost run, the two notes for the rail end.
+   - SELECT pressed in the same frame as RESET now waits. It used to start the run. That saved 2 bytes, and no hand can press both inside one sixtieth of a second on purpose.
+   - Fire still has to be let go before it throws (decision 27, point 8), so the press that starts a run does not throw.
+6. **A bat and a piton in the same frame outlasted overscan.** Gate 8 found it replaying the room proof's new crossing of room $7E. A piton held in mid-air, which works out the rope's angle and place, and in the same frame the bat touched the climber, which works out the speeds of letting go. Together they ran past the timer, so that frame was longer than 262 lines. The fault had been there since M5. No test had met it until the new rules gave the proof new crossings.
+   - The bat is now tested at the start of each frame on the rope, with the fire button, and no longer after the climber moves. A frame in which a piton holds never reaches that test. The knock comes one frame later.
+   - It is 9 bytes smaller, because the test no longer checks the mode or the relic.
+   - Gate 8 has four new cases that fall past the bat while a piton holds overhead. On the build before the fix they leave 1 to 18 cycles of overscan. On this build they leave over 300.
+7. **The size check moved to the Makefile.** The assembler's `ERR` fired on an early pass, when sizes run up to 6 bytes too large. It had passed at M6 only because 8 bytes were free. The Makefile now reads the end of the code from the symbol file. The verification spec says so for the other five games.
+8. **Gate 8 compares all of it.** All 118,192 frames are identical between the model and the cartridge, with 58 runs started by fire, fire held off by a sound 513 times, 68 lost runs, 11 landings faster than 4.0, 646 throws and 10 knocks by a bat. Gates 1 to 5 pass at full length, 104,456 frames. Gate 6's pictures all pass, the rope sweep passes 200 ropes, and the selftest passes. Gate 7 finds all 510 crossings, 64 relics and 8 rail ends under the new rules. A second emulator, the Atari skill's checker, starts a run on fire alone with no RESET, and its next press of fire with the stick at rest throws a piton that holds overhead 21 frames later.
+   - The gate fails if no run was started by fire, if fire was never held off by a sound, if no landing was faster than 4.0, or if the lost-run sound was never made.
+   - Five cartridges broken on purpose each fail it: the hard landing put back, the floor throw going forward, fire starting while a sound plays, no buzz for a lost run, and SELECT with RESET starting the run.
+9. **Cost now.** ROM 12 bytes free of 4,064, RAM 107 of 128, stack 8 of 8. Vertical blank keeps 4.8 lines spare and overscan 3.0. The two reserves in decision 26 are untouched.
+10. **Asked and not answered.**
+    - Is half a second enough guard at the rail end? A longer one costs 2 or 3 bytes.
+    - The narrower hotspot rule in decision 27, point 8, which would give 20 bytes back.
+    - The clock. Game 1 allows 11.25 seconds a room and the proof's own crossings of a room with no floor take 9.2.
+    - The feel questions from M3 and the hazard questions from M5.
 
 ## Open
 

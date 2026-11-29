@@ -31,11 +31,13 @@ On entering any chamber you hear the series ping. The higher its pitch, the clos
 | Input | On the ground | Standing, tied on | In the air | On the rope |
 |---|---|---|---|---|
 | Left, right | Walk | Walk, paying out rope | Nothing | Pump the swing |
-| Up | Aim straight up | Climb: lifts you off the floor | Aim straight up | Climb (reel in) |
+| Up | Nothing | Climb: lifts you off the floor | Aim straight up | Climb (reel in) |
 | Down | Nothing | Nothing | Nothing | Slide down (pay out) |
-| Fire | Throw the piton | Let go of the rope | Throw the piton | Let go |
+| Fire | Throw the piton straight up | Let go of the rope | Throw the piton | Let go |
 
-The piton flies up and forward at 45 degrees in the direction you face, or straight up while the stick is held up.
+From the floor the piton flies straight up. In the air it flies up and forward at 45 degrees the way you face, or straight up while the stick is held up. (Decision 28: a 45-degree throw from the floor ran out of rope before it reached rock in every room, so it was a control that did nothing.)
+
+With no run on, fire starts one, as RESET does. A run that ends makes a sound, and fire is ignored until that sound has finished, so a press already on its way cannot start the next run. RESET starts a run at any time. SELECT steps the game number and waits. (Decision 28.)
 
 The game calls reeling *climbing*, because that is what up on a rope means to anyone holding a stick.
 
@@ -49,14 +51,14 @@ The game calls reeling *climbing*, because that is what up on a rope means to an
 - Swing down onto floor and you stand, still tied on. Only fire lets go of the rope.
 - Let go and you fly with the speed and direction you had. You can throw again in mid-air.
 - Leave a chamber by either side. The rope lets go at the edge, and you arrive in the next chamber with the speed you left with.
-- Land on floor at a sane speed and you are walking. Land too hard, or miss the floor, and you lose a life.
+- Land on floor and you are walking, however far you fell. Miss the floor and you lose a life. Until decision 28 a landing faster than 4.0 pairs a frame cost a life. Nothing on the screen showed that speed coming, so the author dropped the rule.
 - Every chamber has a 16-pixel ledge at each side. You always have somewhere to stand when you arrive on foot.
 
 ### Hazards and objects
 
 | Thing | Drawn with | Effect |
 |---|---|---|
-| Bat | Player 1 | Flies back and forth at one height, a pixel a frame. Knocks you off the rope if it touches you there. It does not trouble a climber who is walking or falling. Not lethal by itself |
+| Bat | Player 1 | Flies back and forth at one height, a pixel a frame. Knocks you off the rope if it touches you there. It does not trouble a climber who is walking or falling. Not lethal by itself. It is tested at the start of each frame on the rope, so it never knocks on the frame a piton holds (decision 28) |
 | Drip | Missile 1 | A drop of grit from the top of the screen, at one place in the room, every two seconds. Costs a life |
 | Falling rock | Missile 1 | The piece your piton broke off rotten rock, falling from where it broke. Costs a life |
 | Relic | Player 1 | 32 in the Hollow. Touch to collect |
@@ -81,7 +83,7 @@ The mark: one pip for reaching the echo. One more for two minutes or more left o
 
 ### Status strip
 
-Six characters: two digits of relics, a blank, then minutes and two digits of seconds. Between lives, the lives show as pips in place of the relics. Waiting for RESET, the strip is the same with the clock to come, which is how SELECT shows the game: 6:00 to 9:00. After a run it shows the mark as pips. (Decision 26.)
+Six characters: two digits of relics, a blank, then minutes and two digits of seconds. Between lives, the lives show as pips in place of the relics. Waiting for fire or RESET, the strip is the same with the clock to come, which is how SELECT shows the game: 6:00 to 9:00. After a run it shows the mark as pips. (Decision 26.)
 
 ## 3. Screen
 
@@ -168,7 +170,7 @@ If a room fails, change the generator, not the room. For example, force a solid 
 
 The tool writes the winning input script for every room. The harness replays a sample of them on the ROM as part of gate 8.
 
-Built in M4 as a best-first search over the moves a player makes (walk, throw up or ahead, climb, walk off a ledge, pump, pump and climb, let go past an angle, throw again in the air), with states remembered coarsely. All 510 crossings are found in about 3 seconds.
+Built in M4 as a best-first search over the moves a player makes (walk, throw, climb, walk off a ledge, pump, pump and climb, let go past an angle, throw again in the air, ahead or straight up), with states remembered coarsely. All 510 crossings are found in under half a minute.
 
 ## 6. Physics
 
@@ -181,7 +183,6 @@ All positions and speeds are 8.8 fixed point. Angles are in units of 256 to the 
 | `G` | `$002C` | Gravity in pairs per frame squared, used for falling and swinging alike |
 | `WALK` | 1.0 | Pixels per frame |
 | `HOOK` | 3.0 | Piton speed, per axis |
-| `SPLAT` | 4.0 | Landing faster than this, in pairs per frame, costs a life. 3.0 killed 16 of 28 releases from an ordinary swing (decision 21) |
 | `PUMP` | `$0004` | Added to angular speed per frame while the stick is held |
 | `L` range | 12 to 64 | Rope length in pairs. 64 so a straight-up throw from the floor reaches the solid rock (decision 22) |
 
@@ -198,7 +199,7 @@ That is three multiplies a frame. The sine comes from a 33-byte quarter-wave tab
 
 **Letting go.** Speed along the arc is `3 L w / 128`, which is within 5 percent of `L w / 40.74`. It is kept in sixteenths of a pair a frame: `m = 3 L (|w| >> 3) >> 8`. Across is `m cos >> 3`, down is `m |sin| >> 3`, with the signs of `w` and the angle put back. You turn to face the way you fly. (Decisions 23 and 26.)
 
-**Throwing.** Fire throws the way you face, on the ground or in the air, or straight up while up is held. A throw needs a new press, and after RESET or power-on fire counts as already held, so it has to be let go first. (Decision 27.) The piton moves 3 pixels and 3 pairs a frame. The model reads the room's playfield bytes, as the kernel draws them, rather than the collision latch, so the ROM and the model see the same rock. It gives up off a side, out of the top, or when the rope it would need is longer than 64 pairs. On solid rock the anchor is the rock's underside. The rope is as long as the distance from the hands to the anchor: the larger offset plus three eighths of the smaller. Standing, you stay standing, tied on. In the air, you are put on the rope at the angle you hang, from the arctangent table, with your sideways speed as angular speed: `m = min(|vx| >> 2, 255) * KTab[L]`, `w = (m >> 4) + (m >> 5)`, with the sign of `vx`. The swing starts the frame after the piton holds. (Decision 23.)
+**Throwing.** Fire throws straight up from the floor. In the air it throws the way you face, or straight up while up is held. A throw needs a new press, and after RESET or power-on fire counts as already held, so it has to be let go first. (Decision 27.) The piton moves 3 pixels and 3 pairs a frame. The model reads the room's playfield bytes, as the kernel draws them, rather than the collision latch, so the ROM and the model see the same rock. It gives up off a side, out of the top, or when the rope it would need is longer than 64 pairs. On solid rock the anchor is the rock's underside. The rope is as long as the distance from the hands to the anchor: the larger offset plus three eighths of the smaller. Standing, you stay standing, tied on. In the air, you are put on the rope at the angle you hang, from the arctangent table, with your sideways speed as angular speed: `m = min(|vx| >> 2, 255) * KTab[L]`, `w = (m >> 4) + (m >> 5)`, with the sign of `vx`. The swing starts the frame after the piton holds. (Decision 23.)
 
 **Speed limit.** Angular speed is held to 7 units a frame at the start of each frame on the rope, so every product stays in range. Only climbing hard on a fast swing reaches it.
 
@@ -256,7 +257,9 @@ Estimates. The right-hand column adds 30 percent, because first estimates of 650
 
 Piton has room. That is another reason it goes first. Spend the room on the stretch list in order, and stop when 32 bytes are left.
 
-**Measured at M6 (decision 27).** 8 bytes are free. The room ends at $FFE0 and not at the vectors: gate 1 lets nothing read the 26 bytes from $FFE0 to $FFF9, where bankswitched cartridges keep their switches. So a 4K game has 4,064 bytes to use, and every free figure before M6 was 26 too high.
+**Measured after decision 28.** 12 bytes are free. Dropping the hard landing gave back 12 and moving the bat's test into the rope step 9. The floor throw took 2, starting on fire 8 and the sound for a lost run 7.
+
+**Measured at M6 (decision 27).** 8 bytes were free. The room ends at $FFE0 and not at the vectors: gate 1 lets nothing read the 26 bytes from $FFE0 to $FFF9, where bankswitched cartridges keep their switches. So a 4K game has 4,064 bytes to use, and every free figure before M6 was 26 too high.
 
 **Measured at M3 (decision 23).** The physics, with its four tables, takes about 1,700 bytes, against the 895 estimated above for walking, swinging, throwing and the arithmetic. The rope's set-up is 304. 577 bytes are free for M4 to M6. The estimates above for those come to 900, or 1,165 with margin. ROM is now the game's tightest resource: see decision 23 for the plan.
 
@@ -277,6 +280,9 @@ As built in M6 (decision 27). It takes 107 bytes and 2 bytes of RAM, against the
 | Life lost | Any death | $07 | A low buzz, twice |
 | Relic | You touch a relic | $14 | A clean note, 748 Hz, twice |
 | The echo reached | You touch the rail end | $0C | A clean note, 403 Hz, twice |
+| The run lost | The last life has gone, or the clock has run out | $07 | The life-lost buzz again, twice. After the last life it follows the death's own buzz by a second |
+
+The last two also guard the fire button. Fire starts a run only while channel 0 is silent, so each keeps fire off for half a second after the run ends. (Decision 28.)
 
 **The rope's creak** fills channel 0 whenever nothing else is sounding and you are on the rope. Its speed number is the swing's angular speed divided by 128, from 0 to 14. At 0 it is silent. Above that, it gets louder and higher as the swing gets faster, so it swells at the bottom of each swing and dies away at the turn. That tells the player when to let go. The tone is 1, a rasp, from 140 Hz at the slowest to 1,048 Hz at the speed limit. A normal swing peaks between 160 and 190 Hz.
 
@@ -287,7 +293,7 @@ Not built, for want of room: a sound for letting go, and the slow drip pattern b
 ## 10. Stretch list, in order
 
 1. Two walking frames and separate poses for swinging and falling. The walking frames are in, since M3 (43 bytes); the poses are not.
-2. A 48-pixel title logo and the series ping on the title screen. The ping is in: it sounds at power-on, when the first room is built. The logo does not fit: 8 bytes are free after M6.
+2. A 48-pixel title logo and the series ping on the title screen. The ping is in: it sounds at power-on, when the first room is built. The logo does not fit: 12 bytes are free after decision 28.
 3. A second creature that drops from the roof when you swing under it.
 4. Rising-air chambers, where falling is slower and one long glide can cross the room.
 5. Tinted chambers every 32 rooms, so the player can tell how far round the ring they are.
@@ -332,3 +338,7 @@ M2 goes to the author before any swing code is written in assembly. If the swing
    - Does the answered ping tell you the side clearly, or does it give too much away?
    - Is the last four rooms' ping, at 5,240 Hz, too shrill?
    - Do the hiss, the note, the thump and the buzz read as a throw, a hold, a landing and a death?
+6. After decision 28:
+   - Is half a second long enough to keep a stray press of fire from starting the next run, above all at the rail end? A longer hold costs 2 or 3 bytes.
+   - A rock your own piton breaks falls on you in just under a second if you stand still. The author kept it deadly. Does the first room teach that fairly?
+   - The clock allows 11 seconds a room in game 1. The proof's own crossings of a room with no floor take 9. Is that too tight for a new player?

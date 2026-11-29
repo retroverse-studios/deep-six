@@ -43,7 +43,6 @@ from dataclasses import dataclass, field
 G = 0x002C              # gravity, pairs a frame a frame
 WALK = 0x0100           # pixels a frame
 HOOK = 0x0300           # the piton's speed, on each axis
-SPLAT = 0x0400          # landing faster than this, pairs a frame, costs a life (author, decision 22)
 PUMP = 0x0004           # added to w each frame the stick is held
 L_MIN, L_MAX = 12, 64   # whole pairs. 64 so a straight-up throw from the floor reaches rock (decision 22)
 ANGLE_MAX = 56          # whole angle units either side of straight down
@@ -282,6 +281,14 @@ def end(s, reached):
     minutes or more left, six relics or more, and no life lost. At least 1."""
     s.state = OVER
     s.mark = max(1, reached + (s.secs >= 120) + (s.relics >= 6) + (s.lives == LIVES))
+
+
+def fail(s):
+    """The run is over and the echo not reached: out of lives, or out of
+    time. The life-lost buzz, twice, which also keeps fire from starting
+    the next run for half a second."""
+    snd(s, SND_DIE, "the run lost", 31)
+    end(s, 0)
 
 
 def die(s, why):
@@ -537,19 +544,26 @@ def stand(s):
 
 def step(s, room, stick="", fire=False):
     """One frame of the game, as overscan runs it: the clock, the climber,
-    then what the climber touches. Nothing moves unless a run is on."""
+    then what the climber touches. Nothing moves unless a run is on.
+
+    Returns True when fire starts a run: with none on, and channel 0 silent,
+    fire held does what RESET does. The caller then makes the new game, as
+    it does for RESET. The silence is the guard: a run that ends starts a
+    sound, so a press already on its way cannot start the next one."""
     sound_tick(s)
     if s.state != PLAY:
+        if fire and not s.snd0:
+            return True
         if s.change:                                   # waiting or over: a room still to build
             apply_change(s, room)
-        return
+        return False
     s.cf += 1
     if s.cf == 60:
         s.cf = 0
         s.secs -= 1
         if s.secs == 0:
-            end(s, 0)
-            return
+            fail(s)
+            return False
     move(s, room, stick, fire)
     if s.state != PLAY:
         return
@@ -568,10 +582,6 @@ def step(s, room, stick="", fire=False):
                 s.relic_bits |= 1 << n
                 s.relics += 1
                 snd(s, SND_RELIC, "relic", 31)
-        elif (s.hazard & BAT and s.mode == ROPE and abs(hx - (bat_x(s) + 4)) <= TOUCH_X
-              and abs(hy - (BAT_P - 1)) <= TOUCH_P):
-            release(s)                                 # the bat knocks you off the rope
-            s.knocks += 1
 
 
 def move(s, room, stick="", fire=False):
@@ -586,7 +596,7 @@ def move(s, room, stick="", fire=False):
         s.dead_time += 1
         if s.dead_time >= RESPAWN:
             if s.lives == 0:
-                end(s, 0)
+                fail(s)
                 return
             s.mode, s.dead_time, s.piton, s.facing = GROUND, 0, None, s.entry
             s.x = (START_X if s.entry > 0 else 159 - START_X) << 8    # the ledge you came in by
@@ -616,10 +626,11 @@ def move(s, room, stick="", fire=False):
                     attach(s, x8, (y8 | 3) + 1)                # holds at the rock's underside
                     return                                     # and the swing starts next frame
 
-    # Throwing, on the ground or in the air: straight up while up is held,
-    # else the way you face.
+    # Throwing. From the floor the piton goes straight up: at 45 degrees it
+    # ran out of rope before it reached any rock, in every room (decision 28).
+    # In the air it goes the way you face, or straight up while up is held.
     if press and s.mode in (GROUND, AIR) and not s.piton:
-        s.piton = (s.x, s.y, 0 if "U" in stick else s.facing)
+        s.piton = (s.x, s.y, 0 if s.mode == GROUND or "U" in stick else s.facing)
         snd(s, SND_THROW, "throw")
         press = False
 
@@ -630,7 +641,12 @@ def move(s, room, stick="", fire=False):
             release(s)                  # out of a side last frame: the rope lets go,
             wrap(s)                     # and you come in at the other side
             return
-        if press:
+        knocked = False                 # a bat that touches the hands knocks you off.
+        if not press and s.hazard & BAT:    # Tested before the climber moves, so it
+            hx, hy = s.hands()              # never falls on the frame a piton holds
+            knocked = abs(hx - (bat_x(s) + 4)) <= TOUCH_X and abs(hy - (BAT_P - 1)) <= TOUCH_P
+            s.knocks += knocked
+        if press or knocked:
             release(s)                  # and fall through to the air, this frame
         else:
             if "L" in stick:
@@ -693,12 +709,9 @@ def move(s, room, stick="", fire=False):
             return
         feet = hy + HEIGHT
         if s.vy > 0 and feet >= FLOOR_TOP and feet - (s.vy >> 8) - 1 < FLOOR_TOP and room.floor_at(hx):
-            if s.vy > SPLAT:
-                die(s, f"landed at {s.vy / 256:.2f} pairs a frame")
-            else:
-                snd(s, SND_LAND, "landing")
-                s.mode = GROUND
-                stand(s)
+            snd(s, SND_LAND, "landing")                # any landing on floor is safe (decision 28)
+            s.mode = GROUND
+            stand(s)
         elif feet >= PIT_TOP + 5:
             die(s, "fell into the pit")
 

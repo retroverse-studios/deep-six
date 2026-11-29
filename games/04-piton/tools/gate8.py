@@ -9,7 +9,9 @@ state and the roof's rock. Any difference fails the gate, and the report
 shows the frame, the input and both states.
 
 The frame RESET is pressed builds the room and the climber afresh, and the
-climber does not move in it. In every other frame the model takes one step.
+climber does not move in it. So does a frame with fire held while no run is
+on and channel 0 is silent: the model's step says so, and the new game is
+made here as RESET's is. In every other frame the model takes one step.
 
 Each value is compared only in the modes that use it: the angle and its
 speed on the rope, the anchor and rope length on the rope or tied on, the
@@ -233,10 +235,10 @@ class Climber:
         self.t = 0
 
     def __call__(self, s):
-        if s.state != pm.PLAY:
+        if s.state != pm.PLAY:                               # start the next run: RESET, or fire
             self.plan = None
             self.t = 0
-            return {"reset": True}
+            return {"fire": True} if self.q.random() < 0.5 else {"reset": True}
         p = self.plan
         self.t += 1
         if p is None or self.t > 1500:
@@ -297,9 +299,10 @@ class Swing:
 def hazard_cases():
     """Start states that walk into each hazard: (name, State, inputs).
     Under a drip, standing; under rotten rock, throwing straight up into
-    it and standing still; on a short rope at the bat's height."""
+    it and standing still; on a short rope at the bat's height; and falling
+    past the bat as a piton holds overhead."""
     out = []
-    drips = rots = bats = 0
+    drips = rots = bats = holds = 0
     for sd in range(1, 256):
         if sd >> 5 == 0b101:
             continue
@@ -320,6 +323,22 @@ def hazard_cases():
             st = pm.State(mode=pm.ROPE, ax=80, ay=8, L=24, **base)
             pm.place_on_rope(st)
             out.append((f"at the bat's height in room ${sd:02X}", st, []))
+        if hz & pm.BAT and not hz & pm.DRIP and cols[10] == 2 and holds < 4:
+            # Falling past the bat's height with the bat there, a piton thrown
+            # straight up holds in bare rock: the bat's knock must wait a frame.
+            # The two in one frame once outlasted overscan (decision 28).
+            st = pm.State(mode=pm.AIR, x=84 << 8, y=24 << 8, frame=52, **base)
+            inputs = [("", False), ("U", True)]
+            s2, r2 = pm.State(**vars(st)), pm.Room.empty()
+            seen = []
+            for k in range(20):
+                k0 = s2.knocks
+                pm.step(s2, r2, *(inputs[k] if k < len(inputs) else ("", False)))
+                seen.append(("holds" if "piton holds" in s2.heard else "") + ("knock" if s2.knocks > k0 else ""))
+            if "holds" in seen and seen[seen.index("holds") + 1] == "knock":
+                holds += 1
+                out.append((f"a piton holds beside the bat in room ${sd:02X}", st, inputs))
+    assert holds, "no case of a piton holding in mid-air with the bat there"
     return out
 
 
@@ -362,8 +381,9 @@ def play(args):
     elif kind not in ("swing", "hazard"):
         player = (Player if kind == "random" else Climber)(seed)
     seen = {m: 0 for m in MODES}
-    events = {"rocks and drips": 0, "lives lost to them": 0, "knocked off by a bat": 0, "rooms entered": 0, "w at its limit": 0, "landings over 3.0": 0, "throws": 0, "attaches standing": 0, "attaches in the air": 0, "releases": 0,
-              "side exits": 0, "rock broken": 0, "landings": 0, "deaths": 0, "respawns": 0, "resets": 0}
+    events = {"rocks and drips": 0, "lives lost to them": 0, "knocked off by a bat": 0, "rooms entered": 0, "w at its limit": 0, "landings over 4.0": 0, "throws": 0, "attaches standing": 0, "attaches in the air": 0, "releases": 0,
+              "side exits": 0, "rock broken": 0, "landings": 0, "deaths": 0, "respawns": 0, "resets": 0,
+              "started by fire": 0, "fire held off by a sound": 0}
     reset_prev = select_prev = False
     hold = False
     for f in range(frames):
@@ -377,15 +397,21 @@ def play(args):
         vy0 = s.vy + pm.G
         new_sel, new_res = select and not select_prev, reset and not reset_prev
         select_prev, reset_prev = select, reset
+        started = False
         if new_sel or new_res:                              # a new game, and nothing moves this frame:
-            v = (s.variation + 1) & 3 if new_sel else s.variation   # SELECT steps the game number,
-            if new_res:                                     # RESET starts the run, SELECT alone waits
+            v = (s.variation + 1) & 3 if new_sel else s.variation   # SELECT steps the game number
+            if new_sel:                                     # and waits, even with RESET on the same
+                s, room = pm.power_on(v, far=left_a)        # frame; RESET starts the run
+            else:
                 s, room = pm.new_game(v, far=left_a)
                 events["resets"] += 1
-            else:
-                s, room = pm.power_on(v, far=left_a)
         else:
-            pm.step(s, room, stick, fire)
+            if fire and s.state != pm.PLAY and s.snd0 > 1:  # the count the driver will leave is not 0
+                events["fire held off by a sound"] += 1
+            started = pm.step(s, room, stick, fire)
+            if started:                                     # fire, with no run on: as RESET
+                s, room = pm.new_game(s.variation, far=left_a)
+                events["started by fire"] += 1
         try:
             run.frame(stick=stick, fire=fire, reset=reset, select=select, left_a=left_a)
         except Stop as e:
@@ -405,7 +431,7 @@ def play(args):
             dead |= {"tone0"}                               # was last played on it
         if not s.snd1:
             dead |= {"tone1"}
-        if new_sel or new_res:                              # the driver ran before the switches were
+        if new_sel or new_res or started:                   # the driver ran before the switches were
             dead |= {"vol"}                                 # acted on: the volume is one frame behind
         diff = [k for k in want if want[k] != got[k] and k not in dead]
         if oob or diff:
@@ -425,9 +451,8 @@ def play(args):
             events["sound: " + name] = events.get("sound: " + name, 0) + 1
         if abs(s.w) >= pm.W_MAX and s.mode == pm.ROPE:
             events["w at its limit"] += 1
-        if before[0] == pm.AIR and vy0 > 0x300 and (s.mode == pm.GROUND or
-                                                    s.mode == pm.DEAD and s.died.startswith("landed")):
-            events["landings over 3.0"] += 1
+        if before[0] == pm.AIR and vy0 > 0x400 and s.mode == pm.GROUND:
+            events["landings over 4.0"] += 1
         m0, flying0, rock0, exits0, _ = before
         if not flying0 and s.piton and s.mode in (pm.GROUND, pm.AIR):
             events["throws"] += 1
@@ -537,10 +562,14 @@ def main():
         heard = {k[7:]: n for k, n in sorted(events.items()) if k.startswith("sound")}
         print("  sounds: " + ", ".join(f"{k} {n:,}" for k, n in heard.items()))
         want = {"throw", "piton holds", "rock broken", "landing", "life lost", "relic", "creak", "ping",
-                "ping, answered", "the echo reached"}
+                "ping, answered", "the echo reached", "the run lost"}
         if not mutate and want - set(heard):
             print(f"  FAIL  no run made these sounds, so they were not compared: {sorted(want - set(heard))}")
             sys.exit(1)
+        for k in ("started by fire", "fire held off by a sound", "landings over 4.0"):
+            if not mutate and not events.get(k):
+                print(f"  FAIL  no run had this, so it was not compared: {k}")
+                sys.exit(1)
     sys.exit(1 if fails else 0)
 
 

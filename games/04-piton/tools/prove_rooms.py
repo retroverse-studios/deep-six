@@ -9,7 +9,7 @@ standing on the entry ledge, facing in, and must leave by the far side
 alive. The search is best-first over the moves a player makes, each a
 short closed loop of frames run on the physics model:
 
-  on the ground   walk on, walk back, throw straight up, throw ahead
+  on the ground   walk on, walk back, throw (it goes straight up)
   tied on         climb, walk on (off the ledge: a swing), walk back, let go
   on the rope     pump with the swing, pump and climb at the bottom,
                   climb, slide, let go when swinging ahead past an angle
@@ -200,7 +200,7 @@ def moves(s, d):
     wait = [("wait", hold("", 16))] if busy else []
     if s.mode == pm.GROUND:
         return [("walk on", walk(fwd, 4)), ("walk on far", walk(fwd, 16)), ("walk back", walk(back, 6)),
-                ("throw up", throw(True)), ("throw ahead", throw(False))] + wait
+                ("throw", throw(True))] + wait
     if s.mode == pm.TIED:
         return [("climb", hold("U", 6)), ("climb far", hold("U", 16)), ("walk on", walk(fwd, 4)),
                 ("walk on far", walk(fwd, 16)), ("walk back", walk(back, 6)), ("let go", let_go)] + wait

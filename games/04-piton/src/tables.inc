@@ -4,8 +4,7 @@
 G_LO            = 44
 PUMP            = 4
 HOOK_HI         = 3             ; the piton moves whole pairs and pixels
-SPLAT_HI        = 4             ; SPLAT has a zero low byte
-W_MAX_HI        = 7             ; so has W_MAX
+W_MAX_HI        = 7             ; W_MAX has a zero low byte
 WALK_HI         = 1
 L_MIN           = 12
 L_MAX           = 64

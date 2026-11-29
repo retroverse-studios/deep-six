@@ -168,10 +168,10 @@ def main():
 
     # ---- 4. letting go at each moment of a swing -----------------------
     fig, ax = plt.subplots(figsize=(7, 4.6))
-    draw_room(ax, room, "Letting go every 4 frames of one swing. Green: stood. Blue: out of\nthe side, to the next chamber. Grey: the pit. Red: landed too hard")
+    draw_room(ax, room, "Letting go every 4 frames of one swing. Green: stood. Blue: out of\nthe side, to the next chamber. Grey: the pit")
     base = pm.State(mode=pm.ROPE, ax=80, ay=8, L=40, angle=48 << 8)
     pm.place_on_rope(base)
-    outcomes = {"stood": 0, "splat": 0, "out of the side, to the next chamber": 0, "pit": 0}
+    outcomes = {"stood": 0, "out of the side, to the next chamber": 0, "pit": 0}
     for k in range(0, 110, 4):
         s = pm.State(**vars(base))
         for _ in range(k):
@@ -184,10 +184,10 @@ def main():
             path.append((s.x / 256, s.y / 256))
             if s.mode in (pm.GROUND, pm.DEAD) or s.exits:
                 break
-        how = ("stood" if s.mode == pm.GROUND else "splat" if "landed" in s.died
+        how = ("stood" if s.mode == pm.GROUND
                else "out of the side, to the next chamber" if s.exits else "pit")
         outcomes[how] += 1
-        col = {"stood": "#2a2", "splat": "#d22", "out of the side, to the next chamber": "#36c", "pit": "#999"}[how]
+        col = {"stood": "#2a2", "out of the side, to the next chamber": "#36c", "pit": "#999"}[how]
         ax.plot([p[0] for p in path], [p[1] for p in path], color=col, lw=0.8)
     ax.plot([80], [8], "ko", ms=3)
     note(f"\nLetting go from a 40-pair rope swinging 48 units, at 28 moments: " +
@@ -229,7 +229,7 @@ def main():
                 break
             if s.mode == pm.DEAD:
                 break
-        how = ("out right" if s.exits else "splat" if "landed" in s.died else "pit"
+        how = ("out right" if s.exits else "pit"
                if s.mode == pm.DEAD else "stood right" if s.x >> 8 >= 104 and s.mode == pm.GROUND
                else "never let go" if not let_go else "stood left")
         return how, f, path
