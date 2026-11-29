@@ -92,9 +92,10 @@ def check_walk(run, say):
         r.frame()
     say("power-on waits", ram("gState") == 1, f"gState {ram('gState')}")
     say("with a full tank and one spare", (ram("oxygen"), ram("tanks")) == (64, 1), f"{ram('oxygen')}, {ram('tanks')}")
+    say("and the title's ping going out", ram("ping") in (2, 3) and r.m.tia[0x15] & 15 == 12, f"ping {ram('ping')}, AUDC0 {r.m.tia[0x15] & 15}")
     for _ in range(60):
         r.frame()
-    say("waiting, nothing moves", (ram("scroll"), depth()) == (0, 0))
+    say("the ping runs out, and waiting, nothing moves", (ram("ping"), ram("scroll"), depth()) == (0, 0, 0), f"ping {ram('ping')}")
     r.frame(fire=True)
     say("fire starts a dive", ram("gState") == 0, f"gState {ram('gState')}")
     for _ in range(24):

@@ -3,9 +3,10 @@
 # after a run nothing moves, so a scene can set RAM there and step two
 # frames for a picture drawn wholly from it.
 
-# Power-on, waiting: open water, a full green gauge, 0000 fathoms, one spare tank
+# Power-on, waiting, after the title's ping and its name: open water, a full
+# green gauge, 0000 fathoms, one spare tank
 [g-wait]
-BREAK FR 20
+BREAK FR 140
 RUN
 
 # A dive, started with fire and left alone for eleven seconds: 0275 fathoms
@@ -21,7 +22,7 @@ RUN
 
 # A run over at 2,415 fathoms with a mark of 2: the walls grey, the gauge empty
 [g-over]
-BREAK FR 20
+BREAK FR 140
 RUN
 POKE {gState} $80
 POKE {mark} $02
@@ -41,7 +42,7 @@ STEP FRAME
 # faintly in band 2, and a jellyfish in band 5 lighting its own two rows.
 # The submarine is in the gap to the right of the pillar
 [g-dark]
-BREAK FR 20
+BREAK FR 140
 RUN
 POKE {depthHi} $25
 POKE {subX} $5C
@@ -65,7 +66,7 @@ STEP FRAME
 # The same with a ping six rows out: the rows at that distance brightest,
 # those nearer fading, and the mine in band 3 lit
 [g-ping]
-BREAK FR 20
+BREAK FR 140
 RUN
 POKE {depthHi} $25
 POKE {subX} $5C
@@ -83,6 +84,103 @@ POKE {bandKind+3} $01
 POKE {bandX+3} $70
 POKE {bandKind+5} $04
 POKE {bandX+5} $30
-POKE {ping} $04
+POKE {ping} $03
+STEP FRAME
+STEP FRAME
+
+# The title: power-on, a quarter of a second in. The ping's front is five rows
+# out and the strip has the name
+[g-title]
+BREAK FR 14
+RUN
+
+# The end of the dive: at rest on the floor at 6,000 fathoms, on the hatch,
+# with a mark of 3. The run is over, so the rock is grey
+[g-floor]
+BREAK FR 140
+RUN
+POKE {gState} $80
+POKE {mark} $03
+POKE {depthHi} $60
+POKE {depthLo} $00
+POKE {oxygen} $1C
+POKE {tanks} $00
+POKE {scroll} $01
+POKE {rowByte+2} $48
+POKE {rowByte+3} $40
+POKE {rowByte+4} $40
+POKE {rowByte+5} $48
+POKE {rowByte+6} $A0
+POKE {rowByte+7} $A0
+POKE {rowByte+8} $A0
+POKE {rowByte+9} $A0
+POKE {rowByte+10} $A0
+POKE {rowByte+11} $A0
+POKE {rowByte+12} $A0
+POKE {rowByte+13} $A0
+POKE {rowByte+14} $A0
+POKE {rowByte+15} $A0
+POKE {bandKind+2} $06
+POKE {bandX+2} $4C
+POKE {subX} $46
+STEP FRAME
+STEP FRAME
+
+# The hatch as it comes up out of the dark in the Hadal zone, waiting: the
+# floor is black until a ping, and the hatch is its own light
+[g-hatch]
+BREAK FR 140
+RUN
+POKE {depthHi} $59
+POKE {depthLo} $85
+POKE {subX} $38
+POKE {rowByte+4} $40
+POKE {rowByte+5} $48
+POKE {rowByte+6} $48
+POKE {rowByte+7} $40
+POKE {rowByte+8} $40
+POKE {rowByte+9} $48
+POKE {rowByte+10} $A0
+POKE {rowByte+11} $A0
+POKE {rowByte+12} $A0
+POKE {rowByte+13} $A0
+POKE {rowByte+14} $A0
+POKE {rowByte+15} $A0
+POKE {bandKind+4} $06
+POKE {bandX+4} $4C
+STEP FRAME
+STEP FRAME
+
+# Everything the trench holds, in the light of the Sunlight zone, waiting:
+# a wreck in band 1, a jellyfish in band 2, a mine in band 3, an eel in band
+# 4, a vent in band 5, between walls that close in and a pillar lower down
+[g-things]
+BREAK FR 140
+RUN
+POKE {depthHi} $08
+POKE {depthLo} $40
+POKE {subX} $60
+POKE {rowByte+2} $20
+POKE {rowByte+3} $28
+POKE {rowByte+4} $30
+POKE {rowByte+5} $30
+POKE {rowByte+6} $28
+POKE {rowByte+7} $28
+POKE {rowByte+8} $31
+POKE {rowByte+9} $3A
+POKE {rowByte+10} $3A
+POKE {rowByte+11} $31
+POKE {rowByte+12} $28
+POKE {rowByte+13} $20
+POKE {bandKind+1} $05
+POKE {bandX+1} $30
+POKE {bandKind+2} $04
+POKE {bandX+2} $78
+POKE {bandKind+3} $01
+POKE {bandX+3} $34
+POKE {bandKind+4} $02
+POKE {bandX+4} $70
+POKE {bandKind+5} $03
+POKE {bandX+5} $2C
 STEP FRAME
 STEP FRAME

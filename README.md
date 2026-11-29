@@ -4,7 +4,7 @@ Six games for the Atari 2600. Each one is a plain 4K cartridge: 4,096 bytes of R
 
 **[The site](https://deep-six.retroverse.studio/)** has the story, and **[Piton](https://deep-six.retroverse.studio/piton/)** can be played there in the browser.
 
-**Status, 2026-11-29:** specs written for all six. Piton is the pilot, and its M0 to M6 are done: it plays from start to finish with sound, and gates 1 to 8 pass. What is left for it is M7: the author's play and tuning, the manual, and a test on real hardware. Undercut's kernel spike is built and passed (decision 35). Soundings can be dived, in the dark, by its ping and with sound (decisions 39 to 42). The other three are not started. See `games/04-piton/LEDGER.md`.
+**Status, 2026-11-29:** specs written for all six. Piton is the pilot, and its M0 to M6 are done: it plays from start to finish with sound, and gates 1 to 8 pass. What is left for it is M7: the author's play and tuning, the manual, and a test on real hardware. Undercut's kernel spike is built and passed (decision 35). Soundings plays from its title to the hatch in the floor, with sound, a manual and a page on the site (decisions 39 to 43). What is left for it is the author's play and tuning and a test on real hardware. The other three are not started. See `games/04-piton/LEDGER.md`.
 
 ## The six
 

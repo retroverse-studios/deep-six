@@ -70,10 +70,16 @@ gate8: $(ROM)
 ear: $(ROM)
 	$(PY) tools/by_ear.py $(ROM) $(SYM)
 
+# The manual's pictures (manual/pictures): gate 6's approved frames and a
+# chart of the whole trench from the model. hub/build.py makes the site's
+# copy of the manual, the pictures and the ROM.
+manual: $(ROM)
+	$(PY) tools/manual_pictures.py $(ROM) $(SYM) manual/pictures
+
 run: $(ROM)
 	@echo "Stella keys: Space starts a dive, and in a dive it pings. Left and right steer."
 	@echo "Up slows the dive and Down doubles it. F1 picks the game, F2 restarts"
 	@echo "(Fn held on a Mac laptop)."
 	stella $(ROM)
 
-.PHONY: all gates quick pictures sweep proof gate8 ear run
+.PHONY: all gates quick pictures sweep proof gate8 ear manual run

@@ -43,13 +43,17 @@ The handoff brief gives each later spec one pass before its game starts, to fold
   - A mine ticks when it is within 16 pixels across, in the submarine's band or the three below: 2 frames in every 32, 16, 8 and 4 as it comes up.
   - From 5,900 fathoms a ping is answered from below, a moment after it ends. This was first on section 10's list.
   - Under a quarter of a tank an alarm blips every half second.
-  - The play-by-ear test is `tools/by_ear.py`, run by `make ear`. Its listener reaches the floor in game 4 with nothing to spare, and near copies of it do not: eels cannot be avoided by ear. Decision 42 has the numbers and what is the author's to change.
+  - The play-by-ear test is `tools/by_ear.py`, run by `make ear`. Six listeners dive game 4 on sound alone. All of them get through the first three zones, and none reaches the hatch: eels cannot be avoided by ear. The claim in section 1 is not earned yet. Decisions 42 and 43 have the numbers and what is the author's to change.
+- **The floor, the hatch and the title are in** (decision 43).
+  - Bands made from 5,960 fathoms on are solid rock. The submarine comes to rest on that floor at 6,000 fathoms. The band above it holds the hatch, in the middle, with no pillar. Touching the hatch ends the dive as reached. The hatch shows in the dark.
+  - In the Hadal zone every eel on the screen turns toward a ping on the frame it starts.
+  - Power-on and SELECT send the ping over the waiting screen, and the strip takes turns between the name and the depth and tanks, two seconds each.
+  - Eels do not move on a frame that makes a band, and where an eel turns is kept in bits 3 to 6 of its band's byte.
   - Each row's light is a byte, made in vertical blank, and the kernel writes it as the row's colour. In the dark it is black, and the wall is drawn all the same, so it is still solid.
   - Daylight in the Sunlight zone. In the Twilight zone the submarine's lamp, on its row and one either side. Below that, the dark.
   - Fire pings, for 2 units of oxygen. The front moves out a row every second frame, to 8 rows, or 4 in the Abyss and Hadal zones, and half that with the left difficulty at A. A row is brightest as the front passes it and fades over the 7 steps after. A new ping waits until the last is over.
   - A jellyfish lights both rows of its band, always.
   - A thing takes its colour from the light on its band's second row. A mine, an eel and a wreck are black in the dark. A vent glows grey. A jellyfish is its own colour.
-  - Not built: the Hadal eel turning toward a ping.
 - **Collisions are the TIA's latches, read once a frame** at the bottom of the trench, into one byte: the wall, and the band's thing. Which thing is settled by which of the submarine's two bands has one within 8 pixels across.
 - **A dive begins in open water.** The first eight bands are empty and the trench comes up from below. Making eight bands at once took longer than overscan has. For the same reason a new band is made the frame after the slots move up, while it is still below the screen.
 - **Rock is solid, and touching it costs no oxygen** (decision 40). The submarine cannot be steered into a wall or a pillar: it stops at the edge. When rock comes up under it, it rests there and the dive stops until it is steered clear. The cost is the time, which the oxygen is counting. This replaces section 2's scrape, and section 6's 1 unit every 4 frames. The test is the submarine's whole 8-pixel box against the wall and pillar of the two or three rows it is in, worked out before it moves, so no pixel of it is ever drawn in rock.
@@ -57,8 +61,8 @@ The handoff brief gives each later spec one pass before its game starts, to fold
 - **What a band holds** is three bits of the LFSR through a table for its zone, and the rare things, vents, wrecks and some others, only one time in four. Over the whole trench that makes 20 vents, 123 mines, 86 eels, 33 jellyfish and 15 wrecks. The longest stretch without a vent is 66 seconds at the normal rate, where a tank lasts 68. These are the author's to tune.
 - **The drift.** The submarine's speed across rises by an eighth of a pixel a frame while the stick is held, to a pixel and a half, and falls by a sixteenth when it is not.
 - **The game number** is the spare tanks: game 1 has one. A spare tank refills the tank when it runs dry.
-- **Fire starts a dive,** from the waiting screen and after a run, once the sound that ends a run is over, which is half a second. Fire has to be let go first.
-- **When a run ends** the walls turn grey and the strip shows the mark where the spare tanks were. The floor at 6,000 fathoms ends the run and has no picture of its own yet.
+- **Fire starts a dive,** from the waiting screen at once, and after a run once the sound that ends it is over, which is half a second. Fire has to be let go first.
+- **When a run ends** the walls turn grey and the strip shows the mark where the spare tanks were. A run that reaches the hatch shows 6,000 fathoms.
 - **The strip** is the depth in fathoms, four digits, and the spare tanks.
 
 ## 1. Why this one, and what to stay clear of
@@ -276,9 +280,9 @@ Test for the claim in section 1. The harness plays a full dive with the picture 
 | M1 | Scrolling Band kernel with packed wall rows, the submarine, one thing per band. Done 2026-11-29: section 0 | 1 to 6, and the sweep |
 | M2 | Generator, the trench proof, collisions. Done 2026-11-29: section 0 | 1 to 8 |
 | M3 | Ping, brightness, zones. Done 2026-11-29: section 0 | 1 to 8 |
-| M4 | Oxygen, things, depth, states, mark. Done ahead of M3, 2026-11-29: section 0. Still to do: the floor's picture, the Hadal eel's turn toward a ping | 1 to 8 |
-| M5 | Sound, the play-by-ear test, title, ending | 1 to 8 |
-| M6 | Release candidate on hardware, manual drafted | 9, 10 |
+| M4 | Oxygen, things, depth, states, mark. Done ahead of M3, 2026-11-29: section 0. The floor and the Hadal eel's turn came with M5 | 1 to 8 |
+| M5 | Sound, the play-by-ear test, title, ending. Done 2026-11-29: section 0. The play-by-ear claim is not earned | 1 to 8 |
+| M6 | Release candidate on hardware, manual drafted. The manual is drafted, 2026-11-29. Gates 9 and 10 are the author's | 9, 10 |
 
 ## 12. Changed from the concept
 

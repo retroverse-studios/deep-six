@@ -41,8 +41,9 @@ Three kinds of player:
            gap ahead, at a rate it changes now and then. It dives until
            the oxygen runs out or the floor comes, and starts again
   survey   a diver whose tank is topped up every 16 frames, in the model
-           and the ROM alike, so that it reaches all five zones and the
-           floor: 6,000 fathoms is 7,200 frames at the double rate
+           and the ROM alike, so that it reaches all five zones, comes to
+           rest on the floor and finds the hatch: 6,000 fathoms is 7,200
+           frames at the double rate
 
     --mutate NAME=VALUE   changes one of the model's numbers first. The
                           gate must then fail: a check of the checker.
@@ -64,7 +65,7 @@ BYTES = ["mark", "variation", "frameCnt", "randLo", "randHi", "scroll", "scrollA
          "oxygen", "ping", "tanks", "depthLo", "depthHi", "wrecks", "flags", "gState", "snd0", "firePrev"]
 LISTS = [("rowByte", 16), ("bandX", 8), ("bandKind", 8)]
 STICKS = ["", "", "L", "R", "U", "D", "UL", "UR", "DL", "DR", "LR"]
-KINDS = ["nothing", "mine", "eel", "vent", "jellyfish", "wreck"]
+KINDS = ["nothing", "mine", "eel", "vent", "jellyfish", "wreck", "hatch"]
 AUDC0, AUDC1, AUDF0, AUDF1, AUDV0, AUDV1 = 0x15, 0x16, 0x17, 0x18, 0x19, 0x1A
 SOUNDS = {(sm.SND_PING, 15): "ping", (sm.SND_PING2, 15): "ping's second note", (sm.SND_PING2, 9): "echo from below",
           (sm.SND_HURT, 31): "hurt", (sm.SND_VENT, 15): "vent", (sm.SND_WRECK, 15): "wreck", (sm.SND_ROCK, 15): "rock",
@@ -73,7 +74,8 @@ HEARD = [f"sound: {n}" for n in SOUNDS.values()] + [f"ticks for a mine {d} bands
     "ticks low, for a mine on the left", "ticks high, for one on the right", "ticks between an eel's throbs",
     "frames an eel throbs low", "frames an eel throbs high", "frames of drone, slow", "frames of drone", "frames of drone, fast",
     "frames quiet on rock", "knocks low, for rock on the left", "knocks high, for rock on the right",
-    "knocks at the left edge", "knocks at the right edge", "presses that waited for a sound"]
+    "knocks at the left edge", "knocks at the right edge", "presses that waited for a sound",
+    "title pings run to their end", "Hadal eels that heard a ping", "of them, turned round by it"]
 
 
 def rom_state(run, sym):
@@ -201,7 +203,7 @@ def play(args):
         select_prev, reset_prev = select, reset
         fresh = True
         if new_sel:
-            sm.power_on(s, (s.variation + 1) & 3)
+            sm.select(s)
             ev["selects"] += 1
         elif new_res:
             sm.new_game(s, s.variation)
@@ -244,6 +246,14 @@ def play(args):
         g0, o0, t0, kinds0, sc0, w0, z0 = before
         if g0 != sm.PLAY and press0:
             ev["presses that waited for a sound"] += 1
+        if g0 == sm.WAIT and ping0 and not s.ping:
+            ev["title pings run to their end"] += 1
+        if g0 == sm.PLAY and s.ping == 1 and s.depthHi >= 0x50:
+            for k0, k1 in zip(kinds0, s.bandKind):
+                if k0 & 7 == sm.EEL and k1 & 7 == sm.EEL:
+                    ev["Hadal eels that heard a ping"] += 1
+                    if (k0 ^ k1) & 0x80:
+                        ev["of them, turned round by it"] += 1
         if g0 == sm.PLAY:
             ev["frames in a run"] += 1
             for vc in played:

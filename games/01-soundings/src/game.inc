@@ -43,6 +43,8 @@ SND_LOST        = $07           ; the run lost: a low buzz, twice
 SND_FLOOR       = $0C           ; the floor reached: the ping's note, twice
 ECHO_FROM       = $59           ; hundreds of fathoms from which a ping is answered from below
 EAR_REACH       = 16            ; pixels across within which a mine below counts as ahead
+HATCH           = 6             ; the hatch in the floor: a kind of thing
+HATCH_X         = 76
 GAP_MIN         = 6             ; columns between wall and pillar
 MINE_ROOM       = 10            ; wall and pillar, in columns, beside which a mine may sit
 
@@ -92,7 +94,10 @@ Logic
         and #3
         sta variation
         ldx #WAIT
-        jmp NewGame
+        jsr NewGame
+        lda #$80                ; the strip shows the game's tanks first, and the title after
+        sta frameCnt
+        rts
 .sameGame
         ldx #PLAY               ; RESET: the run starts
         jmp NewGame
@@ -110,12 +115,19 @@ Logic
 
         lda gState
         beq .run
-        lda #0                  ; no run on: the hull is quiet, and fire starts one
-        sta AUDV1               ; once the last sound is over
+        lda #0                  ; no run on: the hull is quiet
+        sta AUDV1
+        lda ping                ; the title's ping
+        beq .noPing
+        jsr PingStep
+.noPing
+        bit press               ; fire starts a run: at once from the title, and after
+        bpl .rts                ; a run once the sound that ended it is over
+        lda gState
+        bpl .start
         lda snd0
         bne .rts
-        bit press
-        bpl .rts
+.start
         ldx #PLAY
         jmp NewGame
 .rts
@@ -125,11 +137,8 @@ Logic
 ; Moving them and making it in one frame, with the rock tests, outlasted
 ; overscan. Slot 7 is still below the screen.
 .run
-        bit flags
+        bit flags               ; the bit is cleared where the eels would have moved
         bvc .touched
-        lda flags
-        and #$BF
-        sta flags
         ldx #BANDS-1
         jsr NewBand
 
@@ -196,31 +205,7 @@ Logic
         jsr Snd
         jmp .steering
 .pinging
-        lda frameCnt
-        lsr
-        bcs .steering
-        inc ping
-        lda ping
-        cmp #9
-        bne .second
-        lda #SND_PING2          ; its second note, 16 frames after the first
-        jsr Snd
-.second
-        jsr Reach
-        clc
-        adc #9
-        cmp ping
-        beq .pingOver
-        bcs .steering
-.pingOver
-        lda #0
-        sta ping
-        lda depthHi             ; near the floor it is answered, from below
-        cmp #ECHO_FROM
-        bcc .steering
-        lda #SND_PING2
-        ldx #9
-        jsr SndX
+        jsr PingStep
 
 ; ---- steering, with a little drift --------------------------------------
 .steering
@@ -319,31 +304,41 @@ Logic
         jsr Knock
 
 ; ---- eels, a pixel a frame between the walls of their band -------------
+; Not on a frame that made a band: with eight eels the two together outlast
+; overscan. Where an eel turns is in its band's byte, put there when the band
+; was made: working it out from the rows each frame cost 31 cycles an eel.
 .eels
+        bit flags
+        bvc .swimming
+        lda flags
+        and #$BF
+        sta flags
+        jmp .sink
+.swimming
         ldx #BANDS-1
 .eel
         lda bandKind,x
         and #7
         cmp #EEL
         bne .nextEel
-        txa
-        asl
-        tay
-        lda rowByte,y
+        lda ping                ; in the Hadal zone an eel turns toward a ping, as it starts
+        cmp #1
+        bne .swim
+        lda depthHi
+        cmp #$50
+        bcc .swim
+        lda subX
+        cmp bandX,x             ; C clear: the eel is to the right, and goes left
+        lda bandKind,x
+        and #$7F
+        bcs .turned
+        ora #$80
+.turned
+        sta bandKind,x
+.swim
+        lda bandKind,x
+        and #$78
         lsr
-        lsr
-        lsr
-        sta t0
-        lda rowByte+1,y
-        lsr
-        lsr
-        lsr
-        cmp t0
-        bcs .wider
-        lda t0
-.wider
-        asl
-        asl
         sta t0                  ; 4 * the wider wall
         lda bandKind,x
         bmi .eelLeft
@@ -372,6 +367,7 @@ Logic
         bpl .eel
 
 ; ---- the dive ----------------------------------------------------------
+.sink
         ldx #1                  ; half the rate with the stick up,
         lda SWCHA
         and #$10
@@ -440,7 +436,7 @@ Knock
         cld
         lda scroll
         cmp #12
-        bne .floor
+        bne .done
         lda #0
         sta scroll
         ldx #0
@@ -459,20 +455,41 @@ Knock
         inx
         cpx #ROWS-2
         bne .rowUp
-        lda depthHi
-        cmp #$60
-        bcs .floor
         lda flags               ; slot 7 is made next frame
         ora #$40
         sta flags
-        rts
-.floor
-        lda depthHi             ; 6,000 fathoms: the floor. After the slots have moved,
-        cmp #$60                ; so that the run ends in a state the kernel can draw
-        bcc .done
-        lda #1
-        jmp End
 .done
+        rts
+
+; PingStep: a ping that is going. Its front moves out a row every second
+; frame, and it is over 8 steps after the front is at its reach.
+PingStep
+        lda frameCnt
+        lsr
+        bcs .pinged
+        inc ping
+        lda ping
+        cmp #9
+        bne .second
+        lda #SND_PING2          ; its second note, 16 frames after the first
+        jsr Snd
+.second
+        jsr Reach
+        clc
+        adc #9
+        cmp ping
+        beq .pingOver
+        bcs .pinged
+.pingOver
+        lda #0
+        sta ping
+        lda depthHi             ; near the floor it is answered, from below
+        cmp #ECHO_FROM
+        bcc .pinged
+        lda #SND_PING2
+        ldx #9
+        jmp SndX
+.pinged
         rts
 
 ; TryBand: band X's thing, if the submarine is within 8 pixels of it across.
@@ -494,6 +511,13 @@ TryBand
         bcs .no
         cpy #JELLY
         beq .yes
+        cpy #HATCH
+        bne .gone
+        pla                     ; the hatch: the floor is reached, and the run and this
+        pla                     ; frame end here
+        lda #1
+        jmp End
+.gone
         lda #NONE
         sta bandKind,x
         cpy #VENT
@@ -627,9 +651,15 @@ End
         sta mark
         lda #OVER
         sta gState
+        lda #0
+        sta ping
         lda #SND_LOST           ; and fire waits for the sound to finish (decision 28)
         cpy #0
         beq .lost
+        lda #0                  ; the hatch is at 6,000 fathoms
+        sta depthLo
+        lda #$60
+        sta depthHi
         lda #SND_FLOOR
 .lost
                                 ; and into Snd2
@@ -796,6 +826,11 @@ NewGame
         bpl .band
         lda startAs
         sta gState
+        beq .started
+        inc ping                ; waiting: the series' ping, which is the title
+        lda #SND_PING
+        jmp Snd
+.started
         rts
 
 ; NewBand: band slot X and its rows 2X and 2X + 1, from the row above them.
@@ -805,6 +840,23 @@ NewBand
         txa
         asl
         tay                     ; Y = 2X, kept throughout
+        lda depthHi             ; from 5,960 fathoms a band is the floor: solid rock. The
+        cmp #$59                ; submarine comes to rest on it at 6,000
+        bcc .open
+        bne .floor
+        lda depthLo
+        cmp #$60
+        bcc .open
+.floor
+        lda #20<<3
+        sta rowByte,y
+        sta rowByte+1,y
+        lda #NONE
+        sta bandKind,x
+        lda #HATCH_X
+        sta bandX,x
+        rts
+.open
         lda depthHi             ; the zone
         lsr
         lsr
@@ -920,6 +972,29 @@ NewBand
         sbc t1
 .left
         sta bandX,x
+        lda nrW                 ; the wider wall, kept in bits 3 to 6: where an eel turns
+        asl
+        asl
+        asl
+        ora bandKind,x
+        sta bandKind,x
+        lda depthHi             ; the last band above the floor has the hatch in the middle
+        cmp #$59                ; of it, and no pillar
+        bne .made
+        lda depthLo
+        cmp #$50
+        bcc .made
+        lda rowByte,y
+        and #$F8
+        sta rowByte,y
+        lda rowByte+1,y
+        and #$F8
+        sta rowByte+1,y
+        lda #HATCH_X
+        sta bandX,x
+        lda #HATCH
+        sta bandKind,x
+.made
         rts
 
 ; NextRow: A = a row's byte -> A = the next row's: a step of its wall and of
@@ -993,9 +1068,26 @@ NextRow
         rts
 
 ; Strip: the depth in fathoms, four digits, a blank, and the spare tanks;
-; once a run is over, its mark in their place.
+; once a run is over, its mark in their place. Waiting, it takes turns with
+; the title.
         SUBROUTINE
 Strip
+        lda gState              ; waiting: the title for two seconds, then the depth and the
+        lsr                     ; game's spare tanks for two, by the frame count's top bit
+        bcc .depth
+        bit frameCnt
+        bmi .depth
+        ldx #10
+        lda #GLYPH_LOGO+5
+.logo
+        sta T48Ptr,x
+        sec
+        sbc #1
+        dex
+        dex
+        bpl .logo
+        rts
+.depth
         lda depthHi
         ldx #0
         jsr T48Bcd

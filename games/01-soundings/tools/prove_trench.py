@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
-"""Gate 7 for Soundings: the trench can be dived, top to floor.
+"""Gate 7 for Soundings: the trench can be dived, top to floor, to the hatch.
 
     python3 tools/prove_trench.py build/soundings.bin build/soundings.sym
 
 The trench is the same in every game: only the generator steps the LFSR.
 This makes all of it on the model, 1,200 rows and 600 bands, by diving
 blind at the double rate with the tank kept full and the rock not solid,
-and then proves on the rows and things that came out. Rock is solid in
+until the floor comes up, and then proves on the rows and things that
+came out. Rock is solid in
 the game (decision 40), so a way down has to exist:
 
   1. A way down exists at the double rate, the hardest. The submarine is
@@ -22,6 +23,12 @@ the game (decision 40), so a way down has to exist:
      next.
   4. Every thing is placed where the kernel can put it, 16 to 136, and
      clear of the walls and pillar of its band's two rows.
+  5. The trench ends in a floor of solid rock, the last band above it
+     holds the hatch and nothing else does, and the way down in 1 ends
+     on the hatch.
+
+The hatch's band has no pillar: a pillar above it ends there, which rule
+3 allows for that one band, since rock that stops cannot trap.
 
 It reports how the things fall by zone, and the longest stretch between
 air vents in seconds at the normal rate, which section 6 of the spec asks
@@ -39,7 +46,8 @@ from vcs import symbols  # noqa: E402
 
 REACH = 6               # pixels across for each row, at the double rate
 ZONES = ["Sunlight", "Twilight", "Midnight", "Abyss", "Hadal"]
-KINDS = ["nothing", "mine", "eel", "vent", "jellyfish", "wreck"]
+KINDS = ["nothing", "mine", "eel", "vent", "jellyfish", "wreck", "hatch"]
+SOLID = 20 << 3         # a row of the floor
 
 
 def whole_trench():
@@ -56,13 +64,15 @@ def whole_trench():
 
 
 def _dive(s, rows, bands):
-    while s.gState == sm.PLAY:
+    while rows[-1] != SOLID:                            # until the floor has been made
         s.oxygen, z = sm.O2_FULL, sm.zone(s)
         was = s.flags & 0x40
         sm.step(s, 0, "D")
-        if was and s.gState == sm.PLAY:                 # the slots moved up last frame: slot 7 is new
+        if was:                                         # the slots moved up last frame: slot 7 is new
             rows += s.rowByte[14:16]
             bands.append((s.bandKind[7] & 7, s.bandX[7], z))
+        if len(rows) > 1400:
+            break
 
 
 def main():
@@ -70,6 +80,15 @@ def main():
     tab = sm.Tables(open(rom, "rb").read(), sym)
     rows, bands = whole_trench()
     fails = []
+
+    # 5: the floor and the hatch
+    floor = rows[-2:] == [SOLID, SOLID]
+    hatches = [k for k, (kind, _, _) in enumerate(bands) if kind == sm.HATCH]
+    if not floor or SOLID in rows[:-2]:
+        fails.append("the trench does not end in one band of floor")
+    if hatches != [len(bands) - 2]:
+        fails.append(f"the hatch is not in the last band above the floor, and only there: bands {hatches}")
+    rows, bands, floor_rows = rows[:-2], bands[:-1], rows[-2:]
 
     def free(r, x):                                     # the 8-pixel box clears row r's rock
         wall = tab.wall_line(rows[r])
@@ -83,7 +102,8 @@ def main():
         least_gap = min(least_gap, gap)
         if gap < 24:
             fails.append(f"row {r}: a gap of {gap} pixels")
-        if r and (abs(w - (rows[r - 1] >> 3)) > 1 or abs(p - (rows[r - 1] & 7)) > 1):
+        ends = r == len(rows) - 2 and p == 0            # a pillar may end at the hatch's band
+        if r and (abs(w - (rows[r - 1] >> 3)) > 1 or (abs(p - (rows[r - 1] & 7)) > 1 and not ends)):
             fails.append(f"row {r}: an edge moves more than 4 pixels")
 
     # 4: things
@@ -106,6 +126,8 @@ def main():
             fails.append(f"row {r} ({5 * r} fathoms): no way through at the double rate")
             break
         tightest = min(tightest, (len(reach), r))
+    if hatches and not any(abs(x - bands[-1][1]) < 8 for x in reach):
+        fails.append("the way down does not end on the hatch")
 
     for f in fails[:8]:
         print("  FAIL  " + f)
@@ -115,11 +137,12 @@ def main():
     vents = [k for k, (kind, _, _) in enumerate(bands) if kind == sm.VENT]
     longest = max(b - a for a, b in zip([0] + vents, vents + [len(bands)]))
     print(f"gate 7: the trench, {len(rows)} rows and {len(bands)} bands to {5 * (len(rows) - 16)} fathoms: "
-          f"{'a way down at the double rate, every gap ' + str(least_gap) + ' pixels or more, every thing in open water' if not fails else str(len(fails)) + ' FAILED'}")
+          f"{'a way down at the double rate to the hatch, every gap ' + str(least_gap) + ' pixels or more, every thing in open water' if not fails else str(len(fails)) + ' FAILED'}")
     print(f"  the tightest row is {tightest[1]}, {5 * tightest[1]} fathoms, with {tightest[0]} places the submarine can be")
     for z in range(5):
         c = by_zone[z]
         print(f"  {ZONES[z]:9s} {sum(c.values()):3d} bands: " + ", ".join(f"{KINDS[k]} {c[k]}" for k in range(1, 6)))
+    print(f"  the floor is solid rock under row {len(rows) - 1}, and the hatch is on it at x {bands[-1][1]}")
     print(f"  {len(vents)} air vents; the longest stretch without one is {longest} bands, "
           f"{longest * 24 / 60:.0f} seconds at the normal rate. A tank lasts 68")
     sys.exit(1 if fails else 0)

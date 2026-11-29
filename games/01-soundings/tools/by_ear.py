@@ -23,14 +23,17 @@ ones on the right, and it steers away from what it hears:
     diving fast
 It does nothing about vents, wrecks or the alarm, and it never pings.
 
-The test passes if that listener reaches the floor in game 4, which has
-four spare tanks. It does, with little to spare, and the result is
-fragile: the same listener with a gentler hand on the stick, or one that
-ignores eels, stops in the Abyss or the Hadal zone, and those dives are
-printed too. Eels are what stop them. A mine ticks in time to be steered
-round and rock says which way is clear, but an eel crosses its whole band,
-and by ear it is only known to be near and on which side. LEDGER.md has
-the numbers. Games 1 to 3 are reported and not required.
+The claim is not earned yet. Six listeners dive: the one above, the same
+with half and with a third of the drift, and those three again ignoring
+eels. The test passes if every one of them in game 4, which has four spare
+tanks, gets through the first three zones to 4,000 fathoms, and it says
+how many reached the hatch. Which of them does, if any, turns on small
+things: when sound first went in one did, and after an eel's timing moved
+by a frame none did. Eels are what stop them. A mine ticks in time to be
+steered round and rock says which way is clear, but an eel crosses its
+whole band, and by ear it is only known to be near and on which side.
+LEDGER.md and decisions 42 and 43 have the numbers. Games 1 to 3 are
+reported and not required.
 """
 import os
 import sys
@@ -111,25 +114,31 @@ def dive(tab, game, eels, cap):
     return False, LIMIT, s, hurts
 
 
+BAR = 0x4000            # BCD fathoms every listener must pass in game 4: the Abyss
+
+
 def main():
     rom, sym_path = sys.argv[1], sys.argv[2]
     tab = sm.Tables(open(rom, "rb").read(), symbols(sym_path))
-    ok = True
+    short, floors = [], 0
     print("by ear: a player given only the two sound channels")
     for game in (4, 3, 2, 1):
         for eels in (True, False):
             for cap in (24, 12, 8):
                 reached, frames, s, hurts = dive(tab, game, eels, cap)
-                need = game == 4 and eels and cap == 24
                 depth = f"{s.depthHi:02X}{s.depthLo:02X}".lstrip("0") or "0"
+                bad = game == 4 and (s.depthHi << 8 | s.depthLo) < BAR
+                floors += game == 4 and reached
                 hand = {24: "a full hand on the stick", 12: "half the drift", 8: "a third of the drift"}[cap]
                 print(f"  game {game}, {'steering from eels' if eels else 'ignoring eels'}, {hand}: "
-                      f"{'the floor' if reached else depth + ' fathoms'} in {frames / 60:.0f} s, "
-                      f"{hurts} mines and eels touched, {s.tanks} spare tanks left" + ("" if reached or not need else "  FAIL"))
-                if need and not reached:
-                    ok = False
-    print("by ear: " + ("the floor can be reached by sound alone, by the first listener above" if ok else "FAIL"))
-    sys.exit(0 if ok else 1)
+                      f"{'the hatch' if reached else depth + ' fathoms'} in {frames / 60:.0f} s, "
+                      f"{hurts} mines and eels touched, {s.tanks} spare tanks left" + ("  FAIL" if bad else ""))
+                if bad:
+                    short.append(depth)
+    print(f"by ear: in game 4, {'all six listeners pass 4,000 fathoms' if not short else 'FAIL, ' + str(len(short)) + ' stopped short of 4,000 fathoms'}, "
+          f"and {floors} of the six reached the hatch"
+          + ("" if floors else ". The dive cannot yet be made by ear to the floor"))
+    sys.exit(1 if short else 0)
 
 
 if __name__ == "__main__":

@@ -74,7 +74,7 @@ press           ds 1            ; bit 7: fire was pressed this frame
         ENDIF
 rowByte         ds ROWS         ; wall width << 3 | pillar code
 bandX           ds BANDS        ; the band's thing: its left edge,
-bandKind        ds BANDS        ; its kind in bits 0 to 2; bit 7 an eel going left
+bandKind        ds BANDS        ; its kind in bits 0 to 2; the wider wall of its rows in 3 to 6; bit 7 an eel going left
 ClearEnd
 bandPos         ds BANDS        ; and its place packed for the kernel: fine shift, count
 rowCol          ds ROWS         ; each row's light: its COLUPF, black in the dark. Made in vertical blank
@@ -116,6 +116,18 @@ RamEnd
         ALIGN 256
         include "text48.inc"    ; Text48's loops and the font
         include "font.inc"
+; The title, SOUNDINGS, as six more glyphs straight after the font: codes 12
+; to 17. Letters 4 pixels wide, the I one. Rows bottom first, as the font's.
+GLYPH_LOGO      = 12
+Logo
+        .byte $1C,$02,$0C,$10,$0E
+        .byte $63,$94,$94,$94,$64
+        .byte $25,$A5,$AD,$B5,$A5
+        .byte $CA,$2A,$2A,$2B,$CA
+        .byte $4E,$52,$D6,$50,$4E
+        .byte $E0,$10,$60,$80,$70
+LogoEnd
+        SAME_PAGE Font, LogoEnd-1
 
         ALIGN 256
         include "kernel2.inc"   ; the way in, the oxygen gauge, line 219
@@ -185,14 +197,24 @@ SWreck
         .byte %00010000
         .byte %00000000
         ds 4, 0
+SHatch                          ; on the floor: a collar, a spindle and a wheel
+        .byte %11111111
+        .byte %11111111
+        .byte %01111110
+        .byte %01111110
+        .byte %00011000
+        .byte %01111110
+        .byte %00000000
+        .byte %00000000
+        ds 4, 0
 
 ShapeTop                        ; by kind: the low byte of the picture's address, plus 8
         .byte <(SNone+8), <(SMine+8), <(SEel+8), <(SVent+8)
-        .byte <(SJelly+8), <(SWreck+8), <(SNone+8), <(SNone+8)
+        .byte <(SJelly+8), <(SWreck+8), <(SHatch+8), <(SNone+8)
 KindCol                         ; a thing's colour in the light:
-        .byte $00, $36, $C8, $0E, $5A, $28, $00, $00
+        .byte $00, $36, $C8, $0E, $5A, $28, $0E, $00
 KindDark                        ; and in the dark: a vent glows faintly, a jellyfish is
-        .byte $00, $00, $00, $06, $5A, $00, $00, $00    ; its own light, the rest are unseen
+        .byte $00, $00, $00, $06, $5A, $00, $0A, $00    ; its own light and so is the hatch, the rest are unseen
 ShapePageEnd
         IF (ShapePage / 256) != ((ShapePageEnd - 1) / 256)
             ECHO "the things' pictures do not fit their page"

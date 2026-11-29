@@ -32,7 +32,10 @@ REACH = [8, 8, 8, 4, 4] # rows a ping reaches, by zone. Half that with the left 
 SUB_MIN, SUB_MAX = 16, 136
 VX_STEP, VX_MAX = 2, 24  # sixteenths of a pixel a frame: the drift
 SUB_TOP = 28            # the submarine's pairs, counted from the top of the trench: 28 to 35
-FLOOR = 0x6000          # BCD fathoms
+FLOOR = 0x6000          # BCD fathoms: the depth the strip shows when the hatch is reached
+HATCH_AT = 0x5950       # the band made at this depth holds the hatch, in the middle, and has no pillar
+FLOOR_AT = 0x5960       # and every band made from this depth on is the floor: solid rock
+HATCH_X = 76
 
 # Sound (decision 42). Channel 0 plays one byte at a time: its low four bits
 # are the tone (AUDC0) and its low five the pitch (AUDF0), and a count runs
@@ -62,7 +65,7 @@ DRONE = (12, 2)             # tone, volume; its pitch follows the dive
 DRONE_SLOW, DRONE_PITCH, DRONE_FAST = 31, 27, 21
 
 PLAY, WAIT, OVER = 0, 1, 0x80
-NONE, MINE, EEL, VENT, JELLY, WRECK = 0, 1, 2, 3, 4, 5
+NONE, MINE, EEL, VENT, JELLY, WRECK, HATCH = 0, 1, 2, 3, 4, 5, 6
 
 # The wall's width, in columns of 4 pixels from each edge, by zone: least, most.
 W_MIN = [2, 2, 2, 2, 6]
@@ -112,7 +115,7 @@ class State:
     firePrev: int = 0       # last frame's fire: $80 held
     rowByte: list = field(default_factory=lambda: [0] * 16)
     bandX: list = field(default_factory=lambda: [0] * 8)
-    bandKind: list = field(default_factory=lambda: [0] * 8)   # bit 7: an eel going left
+    bandKind: list = field(default_factory=lambda: [0] * 8)   # bits 3 to 6: the wider wall of its rows. Bit 7: an eel going left
 
 
 # ---- the LFSR, as shared/rand.inc ---------------------------------------
@@ -157,6 +160,11 @@ def next_row(s, byte, z):
 def new_band(s, k):
     """Band slot k and its rows 2k and 2k + 1, from row 2k - 1."""
     z = zone(s)
+    depth = s.depthHi << 8 | s.depthLo
+    if depth >= FLOOR_AT:                               # the floor. The submarine comes to rest on it
+        s.rowByte[2 * k] = s.rowByte[2 * k + 1] = 20 << 3   # at 6,000 fathoms
+        s.bandX[k], s.bandKind[k] = HATCH_X, NONE
+        return
     a, r = next_row(s, s.rowByte[2 * k - 1], z)
     hi = s.randHi
     b, _ = next_row(s, a, z)
@@ -173,6 +181,10 @@ def new_band(s, k):
         x -= 8
     if hi & 0x80:
         x = 152 - x
+    kind |= w << 3                                      # kept for an eel: where it turns
+    if depth >= HATCH_AT:                               # the last band above the floor: the hatch
+        s.rowByte[2 * k], s.rowByte[2 * k + 1] = a & 0xF8, b & 0xF8
+        x, kind = HATCH_X, HATCH
     s.bandX[k], s.bandKind[k] = x, kind
 
 
@@ -185,9 +197,18 @@ def new_game(s, variation):
 
 
 def power_on(s, variation=0):
-    """Power-on, or SELECT: the same trench, waiting."""
+    """Power-on, or SELECT: the same trench, waiting, and the series' ping."""
     new_game(s, variation)
     s.gState = WAIT
+    s.ping = 1
+    snd(s, SND_PING)
+
+
+def select(s):
+    """SELECT: the next game number, waiting. The frame count starts half way
+    round, so that the strip shows the game's tanks first and the title after."""
+    power_on(s, (s.variation + 1) & 3)
+    s.frameCnt = 0x80
 
 
 # ---- what the picture's pixels say --------------------------------------
@@ -319,6 +340,9 @@ def end(s, reached):
     """The run is over: its mark, 1 to 4."""
     s.mark = max(1, reached + (s.oxygen >= O2_FULL // 2) + (s.wrecks >= 3) + (s.flags & 0x80 == 0))
     s.gState = OVER
+    s.ping = 0
+    if reached:
+        s.depthHi, s.depthLo = FLOOR >> 8, FLOOR & 0xFF
     snd(s, SND_FLOOR if reached else SND_LOST, 31)      # and fire waits for it to finish (decision 28)
 
 
@@ -355,6 +379,19 @@ def lose_oxygen(s, n):
     s.oxygen = max(0, s.oxygen - n)
 
 
+def ping_step(s, left_a):
+    """A ping that is going: its front moves out a row every second frame."""
+    if s.frameCnt & 1:
+        return
+    s.ping += 1
+    if s.ping == 9:
+        snd(s, SND_PING2)                               # its second note, 16 frames after the first
+    if s.ping >= reach(s, left_a) + 9:
+        s.ping = 0
+        if s.depthHi >= ECHO_FROM:                      # near the floor it is answered, from below
+            snd(s, SND_PING2, 9)
+
+
 def step(s, hit, stick="", fire=False, left_a=False):
     """One frame of overscan. `hit` is touch() of the picture just drawn.
     Returns True when fire has started a run: the caller makes it, with
@@ -367,13 +404,15 @@ def step(s, hit, stick="", fire=False, left_a=False):
     s.firePrev = 0x80 if fire else 0
     if s.gState != PLAY:
         s.vol1 = 0
-        return pressed and s.snd0 == 0                  # fire starts a run once the last sound is over
+        if s.ping:
+            ping_step(s, left_a)                        # the title's ping
+        return pressed and (s.gState == WAIT or s.snd0 == 0)    # after a run, once its sound is over
 
     # The band the slots made room for last frame. Moving them and making it in
     # one frame, with the rock tests, outlasted overscan. Slot 7 is still below
     # the screen: none of it shows until the scroll is past 0.
-    if s.flags & 0x40:
-        s.flags &= ~0x40
+    making = s.flags & 0x40
+    if making:
         new_band(s, 7)
     ear(s, stick)
 
@@ -394,6 +433,9 @@ def step(s, hit, stick="", fire=False, left_a=False):
                 elif kind == WRECK:
                     s.wrecks += 1
                     snd(s, SND_WRECK)
+                elif kind == HATCH:                     # the floor, and the end of the dive
+                    end(s, 1)
+                    return False
                 if kind != JELLY:
                     s.bandKind[band] = NONE
                 break
@@ -415,14 +457,8 @@ def step(s, hit, stick="", fire=False, left_a=False):
             s.ping = 1
             lose_oxygen(s, O2_PING)
             snd(s, SND_PING)
-    elif s.frameCnt & 1 == 0:
-        s.ping += 1
-        if s.ping == 9:
-            snd(s, SND_PING2)                           # its second note, 16 frames after the first
-        if s.ping >= reach(s, left_a) + 9:
-            s.ping = 0
-            if s.depthHi >= ECHO_FROM:                  # near the floor it is answered, from below
-                snd(s, SND_PING2, 9)
+    else:
+        ping_step(s, left_a)
 
     # steering, with a little drift
     if "R" in stick:
@@ -449,11 +485,14 @@ def step(s, hit, stick="", fire=False, left_a=False):
         (s.subX, s.subLo), s.vx = old, 0
         knock(s, right)
 
-    # eels, a pixel a frame between the walls of their band
+    # eels, a pixel a frame between the walls of their band. Not on a frame
+    # that made a band: with eight eels the two together outlast overscan
+    s.flags &= ~0x40
     for k in range(8):
-        if s.bandKind[k] & 7 == EEL:
-            w = max(s.rowByte[2 * k] >> 3, s.rowByte[2 * k + 1] >> 3)
-            lo = 4 * w
+        if s.bandKind[k] & 7 == EEL and not making:
+            if s.ping == 1 and s.depthHi >= 0x50:       # in the Hadal zone an eel turns toward a ping
+                s.bandKind[k] = s.bandKind[k] & 0x7F | (0x80 if s.bandX[k] > s.subX else 0)
+            lo = (s.bandKind[k] & 0x78) >> 1            # 4 * the wider wall of its band
             if s.bandKind[k] & 0x80:
                 s.bandX[k] -= 1
                 if s.bandX[k] <= lo:
@@ -487,8 +526,5 @@ def step(s, hit, stick="", fire=False, left_a=False):
             s.bandX[k], s.bandKind[k] = s.bandX[k + 1], s.bandKind[k + 1]
         for k in range(14):
             s.rowByte[k] = s.rowByte[k + 2]
-        if s.depthHi < FLOOR >> 8:
-            s.flags |= 0x40                             # slot 7 is made next frame
-    if s.depthHi >= FLOOR >> 8:                         # the floor. After the slots have moved: ending
-        end(s, 1)                                       # the run with scroll at 12 left a state the
-    return False                                        # kernel cannot draw, and gate 8's dive found it
+        s.flags |= 0x40                                 # slot 7 is made next frame
+    return False
