@@ -319,7 +319,10 @@ Footer                          ; line 217, cycle 11
         ldy digs+5
         lda GlyphLo,y
         sta T48Ptr+10           ; 60
+        sta WSYNC               ; line 219
         ELSE
+        bit gState
+        bmi .over
         ldy #0                  ; the level, two digits; the ropes; the lives
         lda top
         clc
@@ -334,20 +337,56 @@ Footer                          ; line 217, cycle 11
         sta T48Ptr
         lda GlyphLo,x
         sta T48Ptr+2
-        lda #<(Font+50)         ; a blank
-        sta T48Ptr+4
+        lda #<(Font+50)         ; a blank,
         sta T48Ptr+8
+        bit flags               ; or a pip while he has the shovel
+        bpl .none
+        lda #<(Font+55)
+.none
+        sta T48Ptr+4            ; 55 at the most: level 10 or more, with the shovel
+        sta WSYNC               ; line 219
         ldy ropes
         lda GlyphLo,y
         sta T48Ptr+6
         ldy lives
         lda GlyphLo,y
-        sta T48Ptr+10           ; 58
+        sta T48Ptr+10
         ENDIF
-        sta WSYNC               ; line 219
+.strip
         sta WSYNC               ; line 220
         bit $80                 ; 3
         lda #COL_TEXT           ; 5
         jsr Text48              ; 11  lines 220-231
         jmp KernelDone          ; early in line 232: overscan starts there
+        IFNCONST SWEEP
+.over                           ; once a game is over: the clock, minutes and seconds,
+        lda #<(Font+50)         ; and the mark. Two lines' work
+        sta T48Ptr+8
+        lda clockM
+        ldx #0
+        jsr .two
+        sta WSYNC               ; line 219, by 73
+        lda clockS
+        ldx #4
+        jsr .two
+        ldy mark
+        lda GlyphLo,y
+        sta T48Ptr+10
+        jmp .strip
+.two                            ; A = two BCD digits, as the characters at X and X + 2
+        pha
+        lsr
+        lsr
+        lsr
+        lsr
+        tay
+        lda GlyphLo,y
+        sta T48Ptr,x
+        pla
+        and #$0F
+        tay
+        lda GlyphLo,y
+        sta T48Ptr+2,x
+        rts
+        ENDIF
 CaveEnd

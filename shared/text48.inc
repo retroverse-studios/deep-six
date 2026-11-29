@@ -46,6 +46,7 @@ GLYPH_PIP       = 11
         jsr Text48              ; arrives at cycle 11 of the first strip line
         ENDM
 
+        IFNCONST T48_NO_PREP    ; a game that sets the six pointers itself leaves these out
 ; ---------------------------------------------------------------------
         SUBROUTINE
 T48Prep                         ; codes -> pointers, in place
@@ -78,6 +79,8 @@ T48Bcd
         and #$0F
         sta T48Ptr+2,x
         rts
+
+        ENDIF
 
 ; ---------------------------------------------------------------------
 ; The strip. Cycle counts are landing cycles within the scanline.

@@ -24,16 +24,18 @@
         processor 6502
         include "vcs.h"
 OVERSCAN_TIM    = 34            ; the strip ends overscan's first line at about cycle 40
+T48_NO_PREP     = 1             ; the strip's pointers are set under the cave, not by T48Prep
         include "frame.inc"
 
 COL_TEXT        = $0E           ; white
 COL_FIG         = $1C           ; yellow: the figure's colour in every cart
 COL_ROCK        = $F4           ; walls, ledges and, since it is the ball, the rope
+COL_OVER        = $06           ; once a game is over, the colour goes out of the rock
 BANDS           = 4             ; levels. The fifth band is the floor's ledge
 X_MIN           = 16
 X_MAX           = 136
 G_MAX           = 96            ; the pair the climber's boots are on, from the top: 0 to 96
-KIND_MOVER      = 4             ; kinds from here up are raised by hazOff
+KIND_MOVER      = 5             ; a drip: its picture is raised by hazOff
 
 ; ---------------------------------------------------------------------
         SEG.U ram
@@ -54,7 +56,7 @@ lives           ds 1
 ropes           ds 1            ; coils he is carrying
 firePrev        ds 1            ; last frame's fire: $80 held
 press           ds 1            ; bit 7: fire was pressed this frame
-flags           ds 1            ; bit 6: the left difficulty was at A when the game began
+flags           ds 1            ; bit 6: the left difficulty was at A when the game began. Bit 7: he has the shovel
 building        ds 1            ; not 0: the screen is to be made again, on a black frame
 top             ds 1            ; the level at the top of the screen: 0, 4, 8 or 12
 shaft           ds 1
@@ -68,6 +70,13 @@ nHung           ds 1            ; ropes hung so far,
 hung            ds MAX_HUNG     ; and the cells whose holes they are at: level << 4 | shaft
 coils           ds 4            ; a bit a coil taken: coil_bit() in the model
 pose            ds 1
+clockF          ds 1            ; the clock: frames, then seconds and minutes in BCD
+clockS          ds 1
+clockM          ds 1
+snd0            ds 1            ; channel 0's count: its low four bits are the volume
+snd1            ds 1            ; and channel 1's, the ping
+batDir          ds 1            ; a bit a level: its bat is flying left
+prevDist        ds 1            ; cells to the ping's goal, when it last sounded
 ClearEnd
         ENDIF
 ; What the kernel draws from. The test's first screen is copied over these in
@@ -118,15 +127,22 @@ cB              = hit           ; a cell's byte
         SEG code
         ORG $F000
 
-        include "kernel.inc"    ; $F000: the cave
+; The layout. Four blocks must each lie inside one page: Text48's loops, the
+; kernel's tables, the font's page with the pictures, and the climber's mask.
+; They are packed after the kernel with no more padding than one ALIGN, and
+; each is checked.
+        include "kernel.inc"    ; $F000: the cave, two and a bit pages
 
-        ALIGN 256
+        IF (. / 256) != ((. + 110) / 256)
+        ALIGN 256               ; Text48 is 106 bytes: the test build's shorter kernel
+        ENDIF                   ; would leave it across a page
         include "text48.inc"    ; Text48's loops
+        SAME_PAGE Text48, Text48End-1
 ; The kernel's tables, in the same page as each other: an indexed read that
 ; crossed a page would cost the kernel a cycle.
 TablePage
 KindPic                         ; a kind's picture
-        .byte <PicBlank, <PicLadder, <PicCoil, <PicShovel, <PicBat, <PicDrip, <PicBlank, <PicBlank
+        .byte <PicBlank, <PicLadder, <PicCoil, <PicShovel, <(PicBat-BAT_UP), <PicDrip, <PicBlank, <PicBlank
 KindCol                         ; and colour
         .byte $00, $28, $FA, $0E, $56, $9A, $00, $00
 PoseLo                          ; the climber's picture, less the 20 that mptr is less
@@ -140,13 +156,13 @@ PackR
         .byte 7, 8, 9, 10, 11, 12, 13, 14, 0, 1
 TablePageEnd
         SAME_PAGE TablePage, TablePageEnd-1
-        include "tables.inc"    ; the ledges' patterns, which the kernel reads, then the cave's numbers
+        include "tables.inc"    ; the ledges' patterns, which the kernel reads
         SAME_PAGE LedL1, LedEnd-1
 
         ALIGN 256
         include "gfx.inc"       ; the font, the objects, the climber
+        include "cave.inc"      ; the cave's numbers, from the model: read by the logic alone
 
-        ALIGN 256
 ; The climber's mask: at any height in any band his pointer plus Y is inside
 ; it. His boots can be on any pair from 0, with only his boots on the screen,
 ; to 96, with only his hands. Only the pointer's low byte is stepped from
@@ -327,6 +343,12 @@ KernelSetup
         lda #CT_REFLECT
         sta CTRLPF
         lda #COL_ROCK
+        IFNCONST SWEEP
+        bit gState
+        bpl .lit
+        lda #COL_OVER
+.lit
+        ENDIF
         sta COLUPF
         lda #COL_FIG
         sta COLUP0

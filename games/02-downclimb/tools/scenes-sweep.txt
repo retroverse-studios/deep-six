@@ -16,7 +16,7 @@ RUN
 # The edges: the climber at the top left with his hands on the first pair;
 # a doorway on both sides of every level; the rope at the far left in every
 # band; a ladder at the far left of level 0 and a coil at the far right of
-# level 1; a drip as high as it goes in level 2 and a bat as low in level 3;
+# level 1; a drip as high as it goes in level 2 and a bat, at its one height, in level 3;
 # a hole in both halves of every ledge but the floor
 [m1-edges]
 BREAK FR 20

@@ -24,23 +24,27 @@ HOLE            = 2
 K_LADDER        = 1             ; a cell's thing, as the kernel numbers them
 K_COIL          = 2
 K_SHOVEL        = 3
+K_BAT           = 4
+K_DRIP          = 5
 
 Bit     .byte 1, 2, 4, 8, 16, 32, 64, 128
 
-; Start: power-on.
+; Start: power-on. The first screen, waiting, is the title.
         SUBROUTINE
 Start
+        ldx #WAIT
                                 ; into NewGame
-; NewGame: under the hatch, at the foot of the diggers' rope. The model's
-; new_game().
+; NewGame: under the hatch, at the foot of the diggers' rope, in state X.
+; The model's new_game().
 NewGame
-        ldx #ClearEnd-ClearFrom-1
+        ldy #ClearEnd-ClearFrom-1
         lda #0
         sta mark
 .clear
-        sta ClearFrom,x
-        dex
+        sta ClearFrom,y
+        dey
         bpl .clear
+        stx gState
         lda variation
         clc
         adc #ROPES
@@ -61,20 +65,90 @@ NewGame
         lda SWCHB
         and #$40
         sta flags               ; where the shovel is
+                                ; and into Ping: the series' sound opens every game
+; Ping: the compass. How many cells it is to the shovel, or with the shovel to
+; the hatch, as a pitch on channel 1: highest in the cell itself and a step
+; lower for each cell further. Two notes if that is nearer than when it last
+; sounded, as in Piton.
+Ping
+        ldy #0
+        bit flags
+        bmi .home
+        bvc .where
+        iny
+.where
+        lda ShovelCell,y
+        .byte $2C               ; bit abs: steps over the lda. It reads SWACNT
+.home
+        lda #START_SHAFT        ; the hatch: level 0
+        sta hT
+        lsr
+        lsr
+        lsr
+        lsr
+        sta hC
+        lda top
+        clc
+        adc lvl
+        sec
+        sbc hC
+        jsr Abs
+        sta hC                  ; levels to go
+        lda hT
+        and #$0F
+        sta hG
+        lda shaft
+        sec
+        sbc hG
+        jsr Abs
+        clc
+        adc hC                  ; and shafts
+        tay
+        ldx #15
+        cmp prevDist
+        bcs .one
+        ldx #31
+.one
+        stx snd1
+        sty prevDist
+        clc
+        adc #PING_NEAR
+        cmp #32
+        bcc .pitch
+        lda #31
+.pitch
+        sta AUDF1
+        lda #PING_TONE
+        sta AUDC1
         rts
 
 ; Logic: one frame. The model's step().
         SUBROUTINE
 Logic
+        ldy snd0                ; the driver: each channel's count runs down, and
+        beq .q0                 ; its low four bits are the volume
+        dey
+        sty snd0
+.q0
+        sty AUDV0
+        ldy snd1
+        beq .q1
+        dey
+        sty snd1
+.q1
+        sty AUDV1
         jsr ReadSwitches        ; RESET or SELECT, newly pressed: a new game
         beq .noSwitch
+        ldx #PLAY               ; RESET starts one
         and #%10
-        beq NewGame
-        inc variation           ; SELECT: the next game number
+        beq .new
+        inc variation           ; SELECT: the next game number, and it waits
         lda variation
         and #3
         sta variation
-        bpl NewGame
+        ldx #WAIT
+.new
+        jmp NewGame
 .noSwitch
         inc frameCnt
         lda INPT4               ; pressed = fire and not firePrev, in bit 7
@@ -86,9 +160,131 @@ Logic
         stx firePrev
         and firePrev
         sta press
+        lda frameCnt            ; every drip on the screen hangs and falls together, game
+        and #DRIP_EVERY         ; or no game: for 17 frames in every 128 it is falling,
+        sta hT                  ; a pair a frame. hT is where they are in their round
+        cmp #DRIP_FALL
+        lda #DRIP_TOP
+        bcs .hang
+        sec
+        sbc hT
+.hang
+        sta hazOff
         lda gState
-        bne .rts
+        beq .play
+        bit press               ; no game on: fire starts one, at once from the title
+        bpl .idle               ; and after a game once its sound is over
+        asl
+        bcc .start
+        lda snd0
+        bne .idle
+.start
+        ldx #PLAY
+        beq .new
+.idle
+        rts
+.play
+        inc clockF              ; the clock
+        lda clockF
+        cmp #60
+        bne .hazards
+        lda #0
+        sta clockF
+        sed
+        lda clockS
+        clc
+        adc #1
+        cmp #$60
+        bcc .secs
+        lda clockM
+        cmp #$99
+        bcs .mins
+        adc #1
+        sta clockM
+.mins
+        lda #0
+.secs
+        sta clockS
+        cld
+
+; The hazards.
+.hazards
+        ldx #BANDS-1            ; a bat, a pixel a frame from wall to wall
+.bat
+        lda kind,x
+        cmp #K_BAT
+        bne .nextBat
+        lda batDir
+        and Bit,x
+        beq .batR
+        dec objX,x
+        lda objX,x
+        cmp #X_MIN+1
+        bcs .nextBat
+        bcc .turn
+.batR
+        inc objX,x
+        lda objX,x
+        cmp #X_MAX
+        bcc .nextBat
+.turn
+        lda batDir
+        eor Bit,x
+        sta batDir
+.nextBat
+        dex
+        bpl .bat
+
         ldx lvl                 ; X is his cell from here on
+        cpx #BANDS
+        bcs .move
+        lda FloorG,x
+        sec
+        sbc climbG
+        sta hG                  ; pairs his boots are above his floor,
+        lda climbX
+        sec
+        sbc objX,x
+        jsr Abs
+        sta hC                  ; and pixels he is from his cell's thing
+        lda kind,x
+        cmp #K_BAT
+        bne .notBat
+        lda mode                ; a bat knocks him off a rope
+        cmp #ON_ROPE
+        bne .move
+        lda hC
+        cmp #8
+        bcs .move
+        lda hG
+        sec
+        sbc #2
+        cmp #BAT_UP+2
+        bcs .move
+        lda #FALL
+        sta mode
+        lda #0
+        sta tmr
+        lda #SND_KNOCKED
+        jmp Snd
+.notBat
+        cmp #K_DRIP
+        bne .move
+        lda hT                  ; a falling drip costs a life
+        cmp #DRIP_FALL
+        bcs .move
+        lda hC
+        cmp #6
+        bcs .move
+        lda hazOff              ; level with any of his ten rows
+        sec
+        sbc hG
+        clc
+        adc #1
+        cmp #11
+        bcs .move
+        jmp Die
+.move
         ldy mode
         beq Walk
         dey
@@ -126,7 +322,9 @@ Walk
         dey
 .jset
         sty jdir
-        rts
+        lda #SND_JUMP
+        ldx #6
+        jmp SndX
 .noJump
         lda SWCHA
         bmi .notR
@@ -162,7 +360,7 @@ Walk
         lda #X_MAX
 .door
         sta climbX
-        jmp SetBuild
+        jmp NewScreen
 
 .moved
         lda SWCHA               ; up: a ladder through the ceiling, or a rope hanging here
@@ -227,6 +425,8 @@ Walk
         jsr CellByte
         sta hung,y
         inc nHung
+        lda #SND_HANG
+        jsr Snd
         jmp SetBuild
 .notD
         jsr Supported
@@ -242,15 +442,25 @@ Walk
         sta safeCell
         lda climbX
         sta safeX
-        lda kind,x              ; a coil of rope
-        cmp #K_COIL
-        bne .rts
-        lda climbX
+        lda climbX              ; on his cell's thing?
         sec
         sbc objX,x
         jsr Abs
         cmp #8
         bcs .rts
+        lda kind,x
+        cmp #K_SHOVEL
+        bne .notShovel
+        lda flags               ; the shovel: now the ping leads out
+        ora #$80
+        sta flags
+        lda #SND_SHOVEL
+        jsr Snd2
+        jsr Ping
+        bne SetBuild            ; always: Ping ends with the tone, which is not 0
+.notShovel
+        cmp #K_COIL             ; a coil of rope
+        bne .rts
         lda ropes
         cmp #9
         bcs .full
@@ -265,6 +475,8 @@ Walk
         jsr CoilBit
         ora coils,y
         sta coils,y
+        lda #SND_COIL
+        jsr Snd
 SetBuild
         lda #1
         sta building
@@ -403,16 +615,60 @@ Fall
         sta mode
         lda tmr
         cmp #FALL_DEAD
-        bcc ToSwitch
-                                ; into Die
+        bcs Die
+        lda #SND_LAND
+        ldx #5
+        jmp SndX
+
 ; Die: a life lost. Back to where he last stood, or the game is over.
 Die
         dec lives
         bne .again
+        lda #0
+                                ; into End
+; End: the game is over, and its mark. A = 1 out of the hatch with the shovel:
+; one for that, one for under ten minutes, one for under six, one for no life
+; lost. A = 0, every life lost: no mark.
+End
+        tay
+        beq .mark
+        ldx clockM
+        cpx #$10
+        bcs .ten
+        adc #1
+.ten
+        cpx #$06
+        bcs .six
+        adc #1
+.six
+        ldx lives
+        cpx #LIVES
+        bne .mark
+        adc #0                  ; C is set
+.mark
+        sta mark
         lda #OVER
         sta gState
+        lda #SND_LOST           ; and fire waits for the sound to finish
+        cpy #0
+        beq Snd2
+        lda #SND_OUT
+                                ; and into Snd2
+; Snd: channel 0 plays A, whose low four bits are the tone and low five the
+; pitch, as one fading note. Snd2: twice over. SndX: for X frames. Keeps A and Y.
+Snd2
+        ldx #31
+        .byte $2C               ; bit abs: steps over Snd's ldx. It reads SWCHB
+Snd
+        ldx #15
+SndX
+        sta AUDC0
+        sta AUDF0
+        stx snd0
         rts
 .again
+        lda #SND_LOST
+        jsr Snd2
         lda safeCell
         and #$0F
         sta shaft
@@ -448,12 +704,15 @@ Ladder
         lda SWCHA
         and #$10
         bne .notU
-        dec climbG
         lda FloorG,x
         sec
         sbc #21
         cmp climbG
+        beq .top                ; still on the floor he came down from
+        dec climbG
+        cmp climbG
         bne Switch
+.top
         dec lvl                 ; onto the floor above
         bpl .walk
 .notU
@@ -509,6 +768,10 @@ Switch
         sbc #4
 .changed
         sta lvl
+                                ; into NewScreen
+; NewScreen: another screen: the ping says how far there is to go.
+NewScreen
+        jsr Ping
         jmp SetBuild
 .rts
         rts
@@ -562,7 +825,11 @@ Rope
         bne .climb
         lda climbG
         cmp #HATCH_G+1
-        bcc .rts
+        bcs .climb
+        bit flags               ; with the shovel, out
+        bpl .rts
+        lda #1
+        jmp End
 .climb
         dec climbG
         lda FloorG,x
@@ -849,6 +1116,8 @@ BuildScreen
         lda cB
         cmp ShovelCell,y
         bne .hashed
+        bit flags               ; unless he has it
+        bmi .none
         lda #K_SHOVEL
         bne .thing
 .hashed

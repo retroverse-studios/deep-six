@@ -66,7 +66,15 @@ The handoff brief gives each later spec one pass before its game starts, to fold
 - **The climber is drawn cut off** at the top and the bottom of the cave while he climbs from one screen to the next.
 - **The strip** is the level, 0 to 15, the ropes and the lives.
 
-Still to do: the shovel and the way out, the three hazards, the clock, the compass ping, the title and the ending, and sound. The model takes a rotten floor as one that can be crossed.
+**The shovel, the hazards, the clock and sound as built** (decision 47):
+
+- **The shovel** is taken by walking onto it. The strip shows a pip while he has it. Up the diggers' rope to the hatch with it ends the game.
+- **A bat** flies at one height, 11 pairs above its floor, and knocks him off a rope he climbs past it. It does nothing on a ladder: a cell has a ladder or a bat, not both.
+- **A drip** falls every two seconds, 17 frames from ceiling to floor. All the drips on a screen fall together.
+- **A rotten floor** is not built. Its 24 cells are empty.
+- **The title** is the first screen, waiting, with the ping. Fire or RESET starts.
+- **The ping** sounds on each new screen. Its pitch is cells to the goal, across and down; two notes mean nearer than last time.
+- **The clock and the mark** show when the game is over, in place of the level, ropes and lives.
 
 ## 1. Why this one, and what to stay clear of
 
@@ -287,8 +295,8 @@ The compass routine is the same one Piton uses.
 | M2 | Hash, room build, room changes in four directions. Done 2026-11-29: section 0 | 1 to 6, 8 |
 | M3 | `find_world.py` and `prove_cave.py`, a chosen constant. Done 2026-11-29: section 0 | 7 |
 | M4 | Walk, climb, jump, fall, ropes, coils. Done 2026-11-29: section 0 | 1 to 8 |
-| M5 | Hazards, shovel, compass, clock, states, mark | 1 to 8 |
-| M6 | Sound, title, ending, stretch items | 1 to 8 |
+| M5 | Hazards, shovel, compass, clock, states, mark. Done 2026-11-29 but the rotten floor: section 0 | 1 to 8 |
+| M6 | Sound, title, ending, stretch items. Sound, title and ending done 2026-11-29: section 0 | 1 to 8 |
 | M7 | Release candidate on hardware, manual drafted | 9, 10 |
 
 ## 12. Changed from the concept

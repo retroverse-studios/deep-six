@@ -48,7 +48,7 @@ KERNELS = {
 STACK_RESERVED = 8          # four calls deep: the black frame's BuildScreen, Floor, its raw floor, Hash
 
 WALK = [
-    (30, {}),
+    (30, {}), (2, {"fire": True}), (10, {}),
     (60, {"stick": "R"}), (2, {"stick": "R", "fire": True}), (40, {"stick": "R"}),
     (200, {"stick": "R"}), (120, {"stick": "D"}), (200, {"stick": "L"}), (120, {"stick": "U"}),
     (2, {"fire": True}), (30, {}),
@@ -69,8 +69,14 @@ def check_walk(run, say):
     r = run
     for _ in range(3):
         r.frame()
+    say("power-on waits on the first screen, the title, with the ping", ram("gState") == 1 and ram("snd1") > 0,
+        f"state {ram('gState')}, ping {ram('snd1')}")
+    for _ in range(30):
+        r.frame()
+    r.frame(fire=True)
+    r.frame()
     first = [ram(n) for n in ("gState", "lives", "ropes", "top", "shaft", "lvl", "climbX", "climbG")]
-    say("power-on starts a game under the hatch", first == [0, 3, 3, 0, 10, 0, 48, 20], f"{first}")
+    say("fire starts a game under the hatch", first == [0, 3, 3, 0, 10, 0, 48, 20], f"{first}")
     say("with the diggers' rope hanging to the first floor", ram("info") & 2 == 2 and ram("ropeX") == 51 and ram("ledge") == 5,
         f"info ${ram('info'):02X}, rope at {ram('ropeX')}, the ceiling ${ram('ledge'):02X}")
     for _ in range(20):
@@ -93,9 +99,12 @@ def check_walk(run, say):
         r.frame(stick="R")
     say("a doorway leads to the next shaft, on a black frame", (ram("shaft"), ram("lvl")) == (11, 1) and ram("climbX") < 40,
         f"shaft {ram('shaft')}, x {ram('climbX')}")
+    c = ram("clockS")
+    say("the clock counts seconds", c >= 2, f"{c:02X} s")
     r.frame(select=True)
     r.frame()
-    say("SELECT starts game 2, with a rope more", (ram("variation"), ram("ropes"), ram("shaft")) == (1, 4, 10))
+    say("SELECT picks game 2, with a rope more, and waits", (ram("variation"), ram("ropes"), ram("shaft"), ram("gState"))
+        == (1, 4, 10, 1))
     r.frame(reset=True)
     r.frame()
-    say("RESET starts it again", (ram("ropes"), ram("climbX"), ram("lives")) == (4, 48, 3))
+    say("RESET starts it", (ram("ropes"), ram("climbX"), ram("lives"), ram("gState")) == (4, 48, 3, 0))

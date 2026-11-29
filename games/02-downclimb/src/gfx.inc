@@ -7,7 +7,8 @@
 ; pair above the ledge it stands on, and 19 to 17 are in the ledge over its
 ; head. A still object's pointer is its picture. A bat's or a drip's is its
 ; picture less the pairs it is above the ledge, so each has blank rows on
-; both sides: 18 before and 19 after.
+; both sides: 18 before and 19 after. A bat flies at one height, over a
+; walker's head; a drip's height is `hazOff`.
 
         include "font.inc"
 

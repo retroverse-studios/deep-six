@@ -739,6 +739,28 @@ The spike is a test cartridge with no game in it: `games/03-undercut`. It had to
 10. **Cost.** ROM 825 bytes free of 4,064. That has to hold the shovel, three hazards, the clock, the title and ending, the compass ping and sound, which the spec puts at about 650 with its margin: it is tight, and 77 bytes of gaps before page boundaries can be filled. RAM 90 of 128 and a stack of 8, so 30 free.
 11. **Not built:** the shovel can be seen and not taken, there is no way out of the hatch, and bats, drips and rotten floors do nothing yet.
 
+## 47. Downclimb's M5 and most of M6: the shovel, the way out, the hazards, the clock and sound
+
+**Status:** Built by the implementer, 2026-11-29. The rules are the spec's, with the changes below. Every sound and the hazards' numbers are first guesses nobody has heard or played: they are the author's to judge.
+
+1. **The shovel and the way out.** Walking onto the shovel takes it. The strip then shows a pip between the level and the ropes, and the ping leads to the hatch instead. Climbing the diggers' rope to the top with the shovel ends the game. Without it the rope stops there, as before.
+2. **The clock** counts up from the first frame of a game, in minutes and seconds, and stops at 99 minutes. It is shown only when the game is over, with the mark, as section 2 says.
+3. **The mark** is the spec's: one for bringing the shovel out, one for under ten minutes, one for under six, one for no life lost. A game that ends with every life lost has no mark. The proof's routes, walked, take 1 minute 34 and 1 minute 55, so the two clock pips are there for a player who knows the way.
+4. **The hazards.**
+   - **A bat** flies a pixel a frame from wall to wall at one height, 11 pairs above its floor, over a walking climber's head. It knocks him off a rope he is climbing past it: he falls, and the fall counts from there. On a floor it cannot touch him. Section 2 had the bat on a ladder too. It is not: the ladder is drawn by the same player as the bat, so a cell has one or the other.
+   - **A drip** hangs from the ceiling and falls every two seconds, a pair a frame, 17 frames from the ceiling to the floor. It costs a life if it falls on him. All the drips on a screen fall together.
+   - **A rotten floor** is not built. The model takes it as whole, and the 24 cells that have one have nothing in them. It needs about 40 bytes and there are 620.
+5. **The title.** Power-on and SELECT show the first screen with the game waiting and the ping sounding. Fire or RESET starts the game. The series bible has a title on every cart. This is Piton's way, which costs nothing: the first screen is the title.
+6. **The compass ping** sounds on every new screen, on channel 1. Its pitch is the number of cells to the shovel, or with the shovel to the hatch: highest in the cell itself and a step lower for each cell further. Two notes mean nearer than the last ping, one note further or the same, as in Piton. The distance is in cells across and down, not along the way, so it can point at the shovel through rock.
+7. **Sound on channel 0,** one byte and a count as in the other two games: a jump, a landing, a rope hung, a coil, the shovel, knocked off a rope, a life lost, and out of the hatch.
+8. **Room for it.** The new rules took about 700 bytes and only 825 were free, so the layout was packed. The cave's own numbers moved out of the kernel's table page into a file of their own, `src/cave.inc`. The four blocks that must each sit inside one page are now placed one after another after the kernel with one ALIGN between them, where there were four. Text48's two helpers, which this game does not use, are left out by a switch in `shared/text48.inc`. That gave back 488 bytes.
+9. **Two faults gate 8 found.**
+   - The random player climbed up a ladder he was already at the top of, and the cartridge took him a pair above the floor and then through the top of the screen. The model stopped him. Both now stop.
+   - The strip's characters were set on one line under the cave. With the shovel held on level 10 or below they took 4 cycles too many, and the frame was 263 lines. They are now set over two lines.
+10. **Checked.** Gates 1 to 5 at full length: 102,129 frames of 262 lines and 118,075,080 kernel writes in their windows. The walk now starts on the title. Gate 7 and the walk of both routes pass, the walk now taking the shovel and climbing out with it while bats fly and drips fall. Gate 8: 106,600 frames, every byte of the game's state the same in both, with the sound chip's registers. Its players took the shovel out 4 times, with marks of 2, 3 and 4. A player hung on ropes at the edges of a bat's reach was knocked off 14 times, and one stood under drips and lost 36 lives to them. Five more of the model's numbers changed one at a time each made it fail, twelve in all. Gate 6 has four pictures of the game, the end screen new. The sweep of 300 rooms passes.
+11. **Cost.** ROM 620 bytes free of 4,064. RAM 97 of 128 and a stack of 8, so 23 free.
+12. **Not built:** the rotten floor; the manual, the box and the page; and the spec's stretch list.
+
 ## Open
 
 1. **Licence.** Settled by decision 31: MIT for code, CC BY-NC 4.0 for text.

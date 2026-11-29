@@ -43,3 +43,17 @@ POKE {building} $01
 STEP FRAME
 STEP FRAME
 STEP FRAME
+
+# The end of a game: out of the hatch with the shovel in 5 minutes 41
+# seconds with no life lost, a mark of 4. The rock is grey, and the strip
+# shows the time and the mark
+[g-over]
+BREAK FR 20
+RUN
+POKE {gState} $80
+POKE {clockM} $05
+POKE {clockS} $41
+POKE {mark} $04
+POKE {flags} $80
+STEP FRAME
+STEP FRAME
