@@ -155,3 +155,31 @@ footer p { max-width: 48rem; }
 img.box { image-rendering: auto; border: 1px solid var(--line); box-shadow: 0 18px 50px rgba(0,0,0,.6);
           max-width: min(100%, 26rem); justify-self: center; transform: rotate(1.2deg); }
 .manual img[src$=".jpg"] { image-rendering: auto; }
+
+/* ---- the six games as boxes on a shelf ---- */
+.six { background: none; border: 0; gap: 2.5rem 2rem; grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr)); }
+.six li { background: none; padding: 0; }
+.six li:hover { background: none; }
+.six .later { opacity: 1; }
+.six .box-link img, .six .box-soon { display: block; width: 100%; aspect-ratio: 3 / 4; border: 1px solid var(--line);
+                                     margin-bottom: 1.1rem; }
+.six .box-link img { image-rendering: auto; box-shadow: 0 14px 40px rgba(0,0,0,.6); transition: transform .15s; }
+.six .box-link:hover img { transform: translateY(-4px); }
+.six h3 a { color: var(--ink); text-decoration: none; }
+.six h3 a:hover { color: var(--climber); }
+.six p b { color: var(--ink); font-weight: 600; }
+.six .live .no { color: var(--climber); }
+.six .buttons { margin-top: 1rem; }
+.six .buttons .btn { padding: .55rem .8rem; font-size: .85rem; }
+.box-soon { background: #0e0e14; position: relative; container-type: inline-size; overflow: hidden; }
+.box-soon span { position: absolute; }
+.box-soon .b-brand { left: 5%; top: 3.2%; font: 500 2.3cqw/1.45 var(--sans); color: #77747c; text-transform: uppercase; }
+.box-soon .b-no { right: 5%; top: 2.8%; width: 6.4cqw; height: 6.4cqw; border: .35cqw solid #55535c; color: #55535c;
+                  display: grid; place-items: center; font: 800 4.2cqw/1 var(--sans); }
+.box-soon .b-title { left: 5%; right: 5%; top: 10%; font: 800 15cqw/.95 var(--sans); font-stretch: condensed;
+                     text-transform: uppercase; letter-spacing: -.03em; color: #4a4852; white-space: nowrap; }
+.box-soon .b-rules { left: 5%; right: 5%; top: 27%; height: 4.4cqw;
+                     background: linear-gradient(#26265e 0 21%, transparent 21% 39%, #5e4420 39% 60%, transparent 60% 78%, #561c1a 78%); }
+.box-soon .b-window { left: 5%; right: 5%; top: 33%; bottom: 7%; border: .3cqw solid #33313a; display: grid; place-items: center;
+                      font: 700 3.2cqw/1 var(--mono); letter-spacing: .3em; text-transform: uppercase; color: #55535c;
+                      background: repeating-linear-gradient(135deg, #101018 0 14px, #0c0c12 14px 28px); }
