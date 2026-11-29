@@ -30,7 +30,7 @@ BAND = {
 # The gauge, in repeat mode with different halves (docs/03-engine-spec.md, section 2).
 # COLUPF is written on line 40, where the playfield registers are clear.
 GAUGE = {
-    "WSYNC": ANY, "COLUPF": ANY,
+    "WSYNC": ANY, "COLUPF": ANY, "CXCLR": ANY,
     "PF1": [(1, 27), (40, 53)],
     "PF2": [(1, 37), (51, 64)],
     "PF0": [(29, 48), (55, 76)],
@@ -48,52 +48,85 @@ KERNELS = {
     "status strip": ("Text48", "Text48End", TEXT48),
 }
 
-STACK_RESERVED = 6          # three calls deep: Random or World, NewBand, Rand16
+STACK_RESERVED = 6          # three calls deep: Logic, NextRow from NewBand, Rand16
+
+
+def collisions(n):
+    """What the collision latches read in frame n of the gates' runs, which
+    have no picture: the wall now and then, and a thing more rarely, so that
+    every path a collision takes is run. CXP0FB is byte 2, CXPPMM byte 7."""
+    cx = bytearray(8)
+    if n * 7 % 13 < 3:
+        cx[2] = 0x80
+    if n % 53 < 2:
+        cx[7] = 0x80
+    return cx
+
 
 WALK = [
-    (120, {}),
-    (120, {"stick": "R"}), (240, {"stick": "L"}), (60, {"stick": "U"}), (60, {"stick": "D"}),
+    (60, {}),
+    (2, {"fire": True}), (120, {}),
+    (300, {"stick": "R"}), (300, {"stick": "L"}), (300, {"stick": "D"}), (300, {"stick": "U"}),
     (1, {"reset": True}), (60, {}),
-    (300, {"fire": True}),
-    (60, {"select": True}), (60, {"left_a": True}), (60, {"right_a": True}), (60, {"bw": True}),
+    (1, {"select": True}), (30, {}), (2, {"fire": True}),
+    (600, {"stick": "DR"}),
+    (60, {"left_a": True}), (60, {"right_a": True}), (60, {"bw": True}),
     (90, {"reset": True}),
-    (1200, {}),
+    (3000, {"stick": "D"}),
 ]
 
 
 def check_walk(run, say):
-    """The scroll, the band shift and the submarine."""
+    """Waiting, starting, steering, the dive and the switches."""
     sym = run.sym
 
     def ram(name, k=0):
         return run.m.ram[(sym[name] & 0x7F) + k]
 
+    def depth():
+        return ram("depthHi") << 8 | ram("depthLo")
+
     r = run
     for _ in range(3):
         r.frame()
-    say("the submarine starts at x 76", ram("subX") == 76, f"x {ram('subX')}")
-    s0 = ram("scroll")
-    r.frame()
-    r.frame()
-    say("the trench scrolls a pair every second frame", ram("scroll") == (s0 + 1) % 12, f"{s0} then {ram('scroll')}")
-    while ram("scroll") != 11:
+    say("power-on waits", ram("gState") == 1, f"gState {ram('gState')}")
+    say("with a full tank and one spare", (ram("oxygen"), ram("tanks")) == (64, 1), f"{ram('oxygen')}, {ram('tanks')}")
+    for _ in range(60):
         r.frame()
-    below = [ram("bandX", 1), ram("bandKind", 1), ram("rowByte", 2), ram("rowByte", 3)]
-    while ram("scroll") == 11:
+    say("waiting, nothing moves", (ram("scroll"), depth()) == (0, 0))
+    r.frame(fire=True)
+    say("fire starts a dive", ram("gState") == 0, f"gState {ram('gState')}")
+    for _ in range(24):
         r.frame()
-    say("after 12 pairs the bands move up a slot, with their rows",
-        ram("scroll") == 0 and [ram("bandX"), ram("bandKind"), ram("rowByte"), ram("rowByte", 1)] == below)
+    say("the trench scrolls a pair every second frame", ram("scroll") == 0 and depth() == 0x10,
+        f"scroll {ram('scroll')}, {depth():04X} fathoms")
+    for _ in range(24):
+        r.frame(stick="D")
+    say("twice as fast with the stick down", depth() == 0x30, f"{depth():04X} fathoms")
+    for _ in range(48):
+        r.frame(stick="U")
+    say("and half as fast with it up", depth() == 0x40, f"{depth():04X} fathoms")
     x = ram("subX")
-    for _ in range(10):
+    for _ in range(40):
         r.frame(stick="R")
-    say("the stick steers the submarine a pixel a frame", ram("subX") == x + 10, f"x {x} then {ram('subX')}")
-    for _ in range(200):
-        r.frame(stick="R")
-    say("and it stops at x 136", ram("subX") == 136, f"x {ram('subX')}")
-    seen = set()
-    for _ in range(600):
-        r.frame(fire=True)
-        seen.add((ram("scroll"), ram("bandKind"), ram("bandX")))
-    say("fire makes every scroll, 0 to 11", {s for s, _, _ in seen} == set(range(12)))
-    say("and things of every kind, from x 16 to 143",
-        {k for _, k, _ in seen} == set(range(8)) and min(x for _, _, x in seen) == 16 and max(x for _, _, x in seen) == 143)
+    say("the stick steers the submarine", ram("subX") > x + 20, f"x {x} then {ram('subX')}")
+    x = ram("subX")
+    for _ in range(30):
+        r.frame()
+    say("and it drifts to a stop", ram("vx") == 0 and ram("subX") > x, f"x {x} then {ram('subX')}, speed {ram('vx')}")
+    o = ram("oxygen")
+    for _ in range(128):
+        r.frame()
+    say("oxygen drains a unit every 64 frames", ram("oxygen") == o - 2, f"{o} then {ram('oxygen')}")
+    r.m.cx[2] = 0x80
+    o = ram("oxygen")
+    for _ in range(64):
+        r.frame()
+    r.m.cx[2] = 0
+    say("and a unit every 4 frames against a wall", o - ram("oxygen") in (16, 17), f"{o} then {ram('oxygen')}")
+    r.frame(select=True)
+    say("SELECT picks game 2, with two spare tanks, and waits",
+        (ram("variation"), ram("tanks"), ram("gState")) == (1, 2, 1))
+    r.frame()
+    r.frame(reset=True)
+    say("RESET starts a dive", (ram("gState"), depth()) == (0, 0))

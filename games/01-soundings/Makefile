@@ -4,6 +4,7 @@
 ROM     := build/soundings.bin
 SYM     := build/soundings.sym
 LST     := build/soundings.lst
+SWEEP   := build/sweep.bin
 SHARED  := ../../shared
 DASM_INC := $(shell dirname $$(dirname $$(readlink -f $$(which dasm))))/machines/atari2600
 SRC     := $(wildcard src/*.asm src/*.inc) $(wildcard $(SHARED)/*.inc) src/tables.inc
@@ -11,8 +12,9 @@ DASM    = dasm src/main.asm -Isrc -I$(SHARED) -I$(DASM_INC) -f3 -v0
 PY      := python3
 GATES   := $(PY) $(SHARED)/tools/gates.py --rom $(ROM) --sym $(SYM) --lst $(LST) --rules tools/timing.py
 
-all: $(ROM) gates
+all: $(ROM) gates proof gate8
 
+# The ROM's tables: src/tables.inc and src/subrow.inc.
 src/tables.inc: tools/make_tables.py
 	$(PY) tools/make_tables.py $@
 
@@ -31,6 +33,12 @@ $(ROM): $(SRC)
 		mv $(ROM) build/soundings-over.bin; exit 1; \
 	fi
 
+# The kernel test, built with SWEEP: no game, and everything at random
+# every frame while fire is held.
+$(SWEEP): $(SRC)
+	@mkdir -p build
+	$(DASM) -DSWEEP=1 -o$(SWEEP) -lbuild/sweep.lst -sbuild/sweep.sym
+
 # Gates 1 to 5, full length: 100,000 frames over 20 seeds.
 gates: $(ROM)
 	$(GATES)
@@ -40,17 +48,27 @@ quick: $(ROM)
 	$(GATES) --frames 1000
 
 # Gate 6: render the named scenes with Gopher2600 and compare with the approved pictures.
-pictures: $(ROM)
+pictures: $(ROM) $(SWEEP)
 	$(PY) $(SHARED)/tools/scenes.py --rom $(ROM) --scenes tools/scenes.txt --out build/scenes
+	$(PY) $(SHARED)/tools/scenes.py --rom $(SWEEP) --scenes tools/scenes-sweep.txt --out build/scenes
 
-# M1's test: random trenches drawn by Gopher2600 and compared, pixel by
-# pixel, with what the RAM says the picture should be.
-sweep: $(ROM)
-	$(PY) tools/trench_sweep.py $(ROM) $(SYM) --samples 300
+# The kernel's test: random trenches drawn by Gopher2600 and compared, pixel
+# by pixel, with what the RAM says the picture should be, and the collision
+# latches with what the picture's pixels say.
+sweep: $(SWEEP)
+	$(PY) tools/trench_sweep.py $(SWEEP) build/sweep.sym --samples 300
+
+# Gate 7: the whole trench can be dived, on the model.
+proof: $(ROM)
+	$(PY) tools/prove_trench.py $(ROM) $(SYM)
+
+# Gate 8: the ROM against the model, byte for byte, every frame.
+gate8: $(ROM)
+	$(PY) tools/gate8.py $(ROM) $(SYM)
 
 run: $(ROM)
-	@echo "Stella keys: left and right steer the submarine. Hold Space for a new random"
-	@echo "trench every frame. F2 makes a new one. The picture scrolls by itself."
+	@echo "Stella keys: Space starts a dive. Left and right steer. Up slows the dive"
+	@echo "and Down doubles it. F1 picks the game, F2 restarts (Fn held on a Mac laptop)."
 	stella $(ROM)
 
-.PHONY: all gates quick pictures sweep run
+.PHONY: all gates quick pictures sweep proof gate8 run

@@ -1,0 +1,47 @@
+# Gate 6 scenes for Soundings' M1. See shared/tools/scenes.py.
+# {label} names a RAM address from the symbol file, for POKE, and {label+3}
+# the third byte after it. Gopher2600 stops for a new frame part of the
+# way through vertical blank, so a scene holds SELECT, which stops the
+# scroll, sets RAM, and steps two frames for a picture drawn wholly from it.
+
+# Power-on: eight random bands, the submarine at x 76, scrolling
+[m1-start]
+BREAK FR 20
+RUN
+
+# The edges, with no scroll: a mine at the far left of band 0, an eel at
+# the far right of band 1, a wide wall with a pillar in row 0, the
+# narrowest trench in row 2, the submarine at its left limit. The tank at
+# 24 of 64: a yellow gauge
+[m1-edges]
+BREAK FR 20
+RUN
+PANEL HOLD SELECT
+STEP FRAME
+POKE {scroll} $00
+POKE {subX} $10
+POKE {oxygen} $18
+POKE {bandX} $10
+POKE {bandKind} $01
+POKE {bandX+1} $8F
+POKE {bandKind+1} $02
+POKE {rowByte} $2B
+POKE {rowByte+2} $98
+STEP FRAME
+STEP FRAME
+
+# Scrolled 11 pairs: one pair of band 0, eleven of band 7, with a jellyfish
+# in band 7 and the submarine at its right limit. The tank at 13 of 64:
+# a short red gauge
+[m1-low]
+BREAK FR 20
+RUN
+PANEL HOLD SELECT
+STEP FRAME
+POKE {scroll} $0B
+POKE {subX} $88
+POKE {oxygen} $0D
+POKE {bandX+7} $50
+POKE {bandKind+7} $04
+STEP FRAME
+STEP FRAME

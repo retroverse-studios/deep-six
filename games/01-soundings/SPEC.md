@@ -33,6 +33,20 @@ The handoff brief gives each later spec one pass before its game starts, to fold
 - The row's colour is one value for now, lit, so that the walls can be checked. M3 makes it the ping's light, on the same store.
 - **The oxygen gauge** (decision 38) is a bar across the top, in lines 41 to 45: 4 pixels for every 2 units from x = 16, so 128 pixels for a full tank of 64. It is green from half a tank up, yellow from a quarter and red below that. The strip keeps the depth and no longer needs the two-character bar section 2 gave it. It costs no RAM beyond the oxygen byte itself: its five playfield bytes are kernel bytes that the kernel sets after the gauge is drawn. In M1 the stick's up and down fill and empty the tank so that it can be seen; they go back to the dive when M4 gives oxygen its rules.
 
+**The dive as built** (decision 39), where it differs from sections 2, 4, 5 and 6. The model, `tools/soundings_model.py`, owns these rules.
+
+- **The walls are lit all the time.** The ping, the dark and the zones' light are M3. There is no sound: M5. So this is a dive with the lights on.
+- **Collisions are the TIA's latches, read once a frame** at the bottom of the trench, into one byte: the wall, and the band's thing. Which thing is settled by which of the submarine's two bands has one within 8 pixels across.
+- **A dive begins in open water.** The first eight bands are empty and the trench comes up from below. Making eight bands at once took longer than overscan has.
+- **Rock is not solid.** The submarine passes through it, losing a unit of oxygen every 4 frames, which empties a tank in about four seconds. Section 2 says the walls are always solid. Section 13 asks the author which it should be.
+- **The generator.** A row's wall steps a column in or out, or holds, and its pillar a column wider one time in eight and narrower two. The gap between wall and pillar is never under 24 pixels. Where a zone's least width is more than the wall has, the wall moves in a column a row. No mine sits in a gap under 40 pixels. A thing is placed in the left gap or mirrored into the right, by a bit.
+- **What a band holds** is three bits of the LFSR through a table for its zone, and the rare things, vents, wrecks and some others, only one time in four. Over the whole trench that makes 20 vents, 123 mines, 86 eels, 33 jellyfish and 15 wrecks. The longest stretch without a vent is 66 seconds at the normal rate, where a tank lasts 68. These are the author's to tune.
+- **The drift.** The submarine's speed across rises by an eighth of a pixel a frame while the stick is held, to a pixel and a half, and falls by a sixteenth when it is not.
+- **The game number** is the spare tanks: game 1 has one. A spare tank refills the tank when it runs dry.
+- **Fire starts a dive,** from the waiting screen and after a run, and is ignored for half a second after a run ends. Fire has to be let go first.
+- **When a run ends** the walls turn grey and the strip shows the mark where the spare tanks were. The floor at 6,000 fathoms ends the run and has no picture of its own yet.
+- **The strip** is the depth in fathoms, four digits, and the spare tanks.
+
 ## 1. Why this one, and what to stay clear of
 
 The ping is not new. Ping (A Batty Adventure), a 2013 homebrew in 4K, already reveals an invisible cave with a ping. Maze Craze flashed an invisible maze in 1980. The manual should credit Ping by name.
@@ -246,9 +260,9 @@ Test for the claim in section 1. The harness plays a full dive with the picture 
 | No. | What exists at the end | Gates |
 |---|---|---|
 | M1 | Scrolling Band kernel with packed wall rows, the submarine, one thing per band. Done 2026-11-29: section 0 | 1 to 6, and the sweep |
-| M2 | Generator, the trench proof, collisions | 1 to 7 |
+| M2 | Generator, the trench proof, collisions. Done 2026-11-29: section 0 | 1 to 8 |
 | M3 | Ping, brightness, zones | 1 to 8 |
-| M4 | Oxygen, things, depth, states, mark | 1 to 8 |
+| M4 | Oxygen, things, depth, states, mark. Done ahead of M3, 2026-11-29: section 0. Still to do: the floor's picture, the Hadal eel's turn toward a ping | 1 to 8 |
 | M5 | Sound, the play-by-ear test, title, ending | 1 to 8 |
 | M6 | Release candidate on hardware, manual drafted | 9, 10 |
 
@@ -272,3 +286,6 @@ Test for the claim in section 1. The harness plays a full dive with the picture 
 5. From M1: the trench scrolls two lines at a time. Is that smooth enough, in a game that is mostly dark?
 6. Settled by decision 38: the ten lines above the trench are the oxygen gauge.
 7. From M1: the trench is 84 pairs tall where the spec had 90, and a thing sits in the lower two thirds of its band. Both come from making a band exactly two rows.
+8. From the dive: should rock be solid? As built the submarine passes through it at a heavy cost in oxygen. Solid rock would mean it rests on a ledge and the dive stops until it is steered clear.
+9. From the dive: the bar HMOVE leaves hides the left wall's outer 8 pixels, so at its narrowest the left wall cannot be seen and the right one can. Piton has the same bar. It will matter less in the dark.
+10. From the dive: the numbers. Twenty vents in the whole trench, none in the Twilight zone as the LFSR falls, and 66 seconds at the longest between two.

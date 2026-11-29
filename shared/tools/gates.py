@@ -171,8 +171,11 @@ def random_inputs(seed, n):
     return out
 
 
-def session(rom, sym, kernels, script, ram_fill=None, seed=None, record=False, limit=None):
-    """Play `script`. -> dict of what the gates need."""
+def session(rom, sym, kernels, script, ram_fill=None, seed=None, record=False, limit=None, cx=None):
+    """Play `script`. -> dict of what the gates need. `cx`, if a game's rules
+    have one, is called with the frame number and gives the eight bytes the
+    collision latches read as in that frame, so that the paths a collision
+    takes are run too."""
     run = Run(rom, sym, ram_fill=ram_fill, seed=seed)
     watch = Watch(sym, kernels)
     run.m.on_tia = watch
@@ -185,6 +188,8 @@ def session(rom, sym, kernels, script, ram_fill=None, seed=None, record=False, l
                 if limit is not None and n >= limit:
                     raise StopIteration
                 watch.frame = run.frames
+                if cx:
+                    run.m.cx[:] = cx(n)
                 run.frame(**inputs)
                 n += 1
                 if record:
@@ -216,7 +221,8 @@ def _min_by_pc(pairs):
 def _seed_job(args):
     rom, sym, rules_path, seed, frames = args
     rules = load_rules(rules_path)
-    res = session(rom, sym, rules.KERNELS, random_inputs(seed, frames), limit=frames)
+    res = session(rom, sym, rules.KERNELS, random_inputs(seed, frames), limit=frames,
+                  cx=getattr(rules, "collisions", None))
     res.pop("run", None)
     res.pop("trace", None)
     res["seed"] = seed
@@ -229,7 +235,7 @@ def running_gates(rom, sym, rules, rules_path, rep, frames, seeds):
 
     # the scripted walk, from a zeroed console
     t0 = time.time()
-    walk = session(rom, sym, rules.KERNELS, rules.WALK, record=True)
+    walk = session(rom, sym, rules.KERNELS, rules.WALK, record=True, cx=getattr(rules, "collisions", None))
     if walk["stop"]:
         rep.say(3, "the scripted walk runs", False, walk["stop"])
         return
@@ -239,7 +245,7 @@ def running_gates(rom, sym, rules, rules_path, rep, frames, seeds):
     same = True
     detail = ""
     for s in range(5):
-        junk = session(rom, sym, rules.KERNELS, rules.WALK, ram_fill="random", seed=1000 + s,
+        junk = session(rom, sym, rules.KERNELS, rules.WALK, cx=getattr(rules, "collisions", None), ram_fill="random", seed=1000 + s,
                        record=True, limit=600)
         if junk["stop"] or junk["trace"] != walk["trace"][:len(junk["trace"])]:
             same = False

@@ -591,6 +591,30 @@ The spike is a test cartridge with no game in it: `games/03-undercut`. It had to
 6. **For now** the stick's up and down fill and empty the tank, so that the author can see the gauge move in Stella. M4 gives oxygen its rules and takes those back for the dive.
 7. **Cost now.** ROM 2,449 free of 4,064, RAM 79 of 128. Vertical blank keeps 8.4 lines spare and overscan 13.4.
 
+## 39. Soundings: a dive that can be played
+
+**Status:** Built by the implementer, 2026-11-29, after the author said "Lets see if we can get a gem", read as "a game". It is M2 and most of M4, ahead of M3: the generator, the proof, collisions, oxygen, the things, the depth and the mark, with the lights on. The rules are the spec's where the spec has them. Section 0 of the spec lists where they differ, and three of those are the author's to decide: point 7.
+
+1. **The model first.** `tools/soundings_model.py` holds the rules in the bytes and arithmetic the ROM uses. `src/game.inc` is ported from it. `src/sweep.inc` keeps M1's kernel test as a second build of the same source.
+2. **Collisions are the TIA's latches,** as the spec says, read once a frame into one byte. The fast harness has no picture and so no latches. It now lets a test set what the latches read, and gate 8 sets them from the model's own working-out of which pixels touch. That working-out is checked against a TIA: the sweep reads the ROM's byte after each of its 300 random trenches in Gopher2600 and compares, and they agree in every one, 271 touching wall and 17 a thing.
+3. **Gate 8 compares every byte of the game's state,** every frame: 78,800 frames, none different. Its players are a random one, a diver that steers by the model's rows, and two dives to the floor with the tank kept full, which reach all five zones. 109 mines, 62 eels, 22 vents and 16 wrecks touched, 3,496 scrapes, 41 spare tanks used, 31 runs lost, the floor reached twice, 50 dives started by fire.
+   - It also sets the trench's bottom row and the depth at random, in both, 989 times, so that the generator is compared from states the real trench never reaches. Changing the pillar's gap rule in the model had gone uncaught until it did.
+   - Eight of the model's numbers changed one at a time each fail it.
+4. **What the gates found, all fixed.**
+   - A new game made eight bands at once and overran overscan: a frame of 292 lines. A dive now begins in open water and the trench comes up from below.
+   - Reaching the floor ended the run in the middle of a scroll step, with the scroll at 12, and the kernel ran off its table. Gate 8's dive to the floor stopped there. The run now ends after the slots have moved.
+   - The thing's kind byte gained a bit for an eel's direction, and masking it in the kernel put one line 3 cycles over. Counting the cycles caught it before a gate did. The things' pictures now sit high in their page so that the kernel's pointer needs no carry, which more than paid for it.
+5. **What the proof found, both fixed.** `tools/prove_trench.py` makes the whole trench, 1,214 rows, and proves a way down at the double rate with the submarine's whole box.
+   - Where the Hadal zone begins the least wall width goes from 2 columns to 6, and the wall jumped 16 pixels in a row. It now moves in a column a row.
+   - At 5,910 fathoms a mine sat in a 24-pixel gap beside a pillar, with no way past at the double rate. No mine is made in a gap under 40 pixels.
+6. **Checked.** Gates 1 to 5 at full length: 105,346 frames of 262 lines and 106,828,007 kernel writes in their windows. Gate 6: three pictures of the game and the three of the kernel test. Gate 7 as above. Gate 8 as above. Piton and Undercut pass their gates with the harness's change.
+7. **For the author.**
+   - Rock is not solid. The submarine passes through it at a unit of oxygen every 4 frames. The spec says the walls are always solid. Solid would mean the submarine rests on a ledge and the dive stops until it is steered clear.
+   - HMOVE's bar hides the left wall's outer 8 pixels, so the trench looks 8 pixels off centre where the walls are lit.
+   - The numbers: how often a vent comes, how much a mine costs, the drift, the three rates.
+8. **Cost.** ROM 1,588 bytes free of 4,064, RAM 92 of 128, stack 6. Vertical blank keeps 11.7 lines spare and overscan 3.8 at the least, on a frame that makes a band.
+9. **Next:** M3, the ping and the dark, then M5, sound, which the spec says carries half the game.
+
 ## Open
 
 1. **Licence.** Settled by decision 31: MIT for code, CC BY-NC 4.0 for text.

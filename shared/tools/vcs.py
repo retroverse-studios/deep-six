@@ -14,8 +14,10 @@ and made general: no game is built into it. What it models:
 - The beam: a clock of CPU cycles, 76 to a scanline. WSYNC halts the CPU
   until the next line starts.
 
-What it does not model: anything the TIA draws, its collision latches
-(they read as 0), and the paddles. A register written after the beam has
+What it does not model: anything the TIA draws, and the paddles. The
+collision latches read as whatever the test has put in `cx`, eight bytes
+for CXM0P to CXPPMM, which is 0 unless it sets them: a test with a model
+of the picture works the latches out and sets them before each frame. A register written after the beam has
 passed is not noticed by the TIA model, because there is none. That is why
 every TIA write is logged with the scanline and cycle it lands on, and the
 gates compare those cycles with each kernel's table of windows.
@@ -122,6 +124,7 @@ class Machine:
         self.swchb = 0xFF & ~(SW_LEFT_A | SW_RIGHT_A)   # colour, both difficulties at B
         self.inpt4 = 0x80
         self.inpt5 = 0x80
+        self.cx = bytearray(8)            # what the collision latches read as: see below
         self.tia = bytearray(64)          # last value written to each TIA register
         # what the gates read
         self.writes = []                  # TIA writes while logging: (line, landing, reg, value, pc)
@@ -191,7 +194,7 @@ class Machine:
             return self.inpt5
         if r >= 0x08:
             return 0x80
-        return 0                                          # collision latches: not modelled
+        return self.cx[r]                                 # collision latches: whatever the test has set
 
     def write(self, addr, v):
         a = addr & 0x1FFF

@@ -84,18 +84,16 @@ EvArm
 EvThing
         ldx bandIdx             ; 33
         lda bandKind,x          ; 37
-        tax                     ; 39
-        lda KindCol,x           ; 43
-        sta COLUP1              ; 46
-        sty tmp                 ; 49
-        lda ShapeTop,x          ; 53
-        sec                     ; 55
-        sbc tmp                 ; 58
-        sta gfx1                ; 61
-        lda #>ShapePage         ; 63
-        sbc #0                  ; 65
-        sta gfx1+1              ; 68
-        jmp LineB               ; 71
+        and #7                  ; 39  bit 7 is an eel's direction
+        tax                     ; 41
+        lda KindCol,x           ; 45
+        sta COLUP1              ; 48
+        sty tmp                 ; 51
+        lda ShapeTop,x          ; 55
+        sec                     ; 57
+        sbc tmp                 ; 60
+        sta gfx1                ; 63  its high byte never changes: see main.asm
+        jmp LineB               ; 66
 
 ; pairs 5 and 11: the next row's byte: its pillar and its wall's width
 EvRow

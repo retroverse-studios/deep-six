@@ -29,6 +29,12 @@ wrong line or a stray playfield pixel is a wrong pixel. Colours are taken
 from the pictures: each TIA colour's RGB is the commonest where it is
 expected, and two different TIA colours must not look alike.
 
+After each frame it reads `hit`, the byte the ROM makes from the TIA's
+collision latches at the bottom of the trench, and compares it with what
+the picture's own pixels say: the submarine's lit pixels against the
+walls', lit or not, and against the band's thing's. So the model of the
+picture that gate 8 uses for collisions is checked against a TIA.
+
 It also checks that every frame is 262 lines and that the samples cover
 every scroll, every kind of thing, and things across the whole width.
 """
@@ -63,7 +69,7 @@ def session(rom, sym, samples, tmp):
     for i in range(samples):
         for k in range(0, len(addrs), 16):              # a command line must stay under 255 bytes
             cmds.append("PEEK " + " ".join(addrs[k:k + 16]))
-        cmds += ["STEP FRAME", "TV FRAME", f"SCREENSHOT {tmp}/s{i:03d}.png"]
+        cmds += ["STEP FRAME", "TV FRAME", f"SCREENSHOT {tmp}/s{i:03d}.png", f"PEEK ${sym['hit']:02X}"]
     cmds.append("QUIT")
     master, slave = pty.openpty()
     attrs = termios.tcgetattr(slave)
@@ -83,14 +89,15 @@ def session(rom, sym, samples, tmp):
     out = "".join(chunks)
     values = [int(v, 16) for v in re.findall(r"\(RAM\) = 0x([0-9a-f]{2})", out)]
     frames = re.findall(r"top: (\d+), bottom: (\d+), total: (\d+)", out)
-    if len(values) != NBYTES * samples or len(frames) != samples:
+    if len(values) != (NBYTES + 1) * samples or len(frames) != samples:
         sys.exit(f"Gopher2600 gave {len(values)} values and {len(frames)} frames:\n{out[-1500:]}")
     states = []
     for i in range(samples):
-        v, st, k = values[i * NBYTES:(i + 1) * NBYTES], {}, 0
+        v, st, k = values[i * (NBYTES + 1):(i + 1) * (NBYTES + 1)], {}, 0
         for name, n in STATE:
             st[name] = v[k:k + n] if n > 1 else v[k]
             k += n
+        st["hit"] = v[k]                                # read after the frame: what the ROM's latches said
         states.append(st)
     return states, [tuple(map(int, f)) for f in frames]
 
@@ -130,12 +137,20 @@ def expected(st, rom):
     s = st["scroll"]
     walls = [rom.wall_line(b) for b in st["rowByte"]]
 
+    touch = [0]                                         # what the submarine's pixels meet: $80 a thing, $40 wall
+
     def line(row, sprites):
         px = [rom.col_wall if on and x >= 8 else BLACK for x, on in enumerate(walls[row])]
-        for x0, bits, col in sprites:
-            for k in range(8):
-                if bits >> (7 - k) & 1 and x0 + k >= 8:
-                    px[x0 + k] = col
+        lit = [set(x0 + k for k in range(8) if bits >> (7 - k) & 1 and x0 + k >= 8) for x0, bits, _ in sprites]
+        for (x0, bits, col), xs in zip(sprites, lit):
+            for x in xs:
+                px[x] = col
+        if lit:                                         # the submarine is the last of them
+            sub = lit[-1]
+            if any(walls[row][x] for x in sub):
+                touch[0] |= 0x40
+            if len(lit) > 1 and sub & lit[0]:
+                touch[0] |= 0x80
         return px
 
     o2 = st["oxygen"]                                    # the gauge: 4 pixels for every 2 units, from x 16
@@ -154,7 +169,7 @@ def expected(st, rom):
         row_a = s // 6 if p == 0 else (p - 1 + s) // 6
         out.append(line(row_a, sprites))
         out.append(line(row_b, sprites))
-    return out
+    return out, touch[0]
 
 
 def main():
@@ -169,7 +184,8 @@ def main():
     with tempfile.TemporaryDirectory() as tmp:
         states, frames = session(os.path.abspath(args.rom), sym, args.samples, tmp)
         imgs = [unscale(f"{tmp}/s{i:03d}.png", t, b) for i, (t, b, _) in enumerate(frames)]
-    want = [expected(st, rom) for st in states]
+    both = [expected(st, rom) for st in states]
+    want, touches = [w for w, _ in both], [h for _, h in both]
 
     def black_score(img, exp, r0):                      # Gopher2600's black is (6, 6, 6)
         px = img.load()
@@ -197,7 +213,12 @@ def main():
         cover["thing x"].update(st["bandX"])
         cover["submarine x"].add(st["subX"])
         cover["oxygen"].add(st["oxygen"] >> 1)
-        if wrong or total != 262:
+        cover["touch"].add(touches[i])
+        if st["hit"] != touches[i]:
+            wrong_hit = f"; the latches said ${st['hit']:02X} and the picture's pixels say ${touches[i]:02X}"
+        else:
+            wrong_hit = ""
+        if wrong or total != 262 or wrong_hit:
             bad += 1
             if args.keep:
                 os.makedirs(args.keep, exist_ok=True)
@@ -208,20 +229,21 @@ def main():
                 where = (f"gauge line {y}" if y < GAUGE_LINES else f"line {41 + y}" if y < HEAD
                          else f"pair {(y - HEAD) // 2} line {'AB'[(y - HEAD) % 2]}")
                 print(f"  FAIL  sample {i}: scroll {st['scroll']}: {len(wrong)} wrong pixels, the first at {where}, "
-                      f"x {x}: wanted colour ${exp[y][x]:02X}, got {px[x, r0 + y]}; {total} lines")
+                      f"x {x}: wanted colour ${exp[y][x]:02X}, got {px[x, r0 + y]}; {total} lines{wrong_hit}")
     if alike:
         print(f"  FAIL  these TIA colours look the same in the picture, so they cannot be told apart: {alike}")
     xs = cover["thing x"]
     full = (cover["scroll"] == set(range(12)) and cover["kind"] == set(range(8))
             and min(xs) <= 17 and max(xs) >= 142 and len(xs) >= 120
-            and cover["oxygen"] == set(range(33)))
+            and cover["oxygen"] == set(range(33)) and cover["touch"] == {0, 0x40, 0x80, 0xC0})
     if not full:
         print(f"  FAIL  the samples did not cover every scroll, kind and gauge length and the whole width: scroll "
               f"{sorted(cover['scroll'])}, kinds {sorted(cover['kind'])}, {len(xs)} places from {min(xs)} to {max(xs)}, "
               f"gauge lengths {sorted(cover['oxygen'])}")
     print(f"trench sweep: {len(states)} random trenches, {LINES * 160:,} pixels each, the trench from picture row {r0}; "
           f"every scroll 0 to 11, every kind of thing, {len(xs)} places from x {min(xs)} to {max(xs)}, "
-          f"every length of the gauge: "
+          f"every length of the gauge; the collision latches agree with the picture's pixels in every one, "
+          f"{sum(1 for h in touches if h & 0x40)} touching wall and {sum(1 for h in touches if h & 0x80)} a thing: "
           f"{'all pass' if not (bad or alike or not full) else str(bad) + ' FAILED'}")
     sys.exit(1 if bad or alike or not full else 0)
 

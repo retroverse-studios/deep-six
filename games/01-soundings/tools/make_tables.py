@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Soundings' tables, worked out here and written to src/tables.inc.
 
-    python3 tools/make_tables.py src/tables.inc
+    python3 tools/make_tables.py src/tables.inc      (and src/subrow.inc beside it)
 
 The walls. A row's wall is w columns of 4 pixels in from each edge, 0 to
 20. The playfield is reflected, so one set of PF0, PF1 and PF2 draws both
@@ -57,8 +57,10 @@ def main():
     lines += rows("WallPF1", [w[1] for w in walls], "")
     lines += rows("WallPF2", [w[2] for w in walls], "")
     lines += rows("PillarPF2", PILLAR, "by pillar code: rock in the middle")
-    lines += rows("SubRow", sub_row, "the submarine's picture by pair, 84 down to 1")
     open(sys.argv[1], "w").write("\n".join(lines) + "\n")
+    lines = ["; subrow.inc: made by tools/make_tables.py. Do not edit: change it and run make.", ""]
+    lines += rows("SubRow", sub_row, "the submarine's picture by pair, 84 down to 1")
+    open(sys.argv[1].replace("tables.inc", "subrow.inc"), "w").write("\n".join(lines) + "\n")
 
 
 if __name__ == "__main__":

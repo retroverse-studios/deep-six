@@ -5,6 +5,7 @@
 ; ---- the way in: lines 40 to 50 -----------------------------------------
         SUBROUTINE
 BandKernel                      ; line 40: black. The playfield registers are clear
+        sta CXCLR               ; this frame's collisions start from nothing
         lda gaugeCol
         sta COLUPF
         ldx #GAUGE_LINES
@@ -101,6 +102,12 @@ Footer
         sta PF1
         sta PF2
         sta CTRLPF
+        lda CXPPMM              ; what the submarine touched in the trench, before
+        asl                     ; the strip puts the players side by side:
+        lda CXP0FB              ; bit 7 the band's thing, bit 6 the wall
+        ror
+        and #$C0
+        sta hit
         sta WSYNC
         bit $80                 ; 3
         lda #COL_TEXT           ; 5

@@ -1,25 +1,24 @@
 ; Soundings. Deep Six No. 1.
 ;
-; Milestone M1: the scrolling Band kernel with packed wall rows, the
-; submarine, and one thing per band. No game yet: no ping, no oxygen, no
-; generator. The walls are lit all the time so that they can be checked.
+; Milestones M2 and M4, in part: a dive that can be played. The generator
+; makes the trench; the submarine steers with a little drift and dives at
+; three rates; walls, mines, eels, vents, jellyfish and wrecks do what the
+; spec says; oxygen, spare tanks, the depth, the floor at 6,000 fathoms
+; and the mark. The walls are lit all the time: the ping and the dark are
+; M3. There is no sound yet: M5.
 ;
-;   - 16 wall rows from 16 bytes of RAM, a width and a pillar each;
-;   - 8 bands, one thing each, of any kind at any x from 16 to 143;
-;   - the submarine at a fixed height, steered left and right;
-;   - the oxygen gauge above the trench: up fills the tank and down
-;     empties it, until the game has a use for them;
-;   - the trench scrolling up a pair of lines every second frame.
+; The rules are in game.inc, ported from tools/soundings_model.py.
 ;
-; Every 12 pairs the bands move up a slot and a new one is made at the
-; bottom, from the LFSR. While fire is held, every row and band, the
-; scroll and the submarine's x are made again at random each frame, which
-; is how tools/trench_sweep.py samples the kernel. While SELECT is held
-; nothing moves, so gate 6's scenes can set RAM and wait for the picture.
+; Built with SWEEP defined (make sweep), it is M1's kernel test instead
+; (sweep.inc): no game, the trench scrolling by itself, the stick steering
+; and filling and emptying the tank, everything made again at random each
+; frame while fire is held, and SELECT holding the picture still.
 ;
 ; The status strip, at the bottom as in Piton (decision 20):
-;   characters 0-1   pairs scrolled within the band, 00 to 11
-;   characters 3-5   the submarine's x
+;   the game    characters 0-3 the depth in fathoms, 5 the spare tanks,
+;               or the mark once a run is over
+;   the test    characters 0-1 pairs scrolled within the band, 3-5 the
+;               submarine's x
 ;
 ; Build with `make` in games/01-soundings.
 
@@ -31,6 +30,7 @@ OVERSCAN_TIM    = 34            ; the strip ends overscan's first line at about 
 COL_TEXT        = $0E           ; white
 COL_SUB         = $1C           ; yellow: the figure's colour in every cart
 COL_WALL        = $94           ; the walls, lit: M3 makes this the ping's light
+COL_OVER        = $04           ; and once a run is over: the colour goes out of them
 COL_O2_OK       = $C8           ; the gauge: green from half a tank up,
 COL_O2_LOW      = $1A           ; yellow from a quarter,
 COL_O2_OUT      = $44           ; red below that
@@ -46,15 +46,32 @@ SUB_MAX         = 136
 mark            ds 1            ; $80, fixed for the series
 variation       ds 1            ; $81, fixed for the series
 swPrev          ds 1            ; switches.inc
+ClearFrom                       ; a new game clears from here to ClearEnd, and mark
 frameCnt        ds 1
 randLo          ds 1            ; rand.inc
 randHi          ds 1
 scroll          ds 1            ; pairs of band 0 scrolled away, 0 to 11
 subX            ds 1            ; the submarine's left edge
 oxygen          ds 1            ; 0 to 64
+hit             ds 1            ; what the submarine touched last frame: bit 7 a thing, bit 6 the wall
+        IFNCONST SWEEP
+scrollAcc       ds 1            ; quarters of a pair toward the next
+subLo           ds 1            ; the submarine's x, the fraction
+vx              ds 1            ; and its speed across, signed, in sixteenths of a pixel a frame
+tanks           ds 1            ; spare tanks
+depthLo         ds 1            ; fathoms, four BCD digits
+depthHi         ds 1
+wrecks          ds 1
+flags           ds 1            ; bit 7: a mine was touched
+gState          ds 1            ; PLAY 0, WAIT 1, OVER $80
+lockT           ds 1            ; frames until fire can start a run
+firePrev        ds 1            ; last frame's fire: $80 held
+press           ds 1            ; bit 7: fire was pressed this frame
+        ENDIF
 rowByte         ds ROWS         ; wall width << 3 | pillar code
 bandX           ds BANDS        ; the band's thing: its left edge,
-bandKind        ds BANDS        ; its kind, 0 to 7,
+bandKind        ds BANDS        ; its kind in bits 0 to 2; bit 7 an eel going left
+ClearEnd
 bandPos         ds BANDS        ; and its place packed for the kernel: fine shift, count
 ; the kernel's scratch
 pf0             ds 1            ; the row on screen
@@ -97,11 +114,17 @@ RamEnd
         ALIGN 256
         include "kernel2.inc"   ; the way in, the oxygen gauge, line 219
 
-; The things' pictures: 8 rows each, the bottom row first, with 4 blank
-; rows before each one and after the last. The kernel reads a thing's
-; picture with the pair counter, which runs on down past its bottom row
-; for 4 pairs before the next band's picture takes over.
+        ALIGN 256
+; The walls' tables, then the things' pictures: 8 rows each, the bottom row
+; first, with 4 blank rows before each one and after the last. The kernel
+; reads a thing's picture with the pair counter, which runs on down past its
+; bottom row for 4 pairs before the next band's picture takes over.
+;
+; The pictures come after the walls so that they sit in the upper part of
+; this page: a picture's address less a pair, 92 at the most, is then still
+; in the page, and the pointer's high byte never changes.
 ShapePage
+        include "tables.inc"    ; the walls, the pillars: 104 bytes
         ds 4, 0
 SNone
         ds 8, 0
@@ -167,45 +190,30 @@ ShapePageEnd
             ECHO "the things' pictures do not fit their page"
             ERR
         ENDIF
+        IF (SNone + 8 - 92) < ShapePage
+            ECHO "the things' pictures are too low in their page"
+            ERR
+        ENDIF
 
-        include "tables.inc"    ; the walls, the pillars, the submarine
+        include "subrow.inc"    ; the submarine's picture by pair
 
 ; ---------------------------------------------------------------------
 Reset
         COLD_START
-        lda #$5D                ; any seed but zero
-        sta randLo
-        jsr World
+        jsr Start
 
-; Each frame: vertical blank makes the picture of the state overscan left.
+; Each frame: vertical blank makes the picture of the state overscan left,
+; and overscan's logic makes the next state.
 MainLoop
         FRAME_START
-        jsr KernelSetup         ; the bands' places, the top row, the players
+        jsr KernelSetup         ; the bands' places, the top row, the players, the gauge
         jsr Strip               ; the strip's six characters
         jsr T48Prep
         VBLANK_END              ; line 40, A = 0
         jmp BandKernel          ; lines 40 to 231
 KernelDone
         OVERSCAN_START          ; line 232
-
-        inc frameCnt
-        jsr ReadSwitches
-        lsr                     ; C = RESET pressed
-        bcc .noReset
-        jsr World
-        jmp .frameDone
-.noReset
-        bit INPT4
-        bmi .play
-        jsr Random              ; fire: everything at random, every frame
-        jmp .frameDone
-.play
-        lda SWCHB
-        and #%10
-        beq .frameDone          ; SELECT held: nothing moves, for the picture gate
-        jsr Stick
-        jsr Creep
-.frameDone
+        jsr Logic
         OVERSCAN_END
         jmp MainLoop
 
@@ -239,10 +247,18 @@ KernelSetup
         ora rowPil
         sta pf2
         lda #COL_WALL
+        IFNCONST SWEEP
+        bit gState
+        bpl .lit
+        lda #COL_OVER           ; the run is over
+.lit
+        ENDIF
         sta pfCol
 
-        ldx bandKind            ; band 0's thing: its colour and its picture. Pair 3
-        lda KindCol,x           ; of band 0 would have been pair 81 + scroll
+        lda bandKind            ; band 0's thing: its colour and its picture. Pair 3
+        and #7                  ; of band 0 would have been pair 81 + scroll
+        tax
+        lda KindCol,x
         sta COLUP1
         lda scroll
         clc
@@ -252,9 +268,8 @@ KernelSetup
         sec
         sbc tmp
         sta gfx1
-        lda #>ShapePage
-        sbc #0
-        sta gfx1+1
+        lda #>ShapePage         ; the pictures sit high enough in their page
+        sta gfx1+1              ; that this never changes
 
         lda subX                ; place the players
         ldx #0
@@ -374,174 +389,11 @@ RowOf
         sta rowW
         rts
 
-; Strip: the scroll and the submarine's x, in decimal.
-        SUBROUTINE
-Strip
-        lda #GLYPH_BLANK
-        sta T48Ptr+4
-        lda scroll
-        ldx #0
-        jsr .two                ; characters 0 and 1
-        lda subX
-        ldy #0
-.hundreds
-        cmp #100
-        bcc .rest
-        sbc #100
-        iny
-        bne .hundreds
-.rest
-        sty T48Ptr+6            ; character 3
-        ldx #8                  ; and 4 and 5
-.two                            ; A, under 100, as two digits at T48Ptr + X and + X + 2
-        ldy #0
-.tens
-        cmp #10
-        bcc .ones
-        sbc #10
-        iny
-        bne .tens
-.ones
-        sta T48Ptr+2,x
-        sty T48Ptr,x
-        rts
-
-; World: eight new bands and their rows, the submarine in the middle.
-        SUBROUTINE
-World
-        ldx #BANDS-1
-.band
-        jsr NewBand
-        dex
-        bpl .band
-        lda #76
-        sta subX
-        lda #O2_FULL
-        sta oxygen
-        lda #0
-        sta scroll
-        rts
-
-; NewBand: band X and its two rows, from the LFSR: a thing of any kind at
-; any x from 16 to 143, and any two row bytes. Keeps X.
-        SUBROUTINE
-NewBand
-        jsr Rand16
-        and #$7F
-        clc
-        adc #16
-        sta bandX,x
-        lda randHi
-        and #7
-        sta bandKind,x
-        txa
-        asl
-        tay                     ; its rows are 2X and 2X + 1
-        jsr Rand16
-        sta rowByte,y
-        lda randHi
-        sta rowByte+1,y
-        rts
-
-; Random: every band and row, the scroll and the submarine's x, at random.
-        SUBROUTINE
-Random
-        ldx #BANDS-1
-.band
-        jsr NewBand
-        dex
-        bpl .band
-        jsr Rand16
-        and #$7F
-        clc
-        adc #SUB_MIN
-        cmp #SUB_MAX+1
-        bcc .xOk
-        lda #SUB_MAX
-.xOk
-        sta subX
-        lda randHi
-        and #$0F
-        cmp #12
-        bcc .scrollOk
-        sbc #12
-.scrollOk
-        sta scroll
-        jsr Rand16
-        and #$7F
-        cmp #O2_FULL+1
-        bcc .o2Ok
-        lda #O2_FULL
-.o2Ok
-        sta oxygen
-        rts
-
-; Stick: the submarine goes left and right, a pixel a frame.
-        SUBROUTINE
-Stick
-        lda SWCHA               ; right, left: bits 7 and 6, 0 = held
-        asl
-        bcs .noRight
-        ldx subX
-        cpx #SUB_MAX
-        bcs .noRight
-        inc subX
-.noRight
-        asl
-        bcs .noLeft
-        ldx subX
-        cpx #SUB_MIN+1
-        bcc .noLeft
-        dec subX
-.noLeft
-        asl                     ; down, up: bits 5 and 4. For now they empty and
-        bcs .noDown             ; fill the tank, so that the gauge can be seen
-        ldx oxygen
-        beq .noDown
-        dec oxygen
-.noDown
-        asl
-        bcs .noUp
-        ldx oxygen
-        cpx #O2_FULL
-        bcs .noUp
-        inc oxygen
-.noUp
-        rts
-
-; Creep: the trench scrolls up a pair every second frame. After 12 pairs
-; every band moves up a slot, with its two rows, and a new one is made.
-        SUBROUTINE
-Creep
-        lda frameCnt
-        lsr
-        bcs .rts
-        inc scroll
-        lda scroll
-        cmp #12
-        bcc .rts
-        lda #0
-        sta scroll
-        ldx #0
-.bandUp
-        lda bandX+1,x
-        sta bandX,x
-        lda bandKind+1,x
-        sta bandKind,x
-        inx
-        cpx #BANDS-1
-        bne .bandUp
-        ldx #0
-.rowUp
-        lda rowByte+2,x
-        sta rowByte,x
-        inx
-        cpx #ROWS-2
-        bne .rowUp
-        ldx #BANDS-1
-        jsr NewBand
-.rts
-        rts
+        IFCONST SWEEP
+        include "sweep.inc"     ; the kernel test's logic
+        ELSE
+        include "game.inc"      ; the game's
+        ENDIF
 
         include "pos.inc"
         include "switches.inc"
