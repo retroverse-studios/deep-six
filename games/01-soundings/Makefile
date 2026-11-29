@@ -12,7 +12,7 @@ DASM    = dasm src/main.asm -Isrc -I$(SHARED) -I$(DASM_INC) -f3 -v0
 PY      := python3
 GATES   := $(PY) $(SHARED)/tools/gates.py --rom $(ROM) --sym $(SYM) --lst $(LST) --rules tools/timing.py
 
-all: $(ROM) gates proof gate8
+all: $(ROM) gates proof gate8 ear
 
 # The ROM's tables: src/tables.inc and src/subrow.inc.
 src/tables.inc: tools/make_tables.py
@@ -66,9 +66,14 @@ proof: $(ROM)
 gate8: $(ROM)
 	$(PY) tools/gate8.py $(ROM) $(SYM)
 
+# The play-by-ear test: a dive by a player given only the two sound channels.
+ear: $(ROM)
+	$(PY) tools/by_ear.py $(ROM) $(SYM)
+
 run: $(ROM)
-	@echo "Stella keys: Space starts a dive. Left and right steer. Up slows the dive"
-	@echo "and Down doubles it. F1 picks the game, F2 restarts (Fn held on a Mac laptop)."
+	@echo "Stella keys: Space starts a dive, and in a dive it pings. Left and right steer."
+	@echo "Up slows the dive and Down doubles it. F1 picks the game, F2 restarts"
+	@echo "(Fn held on a Mac laptop)."
 	stella $(ROM)
 
-.PHONY: all gates quick pictures sweep proof gate8 run
+.PHONY: all gates quick pictures sweep proof gate8 ear run

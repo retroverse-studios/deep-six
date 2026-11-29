@@ -25,7 +25,24 @@ O2_PING         = 2             ; a ping
 VX_STEP         = 2             ; sixteenths of a pixel a frame: the drift
 VX_MAX          = 24
 SUB_TOP         = 28            ; the submarine's first pair, counted from the top
-LOCK            = 30            ; frames fire is ignored after a run ends
+; Sound (decision 42). Channel 0 plays one byte: its low four bits to AUDC0 and
+; its low five to AUDF0, with a count whose low four bits are the volume.
+SND_PING        = $0C           ; the ping's first note: clean, 403 Hz
+SND_PING2       = $1C           ; and its second, lower. Also the echo from below the floor
+SND_HURT        = $08           ; a mine or an eel: a hiss, twice
+SND_VENT        = $14           ; a vent: a clean note
+SND_WRECK       = $04           ; a wreck: a high clean note
+SND_ROCK        = $06           ; against rock, or resting on it: a knock, low when the rock is on the left
+ROCK_HIGH       = 2             ; and at this pitch, over an octave higher, when it is on the right
+TICK_LEFT       = 11            ; a mine's tick, by the side it is on
+TICK_RIGHT      = 5
+THROB_LEFT      = 19            ; and an eel's throb
+THROB_RIGHT     = 9
+SND_ALARM       = $04           ; under a quarter of a tank: a short high blip
+SND_LOST        = $07           ; the run lost: a low buzz, twice
+SND_FLOOR       = $0C           ; the floor reached: the ping's note, twice
+ECHO_FROM       = $59           ; hundreds of fathoms from which a ping is answered from below
+EAR_REACH       = 16            ; pixels across within which a mine below counts as ahead
 GAP_MIN         = 6             ; columns between wall and pillar
 MINE_ROOM       = 10            ; wall and pillar, in columns, beside which a mine may sit
 
@@ -60,6 +77,12 @@ Start
 ; Logic: one frame. The model's step(), and the switches as gate8.py has them.
         SUBROUTINE
 Logic
+        ldy snd0                ; the driver: channel 0's count runs down, and its
+        beq .silent             ; low four bits are the volume
+        dey
+        sty snd0
+.silent
+        sty AUDV0
         jsr ReadSwitches        ; RESET or SELECT, newly pressed: a new game, and
         beq .noSwitch           ; nothing moves this frame
         and #%10
@@ -87,11 +110,10 @@ Logic
 
         lda gState
         beq .run
-        lda lockT               ; no run on: fire starts one, once the lock has run out
-        beq .mayStart
-        dec lockT
-        rts
-.mayStart
+        lda #0                  ; no run on: the hull is quiet, and fire starts one
+        sta AUDV1               ; once the last sound is over
+        lda snd0
+        bne .rts
         bit press
         bpl .rts
         ldx #PLAY
@@ -113,6 +135,7 @@ Logic
 
 ; ---- what the submarine touched ----------------------------------------
 .touched
+        jsr Ear                 ; channel 1, for this frame
         bit hit                 ; N a thing. Rock is solid (decision 40): the wall's
         bpl .noThing            ; bit is never set
         ldx #2                  ; the band of the submarine's first pair: (28 + scroll) / 12
@@ -150,6 +173,18 @@ Logic
 ; Fire, with none going: it starts, and costs. Its front then moves out a row
 ; every second frame, and it is over 8 steps after the front is at its reach.
 .steer
+        lda oxygen              ; the alarm: under a quarter of a tank, a blip every
+        cmp #O2_FULL/4          ; half second, when nothing else is sounding
+        bcs .noAlarm
+        lda snd0
+        bne .noAlarm
+        lda frameCnt
+        and #31
+        bne .noAlarm
+        lda #SND_ALARM
+        ldx #4
+        jsr SndX
+.noAlarm
         lda ping
         bne .pinging
         bit press
@@ -157,12 +192,20 @@ Logic
         inc ping
         lda #O2_PING
         jsr LoseO2
+        lda #SND_PING
+        jsr Snd
         jmp .steering
 .pinging
         lda frameCnt
         lsr
         bcs .steering
         inc ping
+        lda ping
+        cmp #9
+        bne .second
+        lda #SND_PING2          ; its second note, 16 frames after the first
+        jsr Snd
+.second
         jsr Reach
         clc
         adc #9
@@ -172,6 +215,12 @@ Logic
 .pingOver
         lda #0
         sta ping
+        lda depthHi             ; near the floor it is answered, from below
+        cmp #ECHO_FROM
+        bcc .steering
+        lda #SND_PING2
+        ldx #9
+        jsr SndX
 
 ; ---- steering, with a little drift --------------------------------------
 .steering
@@ -235,12 +284,13 @@ Logic
         sta subX
         cmp #SUB_MIN
         bcs .notLow
-        lda #SUB_MIN
+        lda #SUB_MIN            ; the edges of the trench are rock too
         sta subX
         lda #0
         sta subLo
         sta vx
-        beq .rock
+        jsr Knock               ; C is clear: on the left
+        bcc .rock
 .notLow
         cmp #SUB_MAX
         bcc .rock
@@ -250,7 +300,10 @@ Logic
         sta subLo
         bit vx
         bmi .rock
+        ldx vx
+        beq .rock
         sta vx
+        jsr Knock               ; C is set: on the right
 .rock
         ldy scroll              ; rock: it stays where it was, and stops
         jsr Solid
@@ -259,8 +312,11 @@ Logic
         sta subX
         lda oldLo
         sta subLo
+        lda #$7F
+        cmp vx                  ; C set: it was going right, and the rock is there
         lda #0
         sta vx
+        jsr Knock
 
 ; ---- eels, a pixel a frame between the walls of their band -------------
 .eels
@@ -331,15 +387,37 @@ Logic
         adc scrollAcc
         sta scrollAcc
         cmp #4
-        bcc .done
+        bcc .knocked
         ldy scroll              ; rock below: it rests there, and the dive waits
         iny                     ; until it is steered clear
         jsr Solid
         bcc .dive
+        ldx subX                ; the knock says which side the rock is on, so the way
+        cpx #76                 ; off is the other: a wall's ledge is on its wall's
+        adc #0                  ; side, a pillar's on the side of its middle
+        lsr                     ; C set: on the right
         lda #3
         sta scrollAcc
+        lda flags
+        ora #$20
+        sta flags
+                                ; and into Knock
+; Knock: the sound of rock, if nothing else is sounding. C set: the rock is on
+; the right, and it is over an octave higher. Keeps C.
+Knock
+        lda snd0
+        bne .knocked
+        lda #SND_ROCK
+        jsr Snd
+        bcc .knocked
+        lda #ROCK_HIGH
+        sta AUDF0
+.knocked
         rts
 .dive
+        lda flags
+        and #$DF
+        sta flags
         lda scrollAcc
         sec
         sbc #4
@@ -428,15 +506,22 @@ TryBand
         lda #O2_FULL
 .vent
         sta oxygen
-        bne .yes
+        lda #SND_VENT
+        bne .sound
 .notVent
         cpy #WRECK
         bne .hurt
         inc wrecks
-        bne .yes
+        lda #SND_WRECK
+.sound
+        jsr Snd
+        sec
+        rts
 .hurt
         lda #O2_MINE            ; a mine or an eel
         jsr LoseO2
+        lda #SND_HURT
+        jsr Snd2
         cpy #MINE
         bne .yes
         lda flags
@@ -450,7 +535,7 @@ TryBand
         rts
 
 ; Solid: would the submarine's 8-pixel box at subX, with Y pairs scrolled, be
-; in rock? C set if so. Its picture is on pairs 28 to 34, so the rows whose
+; in rock? C set if so, with A 0 for a wall and 1 for a pillar. Its picture is on pairs 28 to 34, so the rows whose
 ; rock can be on its lines are (27 + Y) / 6 to (34 + Y) / 6: two, or three.
         SUBROUTINE
 Solid
@@ -487,7 +572,10 @@ Solid
         cmp subX
         bcc .next               ; or on the right
         beq .next
+        lda #1                  ; in a pillar
+        .byte $2C               ; bit abs: steps over the lda. It reads RAM
 .in
+        lda #0                  ; in a wall
         sec
         rts
 .next
@@ -521,6 +609,7 @@ LoseO2
 ; a tank or more, three wrecks or more, and no mine touched. At least 1.
         SUBROUTINE
 End
+        tay                     ; kept for the sound
         ldx oxygen
         cpx #O2_FULL/2
         adc #0
@@ -538,9 +627,137 @@ End
         sta mark
         lda #OVER
         sta gState
-        lda #LOCK
-        sta lockT
+        lda #SND_LOST           ; and fire waits for the sound to finish (decision 28)
+        cpy #0
+        beq .lost
+        lda #SND_FLOOR
+.lost
+                                ; and into Snd2
+; Snd: channel 0 plays A, whose low four bits are the tone and low five the
+; pitch, as one fading note. Snd2: twice over. SndX: for X frames. Keeps A and Y.
+Snd2
+        ldx #31
+        .byte $2C               ; bit abs: steps over Snd's ldx. It reads SWCHB
+Snd
+        ldx #15
+SndX
+        sta AUDC0
+        sta AUDF0
+        stx snd0
         rts
+
+; Ear: channel 1, what the hull hears, worked out afresh every frame of a dive.
+; The sounds take turns by the frame count, so that one does not hide another.
+;   the nearest mine in the submarine's band or the three below it, within 16
+;       pixels across: a tick, 2 frames in every 4, 8, 16 or 32 by how near
+;   else, 16 frames in every 32, the nearest eel in its band, the two below
+;       or the one above: a throb
+;   else the hull's drone, lower at the slow rate and higher at the double,
+;       and quiet while it rests on rock
+; A tick or a throb is low if the thing is to the left and high if it is to
+; the right or dead ahead, an octave apart.
+        SUBROUTINE
+Ear
+        ldx #2                  ; its band: (31 + scroll) / 12
+        lda scroll
+        cmp #5
+        bcc .band
+        inx
+.band
+        stx t0
+        ldy #0
+.mine
+        lda bandKind,x
+        and #7
+        cmp #MINE
+        bne .notMine
+        lda bandX,x
+        sec
+        sbc subX
+        bcs .across
+        eor #$FF
+        adc #1
+.across
+        cmp #EAR_REACH
+        bcs .notMine
+        lda frameCnt            ; the nearest: its tick, and between ticks the rest
+        and EarMask,y
+        cmp #2
+        bcs .eels
+        lda bandX,x
+        cmp subX                ; C clear: it is to the left
+        lda #TICK_LEFT
+        bcc .tick
+        lda #TICK_RIGHT
+.tick
+        ldy #4
+        ldx #6
+        bne .out
+.notMine
+        inx
+        iny
+        cpy #4
+        bne .mine
+.eels
+        lda frameCnt
+        and #16
+        beq .hull
+        ldx t0
+        ldy #3
+.eel
+        lda bandKind,x
+        and #7
+        cmp #EEL
+        beq .throb
+        inx
+        dey
+        bne .eel
+        ldx t0                  ; and the band above
+        dex
+        lda bandKind,x
+        and #7
+        cmp #EEL
+        bne .hull
+.throb
+        lda bandX,x
+        cmp subX
+        lda #THROB_LEFT
+        bcc .side
+        lda #THROB_RIGHT
+.side
+        ldy #6
+        ldx #4
+.out
+        sta AUDF1
+        sty AUDC1
+        stx AUDV1
+        rts
+.hull
+        lda flags               ; the drone, unless it is resting
+        and #$20
+        eor #$20
+        lsr
+        lsr
+        lsr
+        lsr                     ; 2, or 0
+        sta AUDV1
+        beq .rts
+        lda #12
+        sta AUDC1
+        ldx #31                 ; lower at the slow rate,
+        lda SWCHA
+        and #$10
+        beq .pitch
+        ldx #21                 ; higher at the double,
+        lda SWCHA
+        and #$20
+        beq .pitch
+        ldx #27
+.pitch
+        stx AUDF1
+.rts
+        rts
+EarMask .byte 3, 7, 15, 31
 
 ; NewGame: the top of the trench and a full tank. X = the state it starts
 ; in: PLAY, or WAIT at power-on and after SELECT.

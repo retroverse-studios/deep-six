@@ -8,9 +8,15 @@ tools/soundings_model.py, and after every frame compares every byte of
 the game's state: the trench's 16 rows and 8 bands, the submarine, the
 oxygen, the ping, the depth, the LFSR, the state of the run and its mark,
 and the 16 bytes of light the frame was drawn in against the model's
-light(). Any
-difference fails the gate, and the report shows the frame, the input and
-both values.
+light(). Any difference fails the gate, and the report shows the frame,
+the input and both values.
+
+Sound. The six sound registers as the frame left them are compared with
+the model's: both volumes always, channel 0's tone and pitch while its
+count runs, and channel 1's while it has a volume. A register nobody can
+hear is not compared. Every sound the game makes is counted, with the side
+it says a mine, an eel or the rock is on, and the gate fails if a run of it
+had none of one kind.
 
 Collisions. vcs.py draws nothing, so it has no collision latches. Before
 each frame the model works out what the submarine's pixels touch in the
@@ -55,10 +61,19 @@ from vcs import Run, Stop, symbols  # noqa: E402
 from timing import STACK_RESERVED  # noqa: E402
 
 BYTES = ["mark", "variation", "frameCnt", "randLo", "randHi", "scroll", "scrollAcc", "subX", "subLo", "vx",
-         "oxygen", "ping", "tanks", "depthLo", "depthHi", "wrecks", "flags", "gState", "lockT", "firePrev"]
+         "oxygen", "ping", "tanks", "depthLo", "depthHi", "wrecks", "flags", "gState", "snd0", "firePrev"]
 LISTS = [("rowByte", 16), ("bandX", 8), ("bandKind", 8)]
 STICKS = ["", "", "L", "R", "U", "D", "UL", "UR", "DL", "DR", "LR"]
 KINDS = ["nothing", "mine", "eel", "vent", "jellyfish", "wreck"]
+AUDC0, AUDC1, AUDF0, AUDF1, AUDV0, AUDV1 = 0x15, 0x16, 0x17, 0x18, 0x19, 0x1A
+SOUNDS = {(sm.SND_PING, 15): "ping", (sm.SND_PING2, 15): "ping's second note", (sm.SND_PING2, 9): "echo from below",
+          (sm.SND_HURT, 31): "hurt", (sm.SND_VENT, 15): "vent", (sm.SND_WRECK, 15): "wreck", (sm.SND_ROCK, 15): "rock",
+          (sm.SND_ALARM, 4): "alarm", (sm.SND_LOST, 31): "lost", (sm.SND_FLOOR, 31): "floor"}
+HEARD = [f"sound: {n}" for n in SOUNDS.values()] + [f"ticks for a mine {d} bands below" for d in range(4)] + [
+    "ticks low, for a mine on the left", "ticks high, for one on the right", "ticks between an eel's throbs",
+    "frames an eel throbs low", "frames an eel throbs high", "frames of drone, slow", "frames of drone", "frames of drone, fast",
+    "frames quiet on rock", "knocks low, for rock on the left", "knocks high, for rock on the right",
+    "knocks at the left edge", "knocks at the right edge", "presses that waited for a sound"]
 
 
 def rom_state(run, sym):
@@ -116,7 +131,9 @@ class Diver:
         if s.subX > 80 and p:
             target = 152 - target
         stick = "R" if s.subX < target - 2 else "L" if s.subX > target + 2 else ""
-        ping = self.q.random() < 0.03                   # a ping now and then
+        ping = self.q.random() < 0.03                   # a ping now and then, and over and over just above
+        if s.depthHi >= sm.ECHO_FROM and not s.ping:    # the floor, where one is answered from below
+            ping = self.t % 2 == 0
         if not stick and sm.solid(s, s.subX, s.scroll + 1):     # resting on rock with nowhere it meant
             stick = "L" if s.subX > 76 else "R"                 # to go: off toward the middle
             if p:
@@ -138,9 +155,16 @@ def play(args):
     ev = {"frames in a run": 0, "frames stopped by a wall": 0, "frames resting on rock": 0, "bands made": 0, "tanks used": 0, "runs lost": 0,
           "floor reached": 0, "started by fire": 0, "resets": 0, "selects": 0, "eel turns": 0,
           "trench states set at random": 0, "pillars held to the gap": 0, "pings at half reach": 0,
-          "frames lit by a ping": 0, **{f"pings in zone {z}": 0 for z in range(5)},
+          "frames lit by a ping": 0, **{f"pings in zone {z}": 0 for z in range(5)}, **{k: 0 for k in HEARD},
           **{f"touched: {k}": 0 for k in KINDS[1:]}, **{f"bands made in zone {z}": 0 for z in range(5)}}
     reset_prev = select_prev = False
+    names = {(v, c): n for (v, c), n in SOUNDS.items()}     # the model's numbers before any mutation
+    played, plain_snd = [], sm.snd
+
+    def snd(s, v, count=15):
+        played.append((v, count))
+        plain_snd(s, v, count)
+    sm.snd = snd
     poker = random.Random(seed + 1000)
     for f in range(frames):
         inp = player(s)
@@ -171,6 +195,8 @@ def play(args):
         ping0 = s.ping
         making = s.flags & 0x40
         x0, lo0 = s.subX, s.subLo
+        rest0, press0, bx0 = s.flags & 0x20, fire and not s.firePrev and s.snd0 > 1, list(s.bandX)
+        del played[:]
         new_sel, new_res = select and not select_prev, reset and not reset_prev
         select_prev, reset_prev = select, reset
         fresh = True
@@ -198,6 +224,17 @@ def play(args):
         if not fresh and list(run.m.ram[a:a + 16]) != glow:
             diff.append("rowCol")
             want["rowCol"], got["rowCol"] = glow, list(run.m.ram[a:a + 16])
+        if not fresh:                                   # the sound chip, where it can be heard
+            tia = run.m.tia
+            pairs = [("AUDV0", tia[AUDV0] & 15, s.vol0), ("AUDV1", tia[AUDV1] & 15, s.vol1)]
+            if s.snd0:
+                pairs += [("AUDC0", tia[AUDC0] & 15, s.audc0), ("AUDF0", tia[AUDF0] & 31, s.audf0)]
+            if s.vol1:
+                pairs += [("AUDC1", tia[AUDC1] & 15, s.audc1), ("AUDF1", tia[AUDF1] & 31, s.audf1)]
+            for name, rom_v, model_v in pairs:
+                if rom_v != model_v:
+                    diff.append(name)
+                    want[name], got[name] = model_v, rom_v
         if diff:
             lines = [f"frame {f}, stick '{stick}' fire {fire} reset {reset} select {select}, hit ${hit:02X}"]
             lines += [f"  {k}: model {want[k]!r}, ROM {got[k]!r}" for k in diff[:6]]
@@ -205,8 +242,30 @@ def play(args):
         if fresh:
             continue
         g0, o0, t0, kinds0, sc0, w0, z0 = before
+        if g0 != sm.PLAY and press0:
+            ev["presses that waited for a sound"] += 1
         if g0 == sm.PLAY:
             ev["frames in a run"] += 1
+            for vc in played:
+                ev[f"sound: {names.get(vc, 'ping')}"] += 1
+            if (sm.SND_ROCK, 15) in played and s.snd0 == 15:
+                high = s.audf0 == sm.ROCK_HIGH
+                ev["knocks high, for rock on the right" if high else "knocks low, for rock on the left"] += 1
+                if s.subX in (sm.SUB_MIN, sm.SUB_MAX) and (s.subX == sm.SUB_MAX) == high and not sm.solid(s, s.subX + (1 if high else -1), s.scroll):
+                    ev["knocks at the right edge" if high else "knocks at the left edge"] += 1
+            if s.vol1 and s.audc1 == sm.TICK[0]:
+                b0 = 2 if sc0 <= 4 else 3
+                d = next(d for d in range(4) if kinds0[b0 + d] & 7 == sm.MINE and abs(bx0[b0 + d] - x0) < sm.EAR_REACH)
+                ev[f"ticks for a mine {d} bands below"] += 1
+                ev["ticks low, for a mine on the left" if s.audf1 == sm.TICK_LEFT else "ticks high, for one on the right"] += 1
+                if any(k & 7 == sm.EEL for k in kinds0[b0 - 1:b0 + 3]):
+                    ev["ticks between an eel's throbs"] += 1
+            elif s.vol1 and s.audc1 == sm.THROB[0]:
+                ev["frames an eel throbs low" if s.audf1 == sm.THROB_LEFT else "frames an eel throbs high"] += 1
+            elif s.vol1:
+                ev["frames of drone" + {sm.DRONE_SLOW: ", slow", sm.DRONE_FAST: ", fast"}.get(s.audf1, "")] += 1
+            elif rest0 and s.audc1 == sm.DRONE[0]:
+                ev["frames quiet on rock"] += 1
             if "L" in stick or "R" in stick:
                 if (s.subX, s.subLo) == (x0, lo0) and sm.SUB_MIN < s.subX < sm.SUB_MAX:
                     ev["frames stopped by a wall"] += 1
@@ -281,7 +340,7 @@ def main():
         need = ["frames stopped by a wall", "frames resting on rock", "tanks used", "runs lost", "floor reached", "started by fire", "eel turns",
                 "pillars held to the gap", "pings at half reach", "frames lit by a ping",
                 *[f"pings in zone {z}" for z in range(5)],
-                "touched: mine", "touched: eel", "touched: vent", "touched: wreck", "touched: jellyfish"] \
+                "touched: mine", "touched: eel", "touched: vent", "touched: wreck", "touched: jellyfish", *HEARD] \
             + [f"bands made in zone {z}" for z in range(5)]
         missing = [k for k in need if not ev.get(k)]
         if not mutate and not fails and missing:

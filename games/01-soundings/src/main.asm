@@ -67,8 +67,8 @@ subLo           ds 1            ; the submarine's x, the fraction
 vx              ds 1            ; and its speed across, signed, in sixteenths of a pixel a frame
 tanks           ds 1            ; spare tanks
 wrecks          ds 1
-flags           ds 1            ; bit 7: a mine was touched. Bit 6: band slot 7 is to be made
-lockT           ds 1            ; frames until fire can start a run
+flags           ds 1            ; bit 7: a mine was touched. Bit 6: band slot 7 is to be made. Bit 5: resting on rock
+snd0            ds 1            ; channel 0's count: its low four bits are the volume
 firePrev        ds 1            ; last frame's fire: $80 held
 press           ds 1            ; bit 7: fire was pressed this frame
         ENDIF

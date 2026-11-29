@@ -35,7 +35,15 @@ The handoff brief gives each later spec one pass before its game starts, to fold
 
 **The dive as built** (decision 39), where it differs from sections 2, 4, 5 and 6. The model, `tools/soundings_model.py`, owns these rules.
 
-- **The ping and the dark are in** (decision 41). There is no sound yet: M5.
+- **The ping and the dark are in** (decision 41).
+- **Sound is in** (decision 42), as section 9 has it, with these differences. The model owns them.
+  - A tick, a throb and a knock each come at two pitches, an octave or more apart: low when the mine, the eel or the rock is on the left, high when it is on the right or dead ahead. A knock while resting on rock says which side the rock is on, so the way off is the other.
+  - The edges of the trench knock like rock.
+  - The sounds on channel 1 take turns by the frame: a tick is two frames long, an eel is heard 16 frames in every 32, and between them the hull drones. The hull is quiet while the submarine rests on rock.
+  - A mine ticks when it is within 16 pixels across, in the submarine's band or the three below: 2 frames in every 32, 16, 8 and 4 as it comes up.
+  - From 5,900 fathoms a ping is answered from below, a moment after it ends. This was first on section 10's list.
+  - Under a quarter of a tank an alarm blips every half second.
+  - The play-by-ear test is `tools/by_ear.py`, run by `make ear`. Its listener reaches the floor in game 4 with nothing to spare, and near copies of it do not: eels cannot be avoided by ear. Decision 42 has the numbers and what is the author's to change.
   - Each row's light is a byte, made in vertical blank, and the kernel writes it as the row's colour. In the dark it is black, and the wall is drawn all the same, so it is still solid.
   - Daylight in the Sunlight zone. In the Twilight zone the submarine's lamp, on its row and one either side. Below that, the dark.
   - Fire pings, for 2 units of oxygen. The front moves out a row every second frame, to 8 rows, or 4 in the Abyss and Hadal zones, and half that with the left difficulty at A. A row is brightest as the front passes it and fades over the 7 steps after. A new ping waits until the last is over.
@@ -49,7 +57,7 @@ The handoff brief gives each later spec one pass before its game starts, to fold
 - **What a band holds** is three bits of the LFSR through a table for its zone, and the rare things, vents, wrecks and some others, only one time in four. Over the whole trench that makes 20 vents, 123 mines, 86 eels, 33 jellyfish and 15 wrecks. The longest stretch without a vent is 66 seconds at the normal rate, where a tank lasts 68. These are the author's to tune.
 - **The drift.** The submarine's speed across rises by an eighth of a pixel a frame while the stick is held, to a pixel and a half, and falls by a sixteenth when it is not.
 - **The game number** is the spare tanks: game 1 has one. A spare tank refills the tank when it runs dry.
-- **Fire starts a dive,** from the waiting screen and after a run, and is ignored for half a second after a run ends. Fire has to be let go first.
+- **Fire starts a dive,** from the waiting screen and after a run, once the sound that ends a run is over, which is half a second. Fire has to be let go first.
 - **When a run ends** the walls turn grey and the strip shows the mark where the spare tanks were. The floor at 6,000 fathoms ends the run and has no picture of its own yet.
 - **The strip** is the depth in fathoms, four digits, and the spare tanks.
 
