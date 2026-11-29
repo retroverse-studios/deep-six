@@ -6,22 +6,56 @@ series THE DEEP SIX.*
 
 ---
 
-<!-- DRAFT. The story below is drafted from the series bible. The author
-rewrites it in his own voice before release. -->
+<!-- DRAFT. The author asked on 2026-11-29 for the story to be played up, as
+the old box paintings and booklets did for the blocks on the screen. This is
+that draft, built on the series bible. It is his to rewrite. -->
+
+<img src="art/box-front.png" width="400" alt="The box: PITON in tall letters over a painting of a climber in a yellow suit swinging on a rope across a vast blue cavern">
+
+## THE STORY SO FAR
+
+The trench answered twice.
+
+The first echo was the sea floor, six thousand fathoms down, where the
+chart says the world stops. The second came a heartbeat later, from
+underneath it.
+
+You went to find out what was down there. You rode a submarine into the
+black until the walls ended at a hatch that no one on the surface had
+built. You climbed down a shaft cut by strangers, and found their rope,
+their beacon, and the shovel they dropped when they gave up.
+
+You did not give up. You dug where no one had dug, down through rock that
+had never seen a lamp, until the floor fell away under your boots.
+
+Now you hang in the dark with a rope in your fist, and the echo is so loud
+it shakes the dust from the roof.
 
 ## THE HOLLOW
 
-A long way down, the floor gave way, and you are hanging from the roof of
-the Hollow.
+Nobody has a name for this place, so you gave it one.
 
-The Hollow is a ring of chambers around the centre of the world. Its roof
-is the outside and its pit is the middle. Down means toward the centre, so
-from inside the ring there is nowhere deeper to go. There is no ground to
-jump from, and you have a rope.
+The Hollow is a ring of 255 chambers wrapped around the centre of the
+world, and you are swinging from its ceiling. The rock above you is the
+underside of everything you have ever known. Below you are a few ledges of
+old stone, and under them the pit, glowing the red of a furnace door. That
+glow is the middle of the Earth.
 
-The echo is loud here. It is coming from somewhere further round, and you
-follow it, one chamber at a time, to a hole in the roof with the end of a
-rail hanging out of it.
+There is nowhere deeper to go. The echo has moved. It comes from ahead now,
+somewhere round the ring, and it calls in two notes.
+
+You are not the first thing to move down here. Pale bats wheel in the warm
+air off the pit. Grit rains from cracks in the roof. And hanging in the
+dark, where no hand of yours put them, are white stones cut like gems.
+Somebody made them. Somebody left them here.
+
+You have one rope, a bag of pitons, and a lamp with a few minutes of light
+in it. When the lamp burns out, the Hollow goes grey and the search is
+over.
+
+Follow the echo. Somewhere round the ring there is a hole in the roof, and
+out of it hangs the end of a steel rail. It was not laid by anyone from
+your side of the world.
 
 ---
 
@@ -122,7 +156,7 @@ it to finish the run.
 | **Bat** | Flies back and forth at one height. If it touches you on the rope, it knocks you off. It cannot hurt you on the floor or in the air |
 | **Drip** | A drop of grit that falls from the roof every two seconds, always at the same place. It costs a life |
 | **Falling rock** | A piece your own piton broke off brown rock. It costs a life |
-| **Relic** | A white gem hanging in the middle of the chamber. Touch it to collect it. There are 32 in the Hollow |
+| **Relic** | A white stone cut like a gem, hanging in the middle of the chamber. Nobody from your side of the world made it. Touch it to collect it. There are 32 in the Hollow |
 
 <img src="manual/pictures/relic.png" width="400" alt="A chamber with a white gem hanging in the middle">
 
@@ -134,11 +168,12 @@ You have three lives. Lose one and you stand again on the ledge you came
 in by.
 
 The strip at the bottom shows the relics you have collected, then the
-clock. Between lives it shows the lives you have left as pips.
+clock. The clock is your lamp: when it reaches zero, the light is gone.
+Between lives the strip shows the lives you have left as pips.
 
 <img src="manual/pictures/between-lives.png" width="400" alt="The strip showing two pips where the relics were, then 6:00">
 
-A run ends when you touch the rail end, when the clock runs out, or when
+A run ends when you touch the rail end, when the lamp burns out, or when
 your last life goes. The cave turns grey and the strip shows your **mark**,
 one to four pips:
 
@@ -212,8 +247,13 @@ Programs written for this project check the game on every build. One plays
 every chamber on a model of the game's physics and proves that each of the
 255 can be crossed in both directions. One runs the cartridge beside that
 model and checks that they agree on every frame. One checks the timing of
-every line the television draws. The pictures in this booklet are frames
-the cartridge drew. None of these programs is inside the cartridge.
+every line the television draws. The screen pictures in this booklet are
+frames the cartridge drew. None of these programs is inside the cartridge.
+
+The painting on the box was made with a generative image model, from a
+description he approved, and its lettering was set by a program. It shows
+the Hollow the way the booklet tells it. The cartridge draws it in blocks,
+as cartridges did, and the rest is yours to imagine.
 
 This page is here because a player should be able to know how a thing they
 enjoy was made. The tools did a great deal of the work. The choices, and

@@ -501,6 +501,23 @@ The author liked the forward throw in the air and asked how to make it consisten
    - The story page of the manual is still the draft.
    - The cartridge file on the page is a test build, and the page says so.
 
+## 32. The story is played up, the boxes are painted, and the repository is on GitHub
+
+**Status:** Asked for by the author, 2026-11-29: classic Atari 2600 artwork, over the top, with story lines that set the imagination going while the game is played, to lift the simple play. Built the same day. The story text is still a draft for him to rewrite, and he has not yet seen the paintings.
+
+1. **The repository** is `github.com/retroverse-studios/deep-six`, created private. The implementer chose private because nothing had been said about going public, and public cannot be fully undone. The site is not deployed. The source links on the pages will work for the public once it is made public.
+2. **The story is told bigger.** The first games of this kind had blocks on the screen and a painting on the box, and the booklet did the rest. The manual and the site now do the same.
+   - Piton's manual opens with the box, then "The story so far" and "The Hollow", in the second person, on the series bible's facts. It replaces the three short paragraphs of decision 31.
+   - New to the story, and the author's to keep or cut: the clock is the climber's lamp, and the cave going grey at the end of a run (decision 30) is the lamp going out. The relics are cut stones that nobody from the climber's side of the world made. The pit's glow is the middle of the Earth.
+   - The series page opens on "The trench answered twice" and tells the six games as six chapters. It stops before the ending, which decision 18 keeps for the last manual.
+   - The rules sections of the manual are unchanged in substance.
+3. **The paintings** are made with a generative image model on the author's machine (limn, SwarmUI, SDXL `juggernautXL_v9`), asked for in the manner of 1981 box paintings, with no lettering. The prompts and seeds are in `games/04-piton/art/README.md` and `art/README.md`.
+   - Piton has a box front: the climber on the rope over a blue cavern. `shared/tools/compose_box.py` sets the title, the bands and the number, on the layout Stella's Evolution used, for all six games.
+   - The series page has a painting of the first game's submersible. Three tries at a cutaway of the whole trip came out as a ship in a cave with stray lettering, and were dropped.
+   - The figure's face is hidden by a helmet, which keeps to the bible's rule that the figure is never shown in detail.
+   - The manual and both pages say the paintings were made this way. The paintings are under CC BY-NC 4.0 with the text.
+4. **Checked.** The three pages load in headless Chrome with no errors and no sideways scroll at phone width.
+
 ## Open
 
 1. **Licence.** Settled by decision 31: MIT for code, CC BY-NC 4.0 for text.
@@ -508,7 +525,7 @@ The author liked the forward throw in the air and asked how to make it consisten
 3. **Cartridges.** Physical carts or downloads only? Ask AtariAge whether they will carry AI-assisted games before planning any.
 4. **PAL.** No PAL build in version 1. Is one wanted later?
 5. **Units.** Fathoms going down and feet going up, or one unit?
-6. **Git.** This folder is not a repository yet.
+6. **Git.** Settled by decision 32: on GitHub, private. Public when the author says.
 7. Each game spec ends with its own open questions.
 8. **Updraft's title.** Settled by decision 16: Cloudbase.
 9. **Endings for Undercut and Rail Ghost.** Settled by decision 17. The two lengths still need tuning.

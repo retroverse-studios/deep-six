@@ -56,18 +56,30 @@ PAGE = """<!doctype html>
 def manual_page(md_path, title):
     text = open(md_path, encoding="utf-8").read()
     text = re.sub(r"<!--.*?-->\n*", "", text, flags=re.S)        # notes for the author
-    text = text.replace("manual/pictures/", "pictures/")
+    text = text.replace("manual/pictures/", "pictures/").replace("art/box-front.png", "pictures/box-front.jpg")
     body = markdown.markdown(text, extensions=["tables"], output_format="html")
     return PAGE.format(title=html.escape(title), body=body)
 
 
+def art(src, dst, width, trim=0.0):
+    """A painting, at the size the pages show it, as a JPEG."""
+    from PIL import Image
+    im = Image.open(src).convert("RGB")
+    im = im.crop((0, 0, im.width, round(im.height * (1 - trim))))
+    im.thumbnail((width, width * 4), Image.LANCZOS)
+    os.makedirs(os.path.dirname(dst), exist_ok=True)
+    im.save(dst, quality=86)
+
+
 def main():
+    art(os.path.join(REPO, "art", "series-key.png"), os.path.join(HUB, "assets", "art", "series-key.jpg"), 1600, trim=0.07)
     for site, (folder, rom, title) in GAMES.items():
         src = os.path.join(REPO, folder)
         out = os.path.join(HUB, site)
         os.makedirs(os.path.join(out, "pictures"), exist_ok=True)
         with open(os.path.join(out, "manual.html"), "w", encoding="utf-8") as f:
             f.write(manual_page(os.path.join(src, "MANUAL.md"), title))
+        art(os.path.join(src, "art", "box-front.png"), os.path.join(out, "pictures", "box-front.jpg"), 900)
         pics = os.path.join(src, "manual", "pictures")
         n = 0
         for name in sorted(os.listdir(pics)):
