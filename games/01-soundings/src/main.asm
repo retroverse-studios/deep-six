@@ -29,8 +29,11 @@ OVERSCAN_TIM    = 34            ; the strip ends overscan's first line at about 
 
 COL_TEXT        = $0E           ; white
 COL_SUB         = $1C           ; yellow: the figure's colour in every cart
-COL_WALL        = $94           ; the walls, lit: M3 makes this the ping's light
-COL_OVER        = $04           ; and once a run is over: the colour goes out of them
+COL_AMB         = $94           ; the walls by daylight, and by the submarine's lamp
+COL_PING        = $90           ; the ping's light: this hue, at SonarLum's brightness
+COL_FULL        = $9E           ; a jellyfish's light on its band
+COL_OVER        = $04           ; once a run is over, the colour goes out of the walls
+JELLY           = 4             ; a band's thing, the one kind the light needs to know
 COL_O2_OK       = $C8           ; the gauge: green from half a tank up,
 COL_O2_LOW      = $1A           ; yellow from a quarter,
 COL_O2_OUT      = $44           ; red below that
@@ -54,16 +57,17 @@ scroll          ds 1            ; pairs of band 0 scrolled away, 0 to 11
 subX            ds 1            ; the submarine's left edge
 oxygen          ds 1            ; 0 to 64
 hit             ds 1            ; what the submarine touched last frame: bit 7 a thing, bit 6 the wall
+depthHi         ds 1            ; fathoms, four BCD digits: the thousands are the zone
+ping            ds 1            ; 0, or the ping's radius in rows, plus 1
+gState          ds 1            ; PLAY 0, WAIT 1, OVER $80
         IFNCONST SWEEP
+depthLo         ds 1
 scrollAcc       ds 1            ; quarters of a pair toward the next
 subLo           ds 1            ; the submarine's x, the fraction
 vx              ds 1            ; and its speed across, signed, in sixteenths of a pixel a frame
 tanks           ds 1            ; spare tanks
-depthLo         ds 1            ; fathoms, four BCD digits
-depthHi         ds 1
 wrecks          ds 1
 flags           ds 1            ; bit 7: a mine was touched. Bit 6: band slot 7 is to be made
-gState          ds 1            ; PLAY 0, WAIT 1, OVER $80
 lockT           ds 1            ; frames until fire can start a run
 firePrev        ds 1            ; last frame's fire: $80 held
 press           ds 1            ; bit 7: fire was pressed this frame
@@ -73,6 +77,8 @@ bandX           ds BANDS        ; the band's thing: its left edge,
 bandKind        ds BANDS        ; its kind in bits 0 to 2; bit 7 an eel going left
 ClearEnd
 bandPos         ds BANDS        ; and its place packed for the kernel: fine shift, count
+rowCol          ds ROWS         ; each row's light: its COLUPF, black in the dark. Made in vertical blank
+thingCol        ds 1            ; the colour of the next band's thing, by the light on it
 ; the kernel's scratch
 pf0             ds 1            ; the row on screen
 pf1             ds 1
@@ -183,8 +189,10 @@ SWreck
 ShapeTop                        ; by kind: the low byte of the picture's address, plus 8
         .byte <(SNone+8), <(SMine+8), <(SEel+8), <(SVent+8)
         .byte <(SJelly+8), <(SWreck+8), <(SNone+8), <(SNone+8)
-KindCol
+KindCol                         ; a thing's colour in the light:
         .byte $00, $36, $C8, $0E, $5A, $28, $00, $00
+KindDark                        ; and in the dark: a vent glows faintly, a jellyfish is
+        .byte $00, $00, $00, $06, $5A, $00, $00, $00    ; its own light, the rest are unseen
 ShapePageEnd
         IF (ShapePage / 256) != ((ShapePageEnd - 1) / 256)
             ECHO "the things' pictures do not fit their page"
@@ -221,10 +229,35 @@ KernelDone
 ; KernelSetup: in vertical blank. What kernel.inc expects on entry.
         SUBROUTINE
 KernelSetup
-        ldx #BANDS-1            ; each band's place, packed for the reposition pair
-.pack
-        lda bandX,x
-        jsr Pack
+        jsr Light               ; every row's light, into rowCol
+        ldx #BANDS-1            ; each band's place, packed for the reposition pair:
+.pack                           ; fine shift << 4 | count. The pair strobes RESP1 at
+        lda bandX,x             ; cycle 16 + 5 * count, which puts a player at
+        lsr                     ; x = 15 * count - 15, and HMOVE moves it left by the
+        lsr                     ; shift, -7 to 7. So count = (x + 22) / 15 and the shift
+        lsr                     ; is 7 less the remainder. The tables hold the count and
+        lsr                     ; remainder for x = 0, 16, 32 ...: the low four bits of
+        tay                     ; x then add at most one more 15. A loop that took 15
+        lda bandX,x             ; off at a time cost eight bands 400 cycles more
+        and #$0F
+        clc
+        adc PackR,y
+        cmp #15
+        bcc .rem
+        sbc #15
+.rem
+        sta tmp                 ; the remainder. C is set if a 15 came off
+        lda PackQ,y
+        adc #0
+        sta bandPos,x           ; the count
+        lda #7
+        sec
+        sbc tmp
+        asl
+        asl
+        asl
+        asl
+        ora bandPos,x
         sta bandPos,x
         dex
         bpl .pack
@@ -236,6 +269,8 @@ KernelSetup
         inx
 .row0
         jsr RowOf               ; its width and pillar, as pairs 5 and 11 leave them
+        lda rowCol,x
+        sta pfCol               ; and its light
         inx
         stx rowNext
         ldy rowW                ; and its playfield, as pairs 6 and 0 do
@@ -246,20 +281,21 @@ KernelSetup
         lda WallPF2,y
         ora rowPil
         sta pf2
-        lda #COL_WALL
-        IFNCONST SWEEP
-        bit gState
-        bpl .lit
-        lda #COL_OVER           ; the run is over
-.lit
-        ENDIF
-        sta pfCol
 
-        lda bandKind            ; band 0's thing: its colour and its picture. Pair 3
-        and #7                  ; of band 0 would have been pair 81 + scroll
+        ldx #1                  ; the colour pair 10 of the band above would have left:
+        lda scroll              ; band 1's if the trench starts on pair 11, else band 0's
+        cmp #11
+        beq .tint
+        dex
+.tint
+        jsr Tint
+        sta thingCol
+        ldx #0
+        jsr Tint
+        sta COLUP1              ; and band 0's own, for a thing already on the screen
+        lda bandKind            ; its picture. Pair 3 of band 0 would have been pair
+        and #7                  ; 81 + scroll
         tax
-        lda KindCol,x
-        sta COLUP1
         lda scroll
         clc
         adc #PAIRS-3
@@ -348,31 +384,183 @@ SegN
 FillHi  .byte $00, $80, $C0, $E0, $F0, $F8, $FC, $FE, $FF
 FillLo  .byte $00, $01, $03, $07, $0F, $1F, $3F, $7F, $FF
 
-; Pack: A = x, 16 to 151 -> A = the place packed: fine shift << 4 | count.
-; The reposition pair strobes RESP1 at cycle 16 + 5 * count, which puts a
-; player at x = 15 * count - 15, and HMOVE then moves it left by the fine
-; shift, -7 to 7. So count = (x + 22) / 15 and the shift is 7 less the
-; remainder. Keeps X.
+; Tint: A = the colour of band X's thing: its own if its band's second row
+; is lit, and if not what it shows in the dark. What pair 10 does in the kernel.
         SUBROUTINE
-Pack
-        clc
-        adc #22
-        ldy #$FF
-        sec
-.div
-        iny
-        sbc #15
-        bcs .div                ; A = remainder - 15, Y = count
-        eor #$FF
-        sec
-        sbc #7                  ; 7 - remainder
+Tint
+        txa
         asl
-        asl
-        asl
-        asl
-        sty tmp
-        ora tmp
+        tay
+        lda bandKind,x
+        and #7
+        tax
+        lda rowCol+1,y
+        beq .dark
+        lda KindCol,x
         rts
+.dark
+        lda KindDark,x
+        rts
+
+; Reach: A = how many rows a ping reaches: 8, or 4 in the Abyss and Hadal
+; zones, and half that with the left difficulty switch at A. Takes X.
+        SUBROUTINE
+Reach
+        lda depthHi
+        lsr
+        lsr
+        lsr
+        lsr
+        tax
+        lda ZoneTab,x
+        cmp #3
+        lda #8
+        bcc .far
+        lda #4
+.far
+        bit SWCHB
+        bvc .easy
+        lsr
+.easy
+        rts
+
+; Light: every row's light, into rowCol. The model's light().
+;   - once a run is over, grey;
+;   - daylight in the Sunlight zone, and below it the dark;
+;   - in the Twilight zone the submarine's lamp, on its row and one either side;
+;   - a ping: the rows at each distance up to its reach, as its front passes
+;     them and for seven steps after, by SonarLum;
+;   - a jellyfish, on both rows of its band.
+; Each is brighter than the one before it in that list, or as bright, so
+; they are stored in that order. Runs before the strip's characters are
+; made, so its temporaries can be Text48's bytes.
+lZone           = T48Ptr
+lRow            = T48Ptr+1      ; the submarine's row
+lR              = T48Ptr+2      ; the ping's radius
+lReach          = T48Ptr+3
+lD              = T48Ptr+4
+lUp             = T48Ptr+5      ; the rows at that distance
+lDn             = T48Ptr+6
+        SUBROUTINE
+Light
+        lda #COL_OVER
+        bit gState
+        bmi .fill
+        lda depthHi
+        lsr
+        lsr
+        lsr
+        lsr
+        tax
+        lda ZoneTab,x
+        sta lZone
+        beq .day
+        lda #0
+        beq .fill
+.day
+        lda #COL_AMB
+.fill
+        ldx #ROWS-1
+.row
+        sta rowCol,x
+        dex
+        bpl .row
+        bit gState
+        bpl .lights
+        rts                     ; over: grey, and nothing else
+.lights
+        ldy scroll
+        lda SubRowTab,y
+        sta lRow
+        lda lZone               ; the lamp
+        cmp #1
+        bne .noLamp
+        ldx lRow
+        lda #COL_AMB
+        sta rowCol-1,x
+        sta rowCol,x
+        sta rowCol+1,x
+.noLamp
+        lda ping
+        beq .jelly
+        sec
+        sbc #1
+        sta lR
+        jsr Reach
+        sta lReach
+        ldy #0                  ; Y = steps since the front passed. The first lit
+        lda lR                  ; distance is the radius, or the reach if the front
+        sec                     ; is past it, and then the steps start that far on
+        sbc lReach
+        bcc .inside
+        tay
+        lda lReach
+        bne .first
+.inside
+        lda lR
+.first
+        sta lD
+        cpy #8
+        bcs .jelly
+        lda lRow                ; the rows at that distance, above and below
+        sec
+        sbc lD
+        sta lUp
+        lda lRow
+        clc
+        adc lD
+        sta lDn
+.step
+        ldx lUp
+        bmi .noUp               ; off the top
+        lda SonarCol,y
+        sta rowCol,x
+.noUp
+        inc lUp
+        ldx lDn
+        cpx #ROWS
+        bcs .noDown             ; off the bottom
+        lda SonarCol,y
+        sta rowCol,x
+.noDown
+        dec lDn
+        iny
+        cpy #8
+        beq .jelly
+        dec lD
+        bpl .step
+.jelly
+        ldx #BANDS-1
+.band
+        lda bandKind,x
+        and #7
+        cmp #JELLY
+        bne .notJelly
+        txa
+        asl
+        tay
+        lda #COL_FULL
+        sta rowCol,y
+        sta rowCol+1,y
+.notJelly
+        dex
+        bpl .band
+.rts
+        rts
+
+SonarCol                        ; the ping's light by steps since its front passed: it
+        .byte COL_PING|$E, COL_PING|$C, COL_PING|$A, COL_PING|$8        ; rises at once and
+        .byte COL_PING|$6, COL_PING|$6, COL_PING|$4, COL_PING|$4        ; fades slowly, never
+                                ; below daylight, so it is stored without a compare
+SubRowTab                       ; the submarine's row: (31 + scroll) / 6, scroll 0 to 11
+        .byte 5, 5, 5, 5, 5, 6, 6, 6, 6, 6, 6, 7
+ZoneTab                         ; by thousands of fathoms: Sunlight, Twilight, Midnight
+        .byte 0, 1, 2, 2, 3, 4, 4       ; twice, Abyss, Hadal
+
+PackQ                           ; (x + 22) / 15 and its remainder, for x = 0, 16 ... 144
+        .byte 1, 2, 3, 4, 5, 6, 7, 8, 10, 11
+PackR
+        .byte 7, 8, 9, 10, 11, 12, 13, 14, 0, 1
 
 ; RowOf: row X's pillar bits and wall width, into rowPil and rowW. Keeps X.
         SUBROUTINE

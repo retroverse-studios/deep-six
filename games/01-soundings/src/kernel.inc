@@ -14,6 +14,7 @@
 ;   pair 3        the thing's picture pointer and colour
 ;   pairs 4-11    the thing, 8 rows
 ;   pair 6        the band's second row begins
+;   pair 10       the colour of the next band's thing, by the light on it
 ;
 ; So a row never begins on a reposition pair. The trench always shows 7
 ; bands' worth: the last 12 - scroll pairs of band 0, bands 1 to 6 whole,
@@ -33,7 +34,12 @@
 ; A row's playfield comes from its one byte: the wall's width in its top
 ; five bits and a pillar code in the bottom three. The event at pairs 5
 ; and 11 reads the next row's byte; the one at pairs 6 and 0 looks up its
-; three playfield values, and line B of that pair shows them.
+; three playfield values and its light, and line B of that pair shows them.
+;
+; Light is colour. A row's light is a byte of `rowCol`, made in vertical
+; blank: black where the row is dark. The playfield is written all the
+; same, so a wall in the dark is still there for the collision latches,
+; and so is a mine drawn in black.
 ;
 ; Y counts pairs, 84 down to 1. `pairsLeft` counts the pairs left in the
 ; band, 11 down to 0. X is free except from pair 1's event to the
@@ -48,9 +54,8 @@
 ; `jmp KernelDone` early in line 232.
 ;
 ; Landing cycles are in the comments, and tools/timing.py holds gate 5 to
-; them. The events, line B and the reposition sit in one page, for the
-; jump through `ev` and so that no branch crosses a page. The way in is
-; after them, outside that page.
+; them. Line A, the events and line B sit in one page, for the jump
+; through `ev`. The reposition pair and the way in are in kernel2.inc.
 
 PAIRS           = 84
 GAUGE_LINES     = 5
@@ -86,14 +91,40 @@ EvThing
         lda bandKind,x          ; 37
         and #7                  ; 39  bit 7 is an eel's direction
         tax                     ; 41
-        lda KindCol,x           ; 45
-        sta COLUP1              ; 48
-        sty tmp                 ; 51
-        lda ShapeTop,x          ; 55
-        sec                     ; 57
-        sbc tmp                 ; 60
-        sta gfx1                ; 63  its high byte never changes: see main.asm
-        jmp LineB               ; 66
+        lda thingCol            ; 44  worked out on pair 10 of the band above
+        sta COLUP1              ; 47
+        sty tmp                 ; 50
+        lda ShapeTop,x          ; 54
+        sec                     ; 56
+        sbc tmp                 ; 59
+        sta gfx1                ; 62  its high byte never changes: see main.asm
+        jmp LineB               ; 65
+
+; pair 10: the colour of the next band's thing. If its band's second row
+; is lit, its own; if not, what it shows in the dark, which for most is
+; nothing. On the bottom band this reads past the last band and row, into
+; bytes that follow them, and the colour it makes is never used.
+EvTint
+        lda bandIdx             ; 33
+        asl                     ; 35
+        tax                     ; 37
+        lda rowCol+3,x          ; 41  the light on row 2 * (band + 1) + 1
+        beq .dark               ; 43
+        ldx bandIdx             ; 46
+        lda bandKind+1,x        ; 50
+        and #7                  ; 52
+        tax                     ; 54
+        lda KindCol,x           ; 58
+        sta thingCol            ; 61
+        jmp LineB               ; 64
+.dark                           ; 44
+        ldx bandIdx             ; 47
+        lda bandKind+1,x        ; 51
+        and #7                  ; 53
+        tax                     ; 55
+        lda KindDark,x          ; 59
+        sta thingCol            ; 62
+        jmp LineB               ; 65
 
 ; pairs 5 and 11: the next row's byte: its pillar and its wall's width
 EvRow
@@ -122,7 +153,10 @@ EvWalls
         lda WallPF2,x           ; 51
         ora rowPil              ; 54
         sta pf2                 ; 57
-                                ; and into line B
+        ldx rowNext             ; 60  and its light: rowNext is the row after it
+        lda rowCol-1,x          ; 64
+        sta pfCol               ; 67
+                                ; and into line B, whose WSYNC is by 70
 
 ; ---- line B ----------------------------------------------------------
 LineB
@@ -146,38 +180,8 @@ LineB
         bmi .newBand            ; 54
         lda pairsLeft           ; 57
         cmp #9                  ; 59
-        beq ReposW              ; 62: pair 2 is next, the reposition pair
+        beq ToRepos             ; 62: pair 2 is next, the reposition pair
         jmp PairW               ; 64, and WSYNC by 67
-
-; ---- the reposition pair ---------------------------------------------
-ReposW
-        sta WSYNC               ; by 65
-        sta HMOVE               ; 3   it moves the old place: the thing is blank
-        lda g0
-        sta GRP0                ; 9
-.wait
-        dex
-        bpl .wait               ; 5 cycles a turn, less 1
-        sta RESP1               ; 16 + 5 * count
-        sta WSYNC               ; by 74
-        sta HMOVE               ; 3   and this one moves it into place
-        lda pfCol
-        sta COLUPF              ; 9
-        lda pf0
-        sta PF0                 ; 15
-        lda pf1
-        sta PF1                 ; 21
-        lda pf2
-        sta PF2                 ; 27
-        sta HMCLR               ; 30  24 cycles after HMOVE
-        dey                     ; 32
-        beq TrenchEnd           ; 34
-        lda SubRow,y            ; 38
-        sta g0                  ; 41
-        lda #0                  ; 43
-        sta g1                  ; 46  nothing shows on pair 3
-        dec pairsLeft           ; 51
-        jmp PairW               ; 54
 
 .newBand                        ; 55
         lda #11                 ; 57
@@ -187,9 +191,11 @@ ReposW
 
 TrenchEnd
         jmp Footer
+ToRepos                         ; 62
+        jmp ReposW              ; 65, and WSYNC by 68
 
 EventLo                         ; by pairsLeft, 0 to 11, which is pair 11 down to pair 0.
-        .byte <EvRow, <LineB, <LineB, <LineB, <LineB, <EvWalls  ; Pair 2 never comes here
+        .byte <EvRow, <EvTint, <LineB, <LineB, <LineB, <EvWalls ; Pair 2 never comes here
         .byte <EvRow, <LineB, <EvThing, <LineB, <EvArm, <EvWalls
 BandPageEnd
 

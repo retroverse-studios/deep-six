@@ -35,7 +35,13 @@ The handoff brief gives each later spec one pass before its game starts, to fold
 
 **The dive as built** (decision 39), where it differs from sections 2, 4, 5 and 6. The model, `tools/soundings_model.py`, owns these rules.
 
-- **The walls are lit all the time.** The ping, the dark and the zones' light are M3. There is no sound: M5. So this is a dive with the lights on.
+- **The ping and the dark are in** (decision 41). There is no sound yet: M5.
+  - Each row's light is a byte, made in vertical blank, and the kernel writes it as the row's colour. In the dark it is black, and the wall is drawn all the same, so it is still solid.
+  - Daylight in the Sunlight zone. In the Twilight zone the submarine's lamp, on its row and one either side. Below that, the dark.
+  - Fire pings, for 2 units of oxygen. The front moves out a row every second frame, to 8 rows, or 4 in the Abyss and Hadal zones, and half that with the left difficulty at A. A row is brightest as the front passes it and fades over the 7 steps after. A new ping waits until the last is over.
+  - A jellyfish lights both rows of its band, always.
+  - A thing takes its colour from the light on its band's second row. A mine, an eel and a wreck are black in the dark. A vent glows grey. A jellyfish is its own colour.
+  - Not built: the Hadal eel turning toward a ping.
 - **Collisions are the TIA's latches, read once a frame** at the bottom of the trench, into one byte: the wall, and the band's thing. Which thing is settled by which of the submarine's two bands has one within 8 pixels across.
 - **A dive begins in open water.** The first eight bands are empty and the trench comes up from below. Making eight bands at once took longer than overscan has. For the same reason a new band is made the frame after the slots move up, while it is still below the screen.
 - **Rock is solid, and touching it costs no oxygen** (decision 40). The submarine cannot be steered into a wall or a pillar: it stops at the edge. When rock comes up under it, it rests there and the dive stops until it is steered clear. The cost is the time, which the oxygen is counting. This replaces section 2's scrape, and section 6's 1 unit every 4 frames. The test is the submarine's whole 8-pixel box against the wall and pillar of the two or three rows it is in, worked out before it moves, so no pixel of it is ever drawn in rock.
@@ -261,7 +267,7 @@ Test for the claim in section 1. The harness plays a full dive with the picture 
 |---|---|---|
 | M1 | Scrolling Band kernel with packed wall rows, the submarine, one thing per band. Done 2026-11-29: section 0 | 1 to 6, and the sweep |
 | M2 | Generator, the trench proof, collisions. Done 2026-11-29: section 0 | 1 to 8 |
-| M3 | Ping, brightness, zones | 1 to 8 |
+| M3 | Ping, brightness, zones. Done 2026-11-29: section 0 | 1 to 8 |
 | M4 | Oxygen, things, depth, states, mark. Done ahead of M3, 2026-11-29: section 0. Still to do: the floor's picture, the Hadal eel's turn toward a ping | 1 to 8 |
 | M5 | Sound, the play-by-ear test, title, ending | 1 to 8 |
 | M6 | Release candidate on hardware, manual drafted | 9, 10 |

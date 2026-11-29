@@ -17,11 +17,11 @@ NONE            = 0             ; a band's thing
 MINE            = 1
 EEL             = 2
 VENT            = 3
-JELLY           = 4
 WRECK           = 5
 RARE            = $80           ; in Things: only one time in four
 O2_MINE         = 21            ; a mine or an eel: a third of the tank
 O2_VENT         = 16            ; a vent: a quarter
+O2_PING         = 2             ; a ping
 VX_STEP         = 2             ; sixteenths of a pixel a frame: the drift
 VX_MAX          = 24
 SUB_TOP         = 28            ; the submarine's first pair, counted from the top
@@ -42,8 +42,6 @@ startAs         = T48Ptr+9
 oldX            = T48Ptr+10     ; the submarine's x before it moved
 oldLo           = T48Ptr+11
 
-ZoneTab                         ; by thousands of fathoms: Sunlight, Twilight, Midnight
-        .byte 0, 1, 2, 2, 3, 4, 4       ; twice, Abyss, Hadal
 WMin    .byte 2, 2, 2, 2, 6             ; the wall's width in columns, by zone
 WMax    .byte 10, 10, 10, 10, 12
 Things                          ; a band's thing, by zone and three bits of the LFSR
@@ -148,8 +146,35 @@ Logic
         lda #O2_FULL
         sta oxygen
 
-; ---- steering, with a little drift --------------------------------------
+; ---- the ping -----------------------------------------------------------
+; Fire, with none going: it starts, and costs. Its front then moves out a row
+; every second frame, and it is over 8 steps after the front is at its reach.
 .steer
+        lda ping
+        bne .pinging
+        bit press
+        bpl .steering
+        inc ping
+        lda #O2_PING
+        jsr LoseO2
+        jmp .steering
+.pinging
+        lda frameCnt
+        lsr
+        bcs .steering
+        inc ping
+        jsr Reach
+        clc
+        adc #9
+        cmp ping
+        beq .pingOver
+        bcs .steering
+.pingOver
+        lda #0
+        sta ping
+
+; ---- steering, with a little drift --------------------------------------
+.steering
         bit SWCHA               ; N right, V left: 0 = held
         bmi .notRight
         lda vx

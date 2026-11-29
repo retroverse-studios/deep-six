@@ -628,6 +628,23 @@ The spike is a test cartridge with no game in it: `games/03-undercut`. It had to
 7. **Checked.** Gates 1 to 5 at full length: 105,346 frames of 262 lines, 106,827,068 kernel writes in their windows, and the walk now rests the submarine on a pillar, steers it off and stops it at a wall's edge. Gate 7 still finds a way down the whole trench. Gate 8: 78,800 frames, every byte the same, with 9,292 frames resting on rock and 4,427 stopped by a wall, the submarine never drawn in rock, and the floor reached twice. It now also runs the tank nearly dry at random, in both, because with solid rock a tank outlasts its runs: 61 spare tanks used and 45 runs lost. Gate 6's pictures and the 300-trench sweep pass. Overscan keeps 408 cycles at the least and vertical blank 890.
 8. **Cost.** ROM 1,446 bytes free of 4,064, RAM 92 of 128, stack 8.
 
+## 41. Soundings' M3: the ping and the dark
+
+**Status:** Built by the implementer, 2026-11-29, as the next milestone. The rules are the spec's. The brightnesses and the things' colours in the dark are the author's to tune.
+
+1. **Light is a byte a row.** Vertical blank works out each of the 16 rows' light and the kernel writes it as that row's colour, on the store it already made. Black is the dark. The wall is written whatever its colour, so it is as solid in the dark as in the light, and a mine in black still sets the collision latch.
+2. **The lights,** in the order they are laid down, each as bright as the last or brighter: grey once a run is over; daylight in the Sunlight zone; the submarine's lamp in the Twilight zone, on its row and one either side; the ping; a jellyfish, on both rows of its band.
+3. **The ping.** Fire, for 2 units of oxygen. Its front moves out a row every second frame to its reach: 8 rows, 4 in the Abyss and Hadal zones, half that with the left difficulty switch at A. A row is brightest as the front passes and fades over the 7 steps after. One ping at a time. The press that starts a dive does not ping.
+4. **A thing's colour follows the light on its band.** The kernel had no cycles left on the pair that sets a thing's colour, so the colour is worked out a band early, on a pair that had nothing to do. In the dark a mine, an eel and a wreck are black, a vent is a faint grey and a jellyfish is itself.
+5. **It cost 18 bytes of RAM:** 16 for the rows' light, one for the ping and one for the next thing's colour. RAM is 110 of 128 with a stack of 8, so 10 are free. Sound needs two or three.
+6. **Vertical blank ran out, and was made faster.** The first lighting pass, with a ping going, pushed one frame in ten to 263 lines in the sweep. Two changes:
+   - Each band's place for the kernel was worked out by taking 15 off in a loop. It now comes from two 10-byte tables and one compare, which is about 400 cycles less for eight bands at the worst.
+   - The ping's light is stored without comparing it to what is there: its dimmest step is as bright as daylight, and the lights that can beat it are laid down after it.
+   Vertical blank now keeps 206 cycles at the least.
+7. **The first kernel page was full.** The reposition pair moved to the second page, with the way in, and is reached by a jump.
+8. **Checked.** Gates 1 to 5 at full length: 105,346 frames of 262 lines and 106,827,068 kernel writes in their windows. Vertical blank keeps 134 cycles at the least there, which is thin, and overscan 644. The sweep now makes the light at random too: 300 screens, every pixel right, with a ping at every radius in every zone and a run that is over. Gate 8 compares the ping with the rest of the state and the 16 bytes of light each frame was drawn in with the model's: 78,800 frames, none different, with 851 pings across the five zones, 43 at half reach, and 19,973 frames lit by one. Gate 7 is unchanged. Gate 6 has two new pictures, the dark and a ping in it, and three re-approved where a jellyfish now lights its band.
+9. **Next:** M5, sound, which the spec says carries half the game: the ping's two notes, the mine's tick, the eel's throb, the hull's drone, and the test that the dive can be made by ear.
+
 ## Open
 
 1. **Licence.** Settled by decision 31: MIT for code, CC BY-NC 4.0 for text.

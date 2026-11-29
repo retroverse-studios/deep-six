@@ -40,10 +40,11 @@ FOOT = {"WSYNC": ANY, "HMOVE": [(3, 3)], "COLUPF": EARLY, "GRP0": EARLY, "GRP1":
 
 KERNELS = {
     "gauge": ("BandKernel", "GaugeEnd", GAUGE),
-    "lines 46 to 50": ("GaugeEnd", "Footer", {
+    "lines 46 to 50": ("GaugeEnd", "ReposW", {
         "WSYNC": ANY, "HMOVE": [(3, 3)], "COLUPF": EARLY, "HMP1": HM_LATE,
         "PF0": ANY, "PF1": ANY, "PF2": ANY, "CTRLPF": ANY}),
     "trench": ("PairW", "BandPageEnd", BAND),
+    "reposition pair": ("ReposW", "Footer", BAND),
     "line 219": ("Footer", "BandEnd", FOOT),
     "status strip": ("Text48", "Text48End", TEXT48),
 }
@@ -118,6 +119,16 @@ def check_walk(run, say):
     for _ in range(128):
         r.frame()
     say("oxygen drains a unit every 64 frames", ram("oxygen") == o - 2, f"{o} then {ram('oxygen')}")
+    o = ram("oxygen")
+    r.frame(fire=True)
+    say("fire pings, for 2 units of oxygen", (ram("ping"), ram("oxygen")) == (1, o - 2), f"ping {ram('ping')}, oxygen {ram('oxygen')}")
+    r.frame()
+    seen = 0
+    while ram("ping") and seen < 100:
+        seen = max(seen, ram("ping"))
+        r.frame(fire=True)                              # held: no second ping while one is going
+    say("its front goes out a row every second frame, 8 rows and 7 steps more", seen == 16, f"to {seen}")
+    say("and holding fire does not ping again", ram("oxygen") in (o - 2, o - 3), f"oxygen {ram('oxygen')}")
     def rows(first, byte):
         for k in range(first, 16):
             r.m.ram[(sym["rowByte"] & 0x7F) + k] = byte

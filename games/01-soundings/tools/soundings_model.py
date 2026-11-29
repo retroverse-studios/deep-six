@@ -27,6 +27,8 @@ from dataclasses import dataclass, field
 O2_FULL = 64
 O2_MINE = 21            # a mine or an eel: a third of the tank
 O2_VENT = 16            # a vent: a quarter
+O2_PING = 2             # a ping
+REACH = [8, 8, 8, 4, 4] # rows a ping reaches, by zone. Half that with the left difficulty at A
 SUB_MIN, SUB_MAX = 16, 136
 VX_STEP, VX_MAX = 2, 24  # sixteenths of a pixel a frame: the drift
 SUB_TOP = 28            # the submarine's pairs, counted from the top of the trench: 28 to 35
@@ -67,6 +69,7 @@ class State:
     subLo: int = 0
     vx: int = 0             # signed
     oxygen: int = O2_FULL
+    ping: int = 0           # 0, or the ping's radius in rows, plus 1
     tanks: int = 0
     depthLo: int = 0        # BCD fathoms
     depthHi: int = 0
@@ -167,6 +170,7 @@ class Tables:
         page = sym["ShapePage"] & 0xFF00
         self.shape = [at((page | lo) - 8, 8) for lo in at(sym["ShapeTop"], 8)]      # bottom row first
         self.kind_col = at(sym["KindCol"], 8)
+        self.kind_dark = at(sym["KindDark"], 8)
         self._walls = {}
 
     def wall_line(self, byte):
@@ -200,6 +204,43 @@ def touch(s, tab):
             if any(0 <= x - x1 < 8 and tb >> (7 - (x - x1)) & 1 for x in sub):
                 out |= 0x80
     return out
+
+
+# ---- light -----------------------------------------------------------------
+COL_AMB, COL_PING, COL_FULL, COL_OVER = 0x94, 0x90, 0x9E, 0x04
+SONAR = [0xE, 0xC, 0xA, 0x8, 0x6, 0x6, 0x4, 0x4]      # brightness by steps since the ping's front passed
+SUB_ROW = [(SUB_TOP + 3 + sc) // 6 for sc in range(12)]
+
+
+def reach(s, left_a=False):
+    return REACH[zone(s)] >> (1 if left_a else 0)
+
+
+def light(s, left_a=False):
+    """Each row's COLUPF, black where it is dark: the ROM's Light. Where
+    two lights fall on a row the brighter wins."""
+    if s.gState == OVER:
+        return [COL_OVER] * 16
+    z = zone(s)
+    col = [COL_AMB if z == 0 else 0] * 16
+    sub = SUB_ROW[s.scroll]
+    if z == 1:                                          # the lamp
+        col[sub - 1] = col[sub] = col[sub + 1] = COL_AMB
+    if s.ping:
+        radius, far = s.ping - 1, reach(s, left_a)
+        for steps in range(8):
+            d = radius - steps
+            if d < 0:
+                break
+            if d > far:
+                continue
+            for r in (sub - d, sub + d):
+                if 0 <= r < 16:
+                    col[r] = max(col[r], COL_PING | SONAR[steps])
+    for k in range(8):
+        if s.bandKind[k] & 7 == JELLY:
+            col[2 * k] = col[2 * k + 1] = COL_FULL
+    return col
 
 
 # ---- solid rock ------------------------------------------------------------
@@ -240,7 +281,7 @@ def lose_oxygen(s, n):
     s.oxygen = max(0, s.oxygen - n)
 
 
-def step(s, hit, stick="", fire=False):
+def step(s, hit, stick="", fire=False, left_a=False):
     """One frame of overscan. `hit` is touch() of the picture just drawn.
     Returns True when fire has started a run: the caller makes it, with
     new_game(), as it does for RESET."""
@@ -285,6 +326,17 @@ def step(s, hit, stick="", fire=False):
             return False
         s.tanks -= 1
         s.oxygen = O2_FULL
+
+    # the ping: fire, with none going. Its front moves out a row every second
+    # frame, and it is over 8 steps after the front is at its reach
+    if s.ping == 0:
+        if pressed:
+            s.ping = 1
+            lose_oxygen(s, O2_PING)
+    elif s.frameCnt & 1 == 0:
+        s.ping += 1
+        if s.ping >= reach(s, left_a) + 9:
+            s.ping = 0
 
     # steering, with a little drift
     if "R" in stick:

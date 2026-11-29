@@ -6,7 +6,9 @@
 Plays the same input on the ROM, in shared/tools/vcs.py, and on
 tools/soundings_model.py, and after every frame compares every byte of
 the game's state: the trench's 16 rows and 8 bands, the submarine, the
-oxygen, the depth, the LFSR, the state of the run and its mark. Any
+oxygen, the ping, the depth, the LFSR, the state of the run and its mark,
+and the 16 bytes of light the frame was drawn in against the model's
+light(). Any
 difference fails the gate, and the report shows the frame, the input and
 both values.
 
@@ -53,7 +55,7 @@ from vcs import Run, Stop, symbols  # noqa: E402
 from timing import STACK_RESERVED  # noqa: E402
 
 BYTES = ["mark", "variation", "frameCnt", "randLo", "randHi", "scroll", "scrollAcc", "subX", "subLo", "vx",
-         "oxygen", "tanks", "depthLo", "depthHi", "wrecks", "flags", "gState", "lockT", "firePrev"]
+         "oxygen", "ping", "tanks", "depthLo", "depthHi", "wrecks", "flags", "gState", "lockT", "firePrev"]
 LISTS = [("rowByte", 16), ("bandX", 8), ("bandKind", 8)]
 STICKS = ["", "", "L", "R", "U", "D", "UL", "UR", "DL", "DR", "LR"]
 KINDS = ["nothing", "mine", "eel", "vent", "jellyfish", "wreck"]
@@ -83,6 +85,8 @@ class Player:
     def __call__(self, s):
         if self.left == 0:
             q, r = self.q, self.q.random()
+            if q.random() < 0.05:
+                self.hard = not getattr(self, "hard", False)       # the left difficulty switch
             if r < 0.02:
                 self.inputs, self.left = {"reset": True}, q.randint(1, 3)
             elif r < 0.03:
@@ -90,7 +94,7 @@ class Player:
             else:
                 self.inputs, self.left = {"stick": q.choice(STICKS), "fire": q.random() < 0.3}, q.randint(1, 90)
         self.left -= 1
-        return self.inputs
+        return dict(self.inputs, left_a=getattr(self, "hard", False))
 
 
 class Diver:
@@ -112,11 +116,12 @@ class Diver:
         if s.subX > 80 and p:
             target = 152 - target
         stick = "R" if s.subX < target - 2 else "L" if s.subX > target + 2 else ""
+        ping = self.q.random() < 0.03                   # a ping now and then
         if not stick and sm.solid(s, s.subX, s.scroll + 1):     # resting on rock with nowhere it meant
             stick = "L" if s.subX > 76 else "R"                 # to go: off toward the middle
             if p:
                 stick = "R" if s.subX >= 76 else "L"            # or away from a pillar
-        return {"stick": stick + self.rate}
+        return {"stick": stick + self.rate, "fire": ping}
 
 
 def play(args):
@@ -132,14 +137,15 @@ def play(args):
     player = Player(seed) if kind == "random" else Diver(seed, "D" if kind == "survey" else None)
     ev = {"frames in a run": 0, "frames stopped by a wall": 0, "frames resting on rock": 0, "bands made": 0, "tanks used": 0, "runs lost": 0,
           "floor reached": 0, "started by fire": 0, "resets": 0, "selects": 0, "eel turns": 0,
-          "trench states set at random": 0, "pillars held to the gap": 0,
+          "trench states set at random": 0, "pillars held to the gap": 0, "pings at half reach": 0,
+          "frames lit by a ping": 0, **{f"pings in zone {z}": 0 for z in range(5)},
           **{f"touched: {k}": 0 for k in KINDS[1:]}, **{f"bands made in zone {z}": 0 for z in range(5)}}
     reset_prev = select_prev = False
     poker = random.Random(seed + 1000)
     for f in range(frames):
         inp = player(s)
         stick, fire = inp.get("stick", ""), inp.get("fire", False)
-        reset, select = inp.get("reset", False), inp.get("select", False)
+        reset, select, left_a = inp.get("reset", False), inp.get("select", False), inp.get("left_a", False)
         if kind == "survey" and f % 16 == 0 and s.gState == sm.PLAY:
             s.oxygen = sm.O2_FULL                       # topped up, in both
             run.m.ram[sym["oxygen"] & 0x7F] = sm.O2_FULL
@@ -155,12 +161,14 @@ def play(args):
                 o = poker.randint(1, 3)                         # are used and runs are lost: with solid rock
                 s.oxygen = o                                    # a tank lasts longer than these runs do
                 run.m.ram[sym["oxygen"] & 0x7F] = o
+        glow = sm.light(s, left_a)                      # the light the frame is drawn in
         hit = sm.touch(s, tab)
         if hit & 0x40:                                  # rock is solid: no pixel of it is ever in rock
             return {"kind": kind, "seed": seed, "fail": f"frame {f}: the submarine is drawn in rock, at x {s.subX} "
                     f"with {s.scroll} scrolled"}
         run.m.cx[2], run.m.cx[7] = (0x80 if hit & 0x40 else 0), (0x80 if hit & 0x80 else 0)
         before = (s.gState, s.oxygen, s.tanks, list(s.bandKind), s.scroll, s.wrecks, sm.zone(s))
+        ping0 = s.ping
         making = s.flags & 0x40
         x0, lo0 = s.subX, s.subLo
         new_sel, new_res = select and not select_prev, reset and not reset_prev
@@ -172,13 +180,13 @@ def play(args):
         elif new_res:
             sm.new_game(s, s.variation)
             ev["resets"] += 1
-        elif sm.step(s, hit, stick, fire):
+        elif sm.step(s, hit, stick, fire, left_a):
             sm.new_game(s, s.variation)
             ev["started by fire"] += 1
         else:
             fresh = False
         try:
-            run.frame(stick=stick, fire=fire, reset=reset, select=select)
+            run.frame(stick=stick, fire=fire, reset=reset, select=select, left_a=left_a)
         except Stop as e:
             return {"kind": kind, "seed": seed, "fail": f"frame {f}: the ROM stopped: {e}"}
         want, got = model_state(s), rom_state(run, sym)
@@ -186,6 +194,10 @@ def play(args):
         if not fresh and run.m.ram[sym["hit"] & 0x7F] != hit:
             diff.append("hit")
             want["hit"], got["hit"] = hit, run.m.ram[sym["hit"] & 0x7F]
+        a = sym["rowCol"] & 0x7F
+        if not fresh and list(run.m.ram[a:a + 16]) != glow:
+            diff.append("rowCol")
+            want["rowCol"], got["rowCol"] = glow, list(run.m.ram[a:a + 16])
         if diff:
             lines = [f"frame {f}, stick '{stick}' fire {fire} reset {reset} select {select}, hit ${hit:02X}"]
             lines += [f"  {k}: model {want[k]!r}, ROM {got[k]!r}" for k in diff[:6]]
@@ -209,6 +221,12 @@ def play(args):
                 ev["touched: jellyfish"] += 1
             if s.tanks < t0:
                 ev["tanks used"] += 1
+            if s.ping and not ping0:
+                ev[f"pings in zone {z0}"] += 1
+                if left_a:
+                    ev["pings at half reach"] += 1
+            if s.ping and any(c & 0xF0 == sm.COL_PING and c not in (sm.COL_AMB, sm.COL_FULL) for c in glow):
+                ev["frames lit by a ping"] += 1
             if making:
                 ev["bands made"] += 1
                 ev[f"bands made in zone {z0}"] += 1
@@ -261,7 +279,8 @@ def main():
             f"{min(r['head'][i] for r in ok if len(r['head']) > i)} cycles" for i in range(2)) + " (the two waits)")
         print("  " + ", ".join(f"{k} {n:,}" for k, n in ev.items()))
         need = ["frames stopped by a wall", "frames resting on rock", "tanks used", "runs lost", "floor reached", "started by fire", "eel turns",
-                "pillars held to the gap",
+                "pillars held to the gap", "pings at half reach", "frames lit by a ping",
+                *[f"pings in zone {z}" for z in range(5)],
                 "touched: mine", "touched: eel", "touched: vent", "touched: wreck", "touched: jellyfish"] \
             + [f"bands made in zone {z}" for z in range(5)]
         missing = [k for k in need if not ev.get(k)]

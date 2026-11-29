@@ -6,7 +6,7 @@ pixel by pixel, with what the RAM says the picture should be.
 
 The M1 ROM makes every row and band, the scroll and the submarine's x
 again at random each frame while fire is held. One Gopher2600 session
-holds fire and, for each sample, reads the 35 bytes the next frame will
+holds fire and, for each sample, reads the 38 bytes the next frame will
 draw from, steps one frame, and takes its picture.
 
 For each sample this works out 178 lines, the gauge and the trench, from
@@ -17,11 +17,14 @@ say they are drawn, and compares all 28,480 pixels:
     every 2 units, green, yellow or red by how full the tank is, and the
     four black lines under it;
   - the black bar HMOVE leaves over pixels 0 to 7 of every line;
-  - each row's walls and pillar, mirrored, in the walls' colour. A row
-    begins on the second line of a pair, at pairs 0 and 6 of a band;
+  - each row's walls and pillar, mirrored, in the row's light: daylight,
+    the lamp, a ping at its radius, a jellyfish, or black in the dark, as
+    the model's light() says. A row begins on the second line of a pair,
+    at pairs 0 and 6 of a band;
   - the submarine at its x, at its fixed height, in front of everything;
   - each band's thing at its x on pairs 4 to 11 of the band, in its
-    kind's picture and colour, and nothing of it on pairs 0 to 3;
+    kind's picture, in its colour where its band is lit and in what it
+    shows in the dark where it is not, and nothing of it on pairs 0 to 3;
   - the top band cut to its last pairs and the bottom band to its first.
 
 A thing a pixel out, a picture a pair early or late, a row begun on the
@@ -52,13 +55,16 @@ import threading
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "..", "..", "shared", "tools"))
 from scenes import gopher, unscale  # noqa: E402
+sys.path.insert(0, HERE)
+import soundings_model as sm  # noqa: E402
 from vcs import symbols  # noqa: E402
 
 PAIRS = 84
 GAUGE_LINES, GAP_LINES = 5, 4       # lines 41 to 45, then 46 to 49, black
 HEAD = GAUGE_LINES + GAP_LINES + 1  # and line 50
 LINES = HEAD + 2 * PAIRS
-STATE = [("rowByte", 16), ("bandX", 8), ("bandKind", 8), ("scroll", 1), ("subX", 1), ("oxygen", 1)]
+STATE = [("rowByte", 16), ("bandX", 8), ("bandKind", 8), ("scroll", 1), ("subX", 1), ("oxygen", 1),
+         ("depthHi", 1), ("ping", 1), ("gState", 1)]
 NBYTES = sum(n for _, n in STATE)
 BLACK = 0
 
@@ -111,9 +117,10 @@ class Rom:
         self.pillar = self.table("PillarPF2", 8)
         self.sub_row = self.table("SubRow", 85)
         self.kind_col = self.table("KindCol", 8)
+        self.kind_dark = self.table("KindDark", 8)
         page = sym["ShapePage"] & 0xFF00
         self.shape = [self.at((page | lo) - 8, 8) for lo in self.table("ShapeTop", 8)]   # bottom row first
-        self.col_sub, self.col_wall = sym["COL_SUB"], sym["COL_WALL"]
+        self.col_sub = sym["COL_SUB"]
         self.o2_full = sym["O2_FULL"]
         self.o2_cols = sym["COL_O2_OUT"], sym["COL_O2_LOW"], sym["COL_O2_OK"]
 
@@ -136,11 +143,14 @@ def expected(st, rom):
     """178 lines of 160 TIA colour values: the gauge, 4 black, line 50, 84 pairs."""
     s = st["scroll"]
     walls = [rom.wall_line(b) for b in st["rowByte"]]
+    # Light is colour: each row's, and each thing's by the light on its band's second row
+    glow = sm.light(sm.State(scroll=s, bandKind=list(st["bandKind"]), depthHi=st["depthHi"], ping=st["ping"],
+                            gState=st["gState"]))
 
     touch = [0]                                         # what the submarine's pixels meet: $80 a thing, $40 wall
 
     def line(row, sprites):
-        px = [rom.col_wall if on and x >= 8 else BLACK for x, on in enumerate(walls[row])]
+        px = [glow[row] if on and x >= 8 else BLACK for x, on in enumerate(walls[row])]
         lit = [set(x0 + k for k in range(8) if bits >> (7 - k) & 1 and x0 + k >= 8) for x0, bits, _ in sprites]
         for (x0, bits, col), xs in zip(sprites, lit):
             for x in xs:
@@ -163,7 +173,8 @@ def expected(st, rom):
         sprites = []
         if bp >= 4:                                     # the band's thing, top row first
             kind = st["bandKind"][band]
-            sprites.append((st["bandX"][band], rom.shape[kind][7 - (bp - 4)], rom.kind_col[kind]))
+            tint = rom.kind_col[kind] if glow[2 * band + 1] else rom.kind_dark[kind]
+            sprites.append((st["bandX"][band], rom.shape[kind][7 - (bp - 4)], tint))
         sprites.append((st["subX"], rom.sub_row[y], rom.col_sub))   # in front
         row_b = (p + s) // 6                            # a row begins on line B
         row_a = s // 6 if p == 0 else (p - 1 + s) // 6
@@ -201,7 +212,9 @@ def main():
             for x in range(160):
                 seen[exp[y][x] >> 1].update([px[x, r0 + y]])
     rgb = {v: c.most_common(1)[0][0] for v, c in seen.items()}
-    alike = [(a, b) for a in rgb for b in rgb if a < b and rgb[a] == rgb[b]]
+    # A colour that is meant to show must not look like black. Two that both
+    # show may look alike: Gopher2600 draws the two brightest steps of a hue the same.
+    alike = [(0, b) for b in rgb if b and BLACK >> 1 in rgb and rgb[b] == rgb[BLACK >> 1]]
 
     bad, shown = 0, 0
     cover = collections.defaultdict(set)
@@ -213,6 +226,9 @@ def main():
         cover["thing x"].update(st["bandX"])
         cover["submarine x"].add(st["subX"])
         cover["oxygen"].add(st["oxygen"] >> 1)
+        cover["ping"].add(st["ping"])
+        cover["zone"].add(st["depthHi"] >> 4)
+        cover["over"].add(st["gState"])
         cover["touch"].add(touches[i])
         if st["hit"] != touches[i]:
             wrong_hit = f"; the latches said ${st['hit']:02X} and the picture's pixels say ${touches[i]:02X}"
@@ -235,14 +251,16 @@ def main():
     xs = cover["thing x"]
     full = (cover["scroll"] == set(range(12)) and cover["kind"] == set(range(8))
             and min(xs) <= 17 and max(xs) >= 142 and len(xs) >= 120
-            and cover["oxygen"] == set(range(33)) and cover["touch"] == {0, 0x40, 0x80, 0xC0})
+            and cover["oxygen"] == set(range(33)) and cover["touch"] == {0, 0x40, 0x80, 0xC0}
+            and cover["ping"] == set(range(18)) and cover["zone"] == set(range(6)) and cover["over"] == {0, 0x80})
     if not full:
         print(f"  FAIL  the samples did not cover every scroll, kind and gauge length and the whole width: scroll "
               f"{sorted(cover['scroll'])}, kinds {sorted(cover['kind'])}, {len(xs)} places from {min(xs)} to {max(xs)}, "
-              f"gauge lengths {sorted(cover['oxygen'])}")
+              f"gauge lengths {sorted(cover['oxygen'])}, pings {sorted(cover['ping'])}, zones {sorted(cover['zone'])}, "
+              f"states {sorted(cover['over'])}, touches {sorted(cover['touch'])}")
     print(f"trench sweep: {len(states)} random trenches, {LINES * 160:,} pixels each, the trench from picture row {r0}; "
           f"every scroll 0 to 11, every kind of thing, {len(xs)} places from x {min(xs)} to {max(xs)}, "
-          f"every length of the gauge; the collision latches agree with the picture's pixels in every one, "
+          f"every length of the gauge, a ping at every radius in every zone; the collision latches agree with the picture's pixels in every one, "
           f"{sum(1 for h in touches if h & 0x40)} touching wall and {sum(1 for h in touches if h & 0x80)} a thing: "
           f"{'all pass' if not (bad or alike or not full) else str(bad) + ' FAILED'}")
     sys.exit(1 if bad or alike or not full else 0)

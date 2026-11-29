@@ -1,5 +1,5 @@
-; kernel2.inc: the Band kernel's way in, with the oxygen gauge, and its way
-; out to the status strip. See kernel.inc. Starts a page, so that the gauge's
+; kernel2.inc: the Band kernel's way in, with the oxygen gauge, its
+; reposition pair, and its way out to the status strip. See kernel.inc. Starts a page, so that the gauge's
 ; timed loop cannot cross one.
 
 ; ---- the way in: lines 40 to 50 -----------------------------------------
@@ -88,6 +88,44 @@ GaugeEnd
         and #$0F
         tax
         jmp ReposW
+
+        SUBROUTINE
+; ---- the reposition pair ---------------------------------------------
+ReposW
+        sta WSYNC               ; by 68
+        sta HMOVE               ; 3   it moves the old place: the thing is blank
+        lda g0
+        sta GRP0                ; 9
+.wait
+        dex
+        bpl .wait               ; 5 cycles a turn, less 1
+.waitEnd
+        IF (.wait / 256) != (.waitEnd / 256)
+            ECHO "the reposition's wait crosses a page"
+            ERR
+        ENDIF
+        sta RESP1               ; 16 + 5 * count
+        sta WSYNC               ; by 74
+        sta HMOVE               ; 3   and this one moves it into place
+        lda pfCol
+        sta COLUPF              ; 9
+        lda pf0
+        sta PF0                 ; 15
+        lda pf1
+        sta PF1                 ; 21
+        lda pf2
+        sta PF2                 ; 27
+        sta HMCLR               ; 30  24 cycles after HMOVE
+        dey                     ; 32
+        beq .end                ; 34
+        lda SubRow,y            ; 38
+        sta g0                  ; 41
+        lda #0                  ; 43
+        sta g1                  ; 46  nothing shows on pair 3
+        dec pairsLeft           ; 51
+        jmp PairW               ; 54
+.end
+        jmp Footer
 
 ; ---- line 219: everything off, then the strip -------------------------
 Footer

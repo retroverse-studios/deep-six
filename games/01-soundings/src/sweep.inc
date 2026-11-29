@@ -131,7 +131,27 @@ Random
         lda #O2_FULL
 .o2Ok
         sta oxygen
+        jsr Rand16              ; and the light: a ping at any radius, or none,
+        and #$1F
+        cmp #18
+        bcc .pingOk
+        lda #0
+.pingOk
+        sta ping
+        lda randHi              ; any zone,
+        and #7
+        tax
+        lda .depths,x
+        sta depthHi
+        lda #0                  ; and one time in 16 a run that is over
+        ldx randHi
+        cpx #$F0
+        bcc .state
+        lda #$80
+.state
+        sta gState
         rts
+.depths .byte $00, $00, $10, $10, $20, $40, $50, $30
 
 ; Stick: the submarine goes left and right, a pixel a frame.
         SUBROUTINE

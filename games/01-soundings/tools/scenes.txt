@@ -35,3 +35,54 @@ POKE {rowByte+7} $41
 POKE {bandKind+3} $01
 STEP FRAME
 STEP FRAME
+
+# The Midnight zone at 2,500 fathoms, waiting: the dark. Walls with a pillar
+# in every row and a mine in band 3 that cannot be seen, a vent glowing
+# faintly in band 2, and a jellyfish in band 5 lighting its own two rows.
+# The submarine is in the gap to the right of the pillar
+[g-dark]
+BREAK FR 20
+RUN
+POKE {depthHi} $25
+POKE {subX} $5C
+POKE {rowByte+4} $2A
+POKE {rowByte+5} $32
+POKE {rowByte+6} $3A
+POKE {rowByte+7} $41
+POKE {rowByte+8} $42
+POKE {rowByte+9} $3A
+POKE {rowByte+10} $32
+POKE {rowByte+11} $2A
+POKE {bandKind+2} $03
+POKE {bandX+2} $28
+POKE {bandKind+3} $01
+POKE {bandX+3} $70
+POKE {bandKind+5} $04
+POKE {bandX+5} $30
+STEP FRAME
+STEP FRAME
+
+# The same with a ping six rows out: the rows at that distance brightest,
+# those nearer fading, and the mine in band 3 lit
+[g-ping]
+BREAK FR 20
+RUN
+POKE {depthHi} $25
+POKE {subX} $5C
+POKE {rowByte+4} $2A
+POKE {rowByte+5} $32
+POKE {rowByte+6} $3A
+POKE {rowByte+7} $41
+POKE {rowByte+8} $42
+POKE {rowByte+9} $3A
+POKE {rowByte+10} $32
+POKE {rowByte+11} $2A
+POKE {bandKind+2} $03
+POKE {bandX+2} $28
+POKE {bandKind+3} $01
+POKE {bandX+3} $70
+POKE {bandKind+5} $04
+POKE {bandX+5} $30
+POKE {ping} $04
+STEP FRAME
+STEP FRAME
