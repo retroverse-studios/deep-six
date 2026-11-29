@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Soundings · The Deep Six</title>
+<meta name="description" content="Soundings, game 1 of The Deep Six: take a submarine down a trench you can only see by sonar, to a hatch in the sea floor. A 4K Atari 2600 game. Play it in the browser or download the cartridge.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 16 16%27%3E%3Crect width=%2716%27 height=%2716%27 fill=%27%2308080c%27/%3E%3Ccircle cx=%278%27 cy=%278%27 r=%275%27 fill=%27none%27 stroke=%27%232424c8%27 stroke-width=%272%27/%3E%3Ccircle cx=%2713%27 cy=%278%27 r=%272%27 fill=%27%23fcfc54%27/%3E%3C/svg%3E">
+<link rel="stylesheet" href="../assets/site.css">
+</head>
+<body>
+
+<header class="bar"><div class="wrap">
+  <a class="brand" href="../">The Deep Six</a>
+  <nav>
+    <a href="#play" aria-current="page">Play</a>
+    <a href="manual.html">Manual</a>
+    <a href="#download">Download</a>
+    <a href="#series">The series</a>
+  </nav>
+</div></header>
+
+<main class="wrap">
+
+<section class="hero">
+  <div>
+    <p class="over">The Deep Six · Game 1 of 6 · The sea</p>
+    <h1>Soundings</h1>
+    <p class="lede">The ping went down and the sea floor sent it back. Then, a heartbeat later, something underneath the sea floor sent it back again.</p>
+    <p>The ship carries one small submarine, built for one pilot. The first thousand fathoms are blue and easy. After that the sun gives up and the chart stops. You have a tank of air, a lamp for a while, and the ping. Six thousand fathoms down, the walls end at a floor, and in the floor there is a hatch.</p>
+    <div class="buttons">
+      <a class="btn primary" href="#play">Play in the browser</a>
+      <a class="btn" href="manual.html">Read the manual</a>
+      <a class="btn" href="#download">Download</a>
+    </div>
+  </div>
+  <img class="box" src="pictures/box-front.jpg" width="900" height="1200" alt="The box: SOUNDINGS in tall letters over a painting of a yellow submarine going down between walls of rock into dark water">
+</section>
+
+<section id="play">
+  <h2>Play</h2>
+  <div class="player">
+    <div class="screen" id="screen" tabindex="0" aria-label="The game screen. Click it, then use the arrow keys and Space.">
+      <canvas id="tv"></canvas>
+      <div class="cover" id="cover">
+        <button class="btn primary" id="power" type="button">Switch on</button>
+        <span class="keys" id="status">Sound on. The game runs in a 2600 emulator in your browser.</span>
+      </div>
+    </div>
+    <div class="switches" role="group" aria-label="Console switches">
+      <button class="btn" id="reset" type="button" disabled>RESET</button>
+      <button class="btn" id="select" type="button" disabled>SELECT</button>
+      <button class="btn" id="diff" type="button" aria-pressed="false" disabled>LEFT DIFFICULTY: B</button>
+    </div>
+    <p class="keys">Left and right steer, down dives faster and up slower. <kbd>Space</kbd> starts a dive, and in a dive it sends a ping. SELECT picks game 1 to 4, which is the spare tanks you carry, and the left difficulty at A halves the ping's reach. A gamepad works too. Turn the sound up: the hull tells you what the dark will not.</p>
+  </div>
+</section>
+
+<section>
+  <h2>What the cartridge shows you</h2>
+  <p>The painting is the trench as the booklet tells it. The cartridge draws it in 4,096 bytes: a yellow submarine, blue rock, and a dark that only a ping lights.</p>
+  <div class="shots">
+    <figure><img src="pictures/things.png" width="800" height="642" alt="A lit stretch of trench with a wreck, a jellyfish, a mine, an eel and an air vent"><figcaption>The first thousand fathoms are lit. Mines and eels cost air. Vents give it back.</figcaption></figure>
+    <figure><img src="pictures/dark.png" width="800" height="642" alt="Black water with the submarine, a faint vent and a jellyfish lighting the rock beside it"><figcaption>Then the dark. The rock is still there, and so is everything in it.</figcaption></figure>
+    <figure><img src="pictures/ping.png" width="800" height="642" alt="Bands of lit rock above and below the submarine, and a mine the ping has shown"><figcaption>Fire sends a ping. Its light runs out along the trench and fades.</figcaption></figure>
+    <figure><img src="pictures/floor.png" width="800" height="642" alt="The submarine at rest on a flat grey floor beside a hatch, at 6000 fathoms"><figcaption>Six thousand fathoms down: the floor, and the hatch.</figcaption></figure>
+  </div>
+  <ul class="facts">
+    <li><b>One meter</b>Air. Time drains it, a ping costs a little, a mine or an eel costs a third of a tank. There are no lives and no score.</li>
+    <li><b>Solid rock</b>The walls stop you and cost nothing. Rest on a ledge in the dark and the only thing you lose is time, which is air.</li>
+    <li><b>Play it by ear</b>A mine ticks, an eel throbs, rock knocks. Low sounds are on your left and high ones on your right.</li>
+    <li><b>4,096 bytes</b>1,200 rows of trench from a 16-bit counter. No extra chips, 128 bytes of memory. It runs on a real 2600.</li>
+  </ul>
+</section>
+
+<section id="download">
+  <h2>Download</h2>
+  <p>The cartridge file runs in any 2600 emulator, such as Stella, or on a real console through a flash cartridge. This is a test build: it is finished and playable, and it has not yet been released.</p>
+  <div class="buttons">
+    <a class="btn primary" href="soundings.bin" download>Cartridge file <small>soundings.bin · 4 KB</small></a>
+    <a class="btn" href="manual.html">Manual</a>
+    <a class="btn" href="https://github.com/retroverse-studios/deep-six/tree/main/games/01-soundings">Source <small>MIT</small></a>
+  </div>
+  <p class="keys">In Stella: <kbd>Space</kbd> starts a dive and sends a ping, the arrow keys steer and set the speed, <kbd>F1</kbd> is SELECT and <kbd>F2</kbd> is RESET.</p>
+</section>
+
+<section id="series">
+  <h2>Where it fits in The Deep Six</h2>
+  <p>Soundings is the first of six games that tell one journey, down through the world and out the far side. You do not need the others to play it. Play them all in number order and the story runs straight through.</p>
+  <ol class="fits">
+    <li class="here" aria-current="true"><span class="no">1</span><b>Soundings</b><span>The sea · down</span><em>You are here</em></li>
+    <li><span class="no">2</span><b>Downclimb</b><span>The shaft · down and back</span></li>
+    <li><span class="no">3</span><b>Undercut</b><span>The rock · down</span></li>
+    <li><span class="no">4</span><b><a href="../piton/">Piton</a></b><span>The Hollow · round</span></li>
+    <li><span class="no">5</span><b>Rail Ghost</b><span>The mine · out</span></li>
+    <li><span class="no">6</span><b>Cloudbase</b><span>The sky · up</span></li>
+  </ol>
+  <ul class="facts">
+    <li><b>Before Soundings</b>Nothing. The journey starts here, on the surface, with an echo that should not exist.</li>
+    <li><b>After Soundings</b>The hatch you reach to finish opens on a dry shaft. Downclimb begins on its first ledge.</li>
+  </ul>
+  <div class="buttons">
+    <a class="btn" href="../">See the whole series</a>
+  </div>
+</section>
+
+</main>
+
+<footer><div class="wrap">
+  <p>The story, the series and the game concepts are Michael Borck's. The code, the sound and the test tools were developed with the help of generative AI models, working under his direction. He reviewed, edited and approved all of it.</p>
+  <p>The box painting was made with a generative image model from a description he approved. Code under the MIT licence. Manual, story, text and paintings © Michael Borck, CC BY-NC 4.0. The browser player is <a href="https://github.com/6502ts/6502.ts">6502.ts</a> by Christian Speckner, MIT licence. Atari and Atari 2600 are trademarks of Atari Interactive, Inc. This is an independent project, not made or endorsed by Atari.</p>
+  <p><a href="https://retroverse.studio">RetroVerse Studios</a></p>
+</div></footer>
+
+<script src="../player/player.js"></script>
+<script>
+(function () {
+  var screen = document.getElementById('screen');
+  var cover = document.getElementById('cover');
+  var power = document.getElementById('power');
+  var status = document.getElementById('status');
+  var reset = document.getElementById('reset');
+  var select = document.getElementById('select');
+  var diff = document.getElementById('diff');
+  if (!window.DeepSixPlayer) {            // the player's script did not arrive
+    power.disabled = true;
+    status.textContent = 'The player did not load. Reload the page to try again.';
+    return;
+  }
+  var player = window.DeepSixPlayer.mount({
+    canvas: document.getElementById('tv'),
+    rom: 'soundings.bin',
+    worker: '../player/worker.js',
+    keys: screen
+  });
+
+  power.addEventListener('click', function () {
+    power.disabled = true;
+    status.textContent = 'Loading...';
+    player.start().then(function () {
+      cover.hidden = true;
+      [reset, select, diff].forEach(function (b) { b.disabled = false; });
+      screen.focus();
+    }).catch(function (e) {
+      power.disabled = false;
+      status.textContent = 'The emulator could not start: ' + e.message;
+    });
+  });
+
+  // RESET and SELECT are held while the button is down, as on the console,
+  // and for a tenth of a second at least: the game reads them once a frame,
+  // and a quick click could fall between two reads.
+  function hold(button, set) {
+    var since = 0, isDown = false;
+    function down(e) { e.preventDefault(); if (!isDown) { isDown = true; since = Date.now(); set(true); } }
+    function up() {
+      if (!isDown) return;
+      isDown = false;
+      setTimeout(function () { set(false); }, Math.max(0, 100 - (Date.now() - since)));
+      screen.focus();
+    }
+    button.addEventListener('pointerdown', down);
+    button.addEventListener('pointerup', up);
+    button.addEventListener('pointerleave', up);
+    button.addEventListener('keydown', function (e) { if (e.key === ' ' || e.key === 'Enter') down(e); });
+    button.addEventListener('keyup', function (e) { if (e.key === ' ' || e.key === 'Enter') up(); });
+  }
+  hold(reset, player.reset);
+  hold(select, player.select);
+
+  diff.addEventListener('click', function () {
+    var a = diff.getAttribute('aria-pressed') !== 'true';
+    diff.setAttribute('aria-pressed', String(a));
+    diff.textContent = 'LEFT DIFFICULTY: ' + (a ? 'A' : 'B');
+    player.leftDifficulty(a);
+    screen.focus();
+  });
+
+  // Keep the arrow keys and Space for the game while the screen has focus.
+  screen.addEventListener('keydown', function (e) {
+    if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', ' '].indexOf(e.key) >= 0) e.preventDefault();
+  });
+  screen.addEventListener('click', function () { screen.focus(); });
+  window.addEventListener('resize', function () { player.resize(); });
+})();
+</script>
+</body>
+</html>

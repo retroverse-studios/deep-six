@@ -23,6 +23,7 @@ HUB = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(HUB)
 
 GAMES = {                       # site folder: (game folder, cartridge, title)
+    "soundings": ("games/01-soundings", "build/soundings.bin", "Soundings"),
     "piton": ("games/04-piton", "build/piton.bin", "Piton"),
 }
 
