@@ -484,9 +484,26 @@ The author liked the forward throw in the air and asked how to make it consisten
    - The six cartridges stay independent. A 2600 runs one cartridge at a time, so nothing on the console can pass from one game to the next. What joins them is the story in the manuals, the figure, the ping, and the web hub in the series bible: a map page where choosing a place loads that game in a browser emulator. The hub is not built. The carry between carts stays on hold under decision 3.
    - The first chamber, waiting, is the title screen. A logo does not fit.
 
+## 31. Licences, Piton's manual, and the site
+
+**Status:** Decided by the author, 2026-11-29. The manual and the site are built. Nothing is published: the repository is not on GitHub yet.
+
+1. **Licences.** Code, tools and cartridge files are MIT. Manuals, story, other written text and the manuals' pictures are CC BY-NC 4.0, the author's choice. Stella's Evolution used CC BY-NC-SA, which also makes anyone who changes the text share their version under the same terms. `LICENSE` and `LICENSE-DOCS` are at the top of the repository. Open item 1 is settled.
+2. **The order of play.** The games are numbered in story order, and each stands alone. The series page says both: play in order for the whole trip, or start anywhere. The author asked for exactly that.
+3. **Piton's manual** is `games/04-piton/MANUAL.md`. Its story page is drafted from the series bible and marked in the source as the author's to rewrite. The section that follows it, "past this point", has the map.
+   - Its screens are gate 6's approved pictures, which Gopher2600 drew from the ROM, scaled 5 across and 3 down. Gate 6 fails if the cartridge stops drawing them.
+   - Its two maps, 64 chambers each way, are drawn from the physics model's rooms. Gate 8 compares the model's roof and floor with the ROM's on every frame. `tools/manual_pictures.py`, `make manual`.
+4. **One site, in `hub/`, inside this repository,** as decision 2 planned, not a separate repository. The author asked about a separate one. Keeping it here means the site builds from the same manuals and ROMs and no copy can fall out of step. It has the series page with the six in order and a map of the trip, and Piton's page, which links back.
+5. **Piton's page plays the game in the browser.** The player is 6502.ts's Stellerator (MIT), as Cartwright uses, built into two static scripts in `hub/player`. RESET, SELECT and the left difficulty switch are buttons. Each switch is held for at least a tenth of a second, because the game reads switches once a frame and a quick click was missed in the first test. Checked in headless Chrome: Space starts a run, a throw holds, SELECT moves to game 2 at 7:00. The page has no sideways scroll at phone width. The page also offers the cartridge file, the manual, and a link to the source.
+6. **Not done, for the author.**
+   - The source links point at `github.com/retroverse-studios/deep-six`, which does not exist yet.
+   - The site is not deployed. The Retroverse pattern would put it on GitHub Pages under a subdomain.
+   - The story page of the manual is still the draft.
+   - The cartridge file on the page is a test build, and the page says so.
+
 ## Open
 
-1. **Licence.** MIT for code and CC BY-NC-SA for story and manuals, as in Stella's Evolution, or something else?
+1. **Licence.** Settled by decision 31: MIT for code, CC BY-NC 4.0 for text.
 2. **The ending.** Settled by decision 18. What is above the cloud is still open.
 3. **Cartridges.** Physical carts or downloads only? Ask AtariAge whether they will carry AI-assisted games before planning any.
 4. **PAL.** No PAL build in version 1. Is one wanted later?

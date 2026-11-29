@@ -10,9 +10,13 @@ build/
 
 # Release ROMs are distributed, not build outputs
 !downloads/*.bin
+!hub/*/*.bin
 
 # Python tool caches
 __pycache__/
 
 # Emulator built locally by shared/tools/get-gopher2600.sh
 .tools/
+
+# The browser player's build tools (hub/player is the built, committed output)
+node_modules/

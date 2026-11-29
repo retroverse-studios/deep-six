@@ -71,6 +71,13 @@ build/proof.json: tools/piton_model.py tools/prove_rooms.py
 gate8: $(ROM) build/proof.json
 	$(PY) tools/gate8.py $(ROM) $(SYM)
 
+# The manual's pictures (manual/pictures): gate 6's approved frames, drawn
+# by the ROM, and the map of the Hollow from the model. Then the site's copy
+# of the manual, the pictures and the ROM (hub/build.py).
+manual: $(ROM)
+	$(PY) tools/manual_pictures.py manual/pictures
+	$(PY) ../../hub/build.py
+
 # M2: the physics model's pictures and numbers, for the author (build/model).
 model:
 	$(PY) tools/model_report.py build/model
@@ -83,4 +90,4 @@ run: $(ROM)
 clean:
 	rm -rf build
 
-.PHONY: all gates proof gate8 quick selftest pictures sweep model run clean
+.PHONY: all gates proof gate8 quick selftest pictures sweep model manual run clean

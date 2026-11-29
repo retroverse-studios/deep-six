@@ -41,7 +41,9 @@ games/
   06-cloudbase/SPEC.md
 ```
 
-`shared/` holds the engine library and, in `shared/tools`, the test tools. Still to be created: `hub/` for the web site. Each game folder will grow `src/`, `tools/`, `manual/` and a `Makefile`, the same shape as `stellas-evolution/games/01-stella-was-alone`.
+`shared/` holds the engine library and, in `shared/tools`, the test tools. Each game folder grows `src/`, `tools/`, `manual/`, a `MANUAL.md` and a `Makefile`, the same shape as `stellas-evolution/games/01-stella-was-alone`.
+
+`hub/` is the web site: the series page, a page for each released game with a player that runs the cartridge in the browser, the manuals and the cartridge files. `hub/build.py` makes its manual pages from each game's `MANUAL.md` and copies in the pictures and the ROM. In a game's folder, `make manual` draws the pictures and runs it. `hub/player` is the 6502.ts emulator, built from `hub/player-src` with `npm install && npm run build`. The site is static: serve `hub/` as it is.
 
 ## Reading order
 
@@ -66,4 +68,4 @@ Programs written for this project check every build. They count the cycles of ev
 
 ## Licence
 
-Not decided. Stella's Evolution uses MIT for engine code and CC BY-NC-SA 4.0 for story and manuals. See the open items in `docs/decisions.md`.
+Code, tools and cartridge files: MIT, in `LICENSE`. Manuals, story and other written text, and the manuals' pictures: CC BY-NC 4.0, in `LICENSE-DOCS`. Decision 31.

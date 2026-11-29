@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Piton · The Deep Six</title>
+<meta name="description" content="Piton, game 4 of The Deep Six: cross a ring of 255 chambers on a rope, with no jump button. A 4K Atari 2600 game. Play it in the browser or download the cartridge.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 16 16%27%3E%3Crect width=%2716%27 height=%2716%27 fill=%27%2308080c%27/%3E%3Ccircle cx=%278%27 cy=%278%27 r=%275%27 fill=%27none%27 stroke=%27%232424c8%27 stroke-width=%272%27/%3E%3Ccircle cx=%2713%27 cy=%278%27 r=%272%27 fill=%27%23fcfc54%27/%3E%3C/svg%3E">
+<link rel="stylesheet" href="../assets/site.css">
+</head>
+<body>
+
+<header class="bar"><div class="wrap">
+  <a class="brand" href="../">The Deep Six</a>
+  <nav>
+    <a href="#play" aria-current="page">Play</a>
+    <a href="manual.html">Manual</a>
+    <a href="#download">Download</a>
+  </nav>
+</div></header>
+
+<main class="wrap">
+
+<section class="hero">
+  <div>
+    <p class="over">The Deep Six · Game 4 of 6 · The Hollow</p>
+    <h1>Piton</h1>
+    <p class="lede">You are hanging from the roof of the Hollow. There is no ground to jump from, and you have a rope.</p>
+    <p>Throw a piton into the rock, swing, and let go at the right moment. Cross a ring of 255 chambers around the centre of the world, following an echo, before the clock runs out.</p>
+    <div class="buttons">
+      <a class="btn primary" href="#play">Play in the browser</a>
+      <a class="btn" href="manual.html">Read the manual</a>
+      <a class="btn" href="#download">Download</a>
+    </div>
+  </div>
+  <img class="shot" src="pictures/swing.png" width="800" height="642" alt="The climber in yellow hanging from an orange rope in a blue cave, below grey and brown rock">
+</section>
+
+<section id="play">
+  <h2>Play</h2>
+  <div class="player">
+    <div class="screen" id="screen" tabindex="0" aria-label="The game screen. Click it, then use the arrow keys and Space.">
+      <canvas id="tv"></canvas>
+      <div class="cover" id="cover">
+        <button class="btn primary" id="power" type="button">Switch on</button>
+        <span class="keys" id="status">Sound on. The game runs in a 2600 emulator in your browser.</span>
+      </div>
+    </div>
+    <div class="switches" role="group" aria-label="Console switches">
+      <button class="btn" id="reset" type="button" disabled>RESET</button>
+      <button class="btn" id="select" type="button" disabled>SELECT</button>
+      <button class="btn" id="diff" type="button" aria-pressed="false" disabled>LEFT DIFFICULTY: B</button>
+    </div>
+    <p class="keys">Arrow keys move. <kbd>Space</kbd> is fire, and starts a game. SELECT picks game 1 to 4, and the left difficulty at A puts the echo twice as far away. A gamepad works too.</p>
+  </div>
+</section>
+
+<section>
+  <h2>How it plays</h2>
+  <div class="shots">
+    <figure><img src="pictures/tied.png" width="800" height="642" alt="The climber on the ledge, tied to the roof by an orange rope"><figcaption>Fire throws the piton straight up. Grey rock holds.</figcaption></figure>
+    <figure><img src="pictures/swing.png" width="800" height="642" alt="The climber swinging on the rope"><figcaption>Swing, let go, and throw again while you are high.</figcaption></figure>
+    <figure><img src="pictures/hazards.png" width="800" height="642" alt="A chamber with a bat and a drip"><figcaption>Bats knock you off the rope. Drips and loose rock cost a life.</figcaption></figure>
+    <figure><img src="pictures/echo.png" width="800" height="642" alt="A rail end hanging from the roof"><figcaption>Follow the ping to the rail end that hangs from the roof.</figcaption></figure>
+  </div>
+  <ul class="facts">
+    <li><b>A real pendulum</b>Pump it with the stick, climb to swing faster, slide down to slow it. Momentum carries from one chamber to the next.</li>
+    <li><b>255 chambers from one byte</b>The Hollow is the same every game, so it can be learned. The manual has the map.</li>
+    <li><b>Every chamber proved</b>A program crosses each of the 255 chambers both ways on the game's physics before every build.</li>
+    <li><b>4,096 bytes</b>No extra chips, no bank switching, 128 bytes of memory. It runs on a real 2600.</li>
+  </ul>
+</section>
+
+<section id="download">
+  <h2>Download</h2>
+  <p>The cartridge file runs in any 2600 emulator, such as Stella, or on a real console through a flash cartridge. This is a test build: it is finished and playable, and it has not yet been released.</p>
+  <div class="buttons">
+    <a class="btn primary" href="piton.bin" download>Cartridge file <small>piton.bin · 4 KB</small></a>
+    <a class="btn" href="manual.html">Manual</a>
+    <a class="btn" href="https://github.com/retroverse-studios/deep-six/tree/main/games/04-piton">Source <small>MIT</small></a>
+  </div>
+  <p class="keys">In Stella: <kbd>Space</kbd> is fire and starts a game, the arrow keys move, <kbd>F1</kbd> is SELECT and <kbd>F2</kbd> is RESET.</p>
+</section>
+
+<section>
+  <h2>Where it fits</h2>
+  <p>Piton is the fourth of six games that make one trip through the world. The first three take you down through the sea and the rock. Piton goes round the centre. The last two take you out the far side and up into the sky. <a href="../">See the series</a>.</p>
+</section>
+
+</main>
+
+<footer><div class="wrap">
+  <p>The story, the series and the game concepts are Michael Borck's. The code, the physics and the test tools were developed with the help of generative AI models, working under his direction. He reviewed, edited and approved all of it.</p>
+  <p>Code under the MIT licence. Manual, story and text © Michael Borck, CC BY-NC 4.0. The browser player is <a href="https://github.com/6502ts/6502.ts">6502.ts</a> by Christian Speckner, MIT licence. Atari and Atari 2600 are trademarks of Atari Interactive, Inc. This is an independent project, not made or endorsed by Atari.</p>
+  <p><a href="https://retroverse.studio">RetroVerse Studios</a></p>
+</div></footer>
+
+<script src="../player/player.js"></script>
+<script>
+(function () {
+  var screen = document.getElementById('screen');
+  var cover = document.getElementById('cover');
+  var power = document.getElementById('power');
+  var status = document.getElementById('status');
+  var reset = document.getElementById('reset');
+  var select = document.getElementById('select');
+  var diff = document.getElementById('diff');
+  var player = window.DeepSixPlayer.mount({
+    canvas: document.getElementById('tv'),
+    rom: 'piton.bin',
+    worker: '../player/worker.js',
+    keys: screen
+  });
+
+  power.addEventListener('click', function () {
+    power.disabled = true;
+    status.textContent = 'Loading...';
+    player.start().then(function () {
+      cover.hidden = true;
+      [reset, select, diff].forEach(function (b) { b.disabled = false; });
+      screen.focus();
+    }).catch(function (e) {
+      power.disabled = false;
+      status.textContent = 'The emulator could not start: ' + e.message;
+    });
+  });
+
+  // RESET and SELECT are held while the button is down, as on the console,
+  // and for a tenth of a second at least: the game reads them once a frame,
+  // and a quick click could fall between two reads.
+  function hold(button, set) {
+    var since = 0, isDown = false;
+    function down(e) { e.preventDefault(); if (!isDown) { isDown = true; since = Date.now(); set(true); } }
+    function up() {
+      if (!isDown) return;
+      isDown = false;
+      setTimeout(function () { set(false); }, Math.max(0, 100 - (Date.now() - since)));
+      screen.focus();
+    }
+    button.addEventListener('pointerdown', down);
+    button.addEventListener('pointerup', up);
+    button.addEventListener('pointerleave', up);
+    button.addEventListener('keydown', function (e) { if (e.key === ' ' || e.key === 'Enter') down(e); });
+    button.addEventListener('keyup', function (e) { if (e.key === ' ' || e.key === 'Enter') up(); });
+  }
+  hold(reset, player.reset);
+  hold(select, player.select);
+
+  diff.addEventListener('click', function () {
+    var a = diff.getAttribute('aria-pressed') !== 'true';
+    diff.setAttribute('aria-pressed', String(a));
+    diff.textContent = 'LEFT DIFFICULTY: ' + (a ? 'A' : 'B');
+    player.leftDifficulty(a);
+    screen.focus();
+  });
+
+  // Keep the arrow keys and Space for the game while the screen has focus.
+  screen.addEventListener('keydown', function (e) {
+    if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', ' '].indexOf(e.key) >= 0) e.preventDefault();
+  });
+  screen.addEventListener('click', function () { screen.focus(); });
+  window.addEventListener('resize', function () { player.resize(); });
+})();
+</script>
+</body>
+</html>
