@@ -556,6 +556,15 @@ The spike is a test cartridge with no game in it: `games/03-undercut`. It had to
 10. **Not settled by the spike.** A real console. The store on cycle 48 has been checked in two emulators and not on hardware. Gate 9 for Undercut should come early, on the spike itself, before the game is built on it.
 11. **Next, by the handoff brief:** Soundings, the first Band game. Undercut in full comes last, when the tools are most mature.
 
+## 36. The site's addresses
+
+**Status:** Set up on 2026-11-29, after the author added the names in Cloudflare.
+
+1. The site is at `https://deep-six.retroverse.studio/`. It is the custom domain of this repository's Pages site, set in the repository's settings, with no CNAME file, as the other Retroverse apps do it. The old `retroverse-studios.github.io/deep-six` address forwards to it.
+2. Piton's page is `deep-six.retroverse.studio/piton/`. The author also wanted `piton.retroverse.studio`. One Pages site can have one custom domain and Piton has no repository of its own, so a small public repository, `retroverse-studios/piton`, holds one page that forwards that name to Piton's page. Each later game can have the same.
+3. Waiting on the author: the DNS record was made as `pitcon`, not `piton`. Until it is renamed, `piton.retroverse.studio` does not resolve. The `pitcon` record points at GitHub with no site behind it, and should be removed so that nobody else can claim it.
+4. HTTPS on a new custom domain waits for GitHub to issue a certificate. "Enforce HTTPS" is to be switched on once it has.
+
 ## Open
 
 1. **Licence.** Settled by decision 31: MIT for code, CC BY-NC 4.0 for text.
