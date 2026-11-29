@@ -25,6 +25,7 @@ Rand16
         rts
         ENDIF
 
+        IFCONST roomSeed        ; and these only for a game with a room byte
         SUBROUTINE
 NextRoom
         lda roomSeed
@@ -45,3 +46,4 @@ PrevRoom
         rol                     ; shift back, C into bit 0
         sta roomSeed
         rts
+        ENDIF

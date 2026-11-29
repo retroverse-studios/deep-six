@@ -537,6 +537,24 @@ The author liked the forward throw in the air and asked how to make it consisten
 3. Every later game's manual and page should carry the same section. It is part of the pattern now.
 4. Piton's page now says so if the player's script fails to load. One load in a local test had failed silently.
 
+## 35. Undercut's kernel spike: go
+
+**Status:** Built by the implementer, 2026-11-29, as the next step in the handoff brief's order of work. The author said to start it. Nothing here is a thing the player decides, except the scroll's hitch in point 6.
+
+The spike is a test cartridge with no game in it: `games/03-undercut`. It had to show that the Grid kernel can be built at all, before any of Undercut is. It can.
+
+1. **The spec's playfield mode was wrong.** It said repeat mode with PF0 as the wall on each side. In repeat mode PF0 is drawn again at the start of the right half, so the wall would have stood in the middle of the shaft. The kernel uses reflect mode, which puts PF0 at both edges and needs the right half's PF2 store to end on cycle 48 exactly. B3/S23, a sibling project, had found that this works. The engine spec said reflect mode could not do it and is corrected.
+2. **The line, as built.** Left PF1 at cycle 7, the shade at 14, the digger at 22, left PF2 at 29, the row's thing for the next line at 37, right PF2 at 48, right PF1 at 55, and the line ends at 65 of 76. Eleven cycles are spare and four more are padding.
+3. **The seam, as built.** A row's last body line has its own code and looks up where the next row's thing goes. The answer stays in the A register across the line's end, so it needs no RAM. Seam line 1 places player 1. Seam line 2 moves it and loads the row's shapes and colour.
+4. **The bottom row has its own copy of the body line.** It stops part of the way down the row. One loop for both needed a byte of RAM and nine cycles the seam did not have, and the first design ran a cycle over. The copy is 40 bytes of ROM, which this game has to spare.
+5. **The shaft is 176 lines and always shows twelve rows:** part of the top one, ten whole, part of the bottom one. A black line above it sets up and three below it clear down for the strip, which is at the bottom as in Piton.
+6. **The scroll has a hitch.** The spec has it skip the two seam positions, so one step in every 14 moves the picture 3 lines. It shows in the spike. Two more ways into the kernel would remove it. It is a question for the author when the creep can be played.
+7. **RAM: 13 bytes free, where the spec's map said 20.** The kernel needs 5 bytes, one fewer than planned. Text48 needs 14, and with the strip at the bottom only the logic's 3 temporaries can share them. The map had counted 3. A strip at the top would let the kernel's 5 share them as well, for 18 free. The spec's own fallback, packing the dirt to two bytes a row, is still there and returns 24.
+8. **Checked.** Gates 1 to 5 pass at full length: all 102,371 frames are 262 lines, and all 144,752,594 kernel writes land in their windows. Gate 6 has three approved pictures: power-on, the four edges with no scroll, and the picture scrolled 13 lines. `tools/grid_sweep.py` has Gopher2600 draw random grids, with a thing of any kind in any column, the digger in any cell and any scroll, and compares all 28,160 pixels of each with what the RAM and the ROM's own tables say: every pixel right in the first 40 grids. The 200-grid run, which must cover every scroll, column, row and kind, was still going at this commit (SWEEP-PENDING). Four kernels broken on purpose each fail the sweep: the right PF2 a cycle early, player 1 a line late, one column a pixel out, the bottom row a line long. A second emulator, 6502.ts, draws the same frame as Gopher2600 with none of 28,160 pixels different in lit or dark. Piton's pictures and the shared selftest are being run again, for the two shared files changed.
+9. **Shared code.** `rand.inc` now leaves out the room-byte routines for a game that has no room byte. Piton's ROM is the same, byte for byte. `scenes.py` can poke a byte after a label, as in `{rowThing+11}`. The spike holds its picture still while SELECT is held: Gopher2600 stops for a new frame part of the way through vertical blank, so a scene that sets RAM needs a frame in which nothing moves.
+10. **Not settled by the spike.** A real console. The store on cycle 48 has been checked in two emulators and not on hardware. Gate 9 for Undercut should come early, on the spike itself, before the game is built on it.
+11. **Next, by the handoff brief:** Soundings, the first Band game. Undercut in full comes last, when the tools are most mature.
+
 ## Open
 
 1. **Licence.** Settled by decision 31: MIT for code, CC BY-NC 4.0 for text.

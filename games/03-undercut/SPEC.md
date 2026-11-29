@@ -14,7 +14,7 @@ Undercut is not Boulder Dash and must not look like it. No Rockford, no butterfl
 
 The claim to earn: falling-rock digging in a scrolling world that remembers every hole, in 4,096 bytes and 128 bytes of RAM.
 
-**Before anything else is built, the kernel must pass the spike in section 11.** If it fails, stop and report.
+**Before anything else is built, the kernel must pass the spike in section 11.** If it fails, stop and report. It passed on 2026-11-29: section 11 has the result.
 
 ## 2. Play
 
@@ -58,8 +58,12 @@ The game number sets lives to two plus the game number. Left difficulty switch a
 
 | Lines | Use |
 |---|---|
+| 1 | Set-up, black |
+| 176 | The shaft: always twelve rows, the top and bottom ones in part |
+| 3 | Black |
 | 12 | Status strip: four digits of depth, lives as pips |
-| 180 | The shaft |
+
+As built in the spike, with the strip at the bottom as in Piton. Section 7 says what a strip at the top would give back.
 
 A row is 16 scanlines: 2 seam lines and 14 body lines. A cell is 8 pixels wide. The shaft is 128 pixels wide with a 16-pixel wall each side, drawn by PF0.
 
@@ -67,7 +71,7 @@ The dirt is shaded line by line inside each row, lighter at the top and darker a
 
 ## 4. Kernel plan
 
-The Grid kernel. One-line, repeat mode, PF0 solid on both sides.
+The Grid kernel. One-line, reflect mode, PF0 solid on both sides. This spec first said repeat mode, which cannot work: in repeat mode PF0 is drawn again in the middle of the screen. The sections below are as built in the spike, `src/kernel.inc`.
 
 | Object | Use |
 |---|---|
@@ -77,36 +81,52 @@ The Grid kernel. One-line, repeat mode, PF0 solid on both sides.
 
 Missiles and ball are unused in version 1.
 
+### The playfield
+
+| Pixels | 0 to 15 | 16 to 47 | 48 to 79 | 80 to 111 | 112 to 143 | 144 to 159 |
+|---|---|---|---|---|---|---|
+| Register | PF0 | PF1 | PF2 | PF2 | PF1 | PF0 |
+| RAM | wall | `dirtA` | `dirtB` | `dirtC` | `dirtD` | wall |
+| Bits, left to right | | 7 to 0 | 0 to 7 | 7 to 0 | 0 to 7 | |
+
 ### Body line
 
-X holds the row and Y the line within the row, counting down. `VDELP1` is set, so a GRP1 store late in one line takes effect when GRP0 is stored at the start of the next.
+X holds the row and Y the line within the row, 14 down to 1. `VDELP1` is set, so a GRP1 store shows when GRP0 is next stored. Player 1's shape pointer is one byte early, so the store made on a line is the next line's picture.
 
 | Step | Lands at cycle | Must land |
 |---|---|---|
 | PF1, left half | 7 | by 27 |
 | COLUPF, this line's shade | 14 | by 22 |
-| GRP0, which also releases GRP1 | 22 | by 27, because nothing is drawn left of pixel 16 |
+| GRP0, which also lets GRP1 through | 22 | by 27, because nothing is drawn left of pixel 16 |
 | PF2, left half | 29 | by 37 |
-| PF1, right half | 40 | 40 to 53 |
-| PF2, right half | 51 | 51 to 64 |
-| GRP1 for the next line | 61 | any time before the next GRP0 store |
-| Loop and `WSYNC` | about 70 | by 76 |
+| GRP1 for the next line | 37 | any time |
+| PF2, right half | 48 | 48 exactly |
+| PF1, right half | 55 | 40 to 59 |
+| Loop and `WSYNC` | 65 | by 76 |
 
-There are about six cycles to spare. Two of the steps need padding to reach their window. The spike measures all of this.
+Eleven cycles are spare, and four more are padding before the right PF2.
 
-### Seam lines
+### A row's last line, and the seam
 
-Every shape's bottom row is blank, so both sprites are already empty when a seam begins.
+Every shape's bottom row is blank, so both players are empty when a seam begins.
 
-- **Last body line of a row.** After the right-half PF2 store there is time to advance X, read the next row's thing, and look up its packed position byte from a 16-entry table. Keep it in one scratch byte.
-- **Seam line 1.** Set COLUPF to black. Write the fine shift to `HMP1`, run the delay loop, strobe `RESP1`. The strobe can land as early as cycle 23, which reaches the leftmost cell.
+- **The last body line, Y = 1.** Its own code. After its playfield stores it advances X, reads the next row's thing and looks up that column's packed position byte, which stays in A across the `WSYNC`. No RAM is needed for it.
+- **Seam line 1.** Write the byte to `HMP1`, set COLUPF to black, count its low four bits down in a 5-cycle loop and strobe `RESP1`. The strobe lands at cycle 19 plus 5 a count, counts 1 to 9 for the 16 columns.
 - **Seam line 2.** Strobe `HMOVE`. The comb it leaves is black on black. Load player 1's shape pointer and colour from the thing's kind. Point player 0 at the digger's shape if this is the digger's row, and at a blank otherwise. Store the first GRP1 value for the row.
 
 ### Scrolling by the line
 
-The picture scrolls one scanline at a time. The top row and the bottom row are both partly shown, so no row pops in whole. The top row starts with Y part-way down. The bottom row ends early. One way to end it early is to compare Y with an end value on every line in place of the plain count-down, which costs three cycles a line. The spike decides whether that fits or whether the body loop is written out twice.
+`scroll` is 0 to 13: the body lines of the top row that have scrolled away. The shaft is always 176 lines and always shows twelve rows:
 
-The scroll offset skips the two seam positions, so a row is never cut inside its seam.
+| Row | What shows |
+|---|---|
+| 0 | Its last 14 less `scroll` body lines. Its thing is placed in vertical blank |
+| 1 to 10 | Whole: seam and body |
+| 11 | Its seam and its first `scroll` body lines |
+
+The bottom row has its own copy of the body line, which stops when Y reaches the top row's line count. One loop for both would need a byte of RAM and nine cycles in a seam that does not have them. The copy costs 40 bytes of ROM.
+
+The scroll skips the two seam positions, so a row is never cut inside its seam. That means one step in every 14 moves the picture 3 lines and the others move it 1. It can be seen as a small hitch in the spike. Two more entry points into the kernel would remove it, and that is a question for the author once the creep can be played.
 
 ### More than one thing in a row
 
@@ -176,13 +196,17 @@ RAM is the tight resource in this game.
 | Row things | 12 | One per row |
 | Movers | 9 | One grub and two fallers, 3 bytes each: row and fall distance, thing byte, the resident it displaced |
 | Timers | 2 | Boulder tick, grub tick |
-| Kernel scratch | 6 | Two shape pointers, position byte, end line |
-| Text48 | 3 | The pointer bytes that cannot overlap scratch |
+| Kernel scratch | 5 | Two shape pointers, and the top row's line count. The spike needed no position byte and no end line |
+| Text48 | 14 | Twelve pointer bytes, a line counter and a temporary. The 3 shared temporaries below live inside them |
 | Sound | 3 | Effect index, effect timer, pattern step |
-| Scratch | 3 | Shared temporaries |
-| **Total** | **102** | |
+| Scratch | 0 | Inside Text48's bytes: they are free in overscan, when the logic runs |
+| **Total** | **109** | |
 | Stack | 6 | |
-| **Free** | **20** | |
+| **Free** | **13** | |
+
+This map first had 20 bytes free. It counted 3 bytes for Text48, taking the rest to overlap the kernel's scratch. With the strip at the bottom they cannot: the strip's pointers are made in vertical blank and used after the shaft is drawn, so they are live right through it. Only the logic's temporaries can share them.
+
+A strip at the top would let the kernel's 5 bytes share them too, for 18 free. It needs the four black lines between strip and shaft to place both players again, and the shaft has exactly four to give. It is not built.
 
 If 20 bytes turns out to be too few, the dirt can be packed to two bytes per row, one bit per cell, and doubled to playfield bits by a 16-entry table during a third seam line. That returns 24 bytes and costs one scanline per row and about 50 bytes of ROM.
 
@@ -243,6 +267,21 @@ It passes when:
 - RAM use matches section 7.
 
 The report from the spike says go or no-go, and if no-go, which of these could not be met.
+
+### The result: go
+
+Built on 2026-11-29 (decision 35). `make`, `make pictures` and `make sweep` in `games/03-undercut`.
+
+| It passes when | Result |
+|---|---|
+| Every frame is 262 lines | Yes. All 102,371 frames of the full-length gate run |
+| Gate 5 shows every playfield and sprite store inside its window on every line | Yes. All 144,752,594 kernel writes, the store on cycle 48 among them |
+| A screenshot from a full emulator shows no torn sprite and no stray playfield pixel at any of the 16 columns | Yes, and more than a screenshot. `tools/grid_sweep.py` has Gopher2600 draw random grids and compares all 28,160 pixels of each with what the RAM and the ROM's tables say should be there: every pixel right in the first 40 grids, and the 200-grid run, which covers every scroll and column, was still going at this commit (SWEEP-PENDING). Four kernels broken on purpose each fail it. A second emulator, 6502.ts, draws the same frame with no pixel different in lit or dark |
+| RAM use matches section 7 | No: 13 bytes free where the map said 20. The kernel needs a byte less than planned. Text48 needs 14 and can share only 3. Section 7 is corrected |
+
+What the spike changed in this spec: reflect mode in place of repeat mode, a second copy of the body line for the bottom row, a shaft of 176 lines, and the RAM map. What it leaves open: the hitch in the scroll, and a real console, where the store on cycle 48 has not been tried.
+
+The spike's kernel, its set-up and its tables take about 490 bytes, against 430 allowed with margin for the kernel and 170 for the tables and shapes.
 
 ## 12. Milestones
 

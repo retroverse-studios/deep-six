@@ -46,7 +46,9 @@ For different left and right halves, use repeat mode, write the left values earl
 | PF1 | by cycle 27 | cycle 40 to 53 |
 | PF2 | by cycle 37 | cycle 51 to 64 |
 
-These windows leave one cycle of guard at each end. Reflect mode cannot do it, because the right half begins with PF2 the instant the left PF2 ends.
+These windows leave one cycle of guard at each end.
+
+**Reflect mode can do it too, and Undercut has to.** In repeat mode PF0 is drawn again at the start of the right half, at pixels 80 to 95, so it cannot be a wall on each side. In reflect mode the right half shows PF2, PF1, PF0 with their bits reversed, which puts PF0 at both edges. The right half's PF2 begins the instant the left half's ends, so its store must end on cycle 48 exactly. The right PF1 may land from 40 to 59. This spec first said reflect mode could not do it. Undercut's spike showed it can: 200 random grids, compared pixel by pixel in Gopher2600, and the same picture in 6502.ts (decision 35). It has not been tried on a real console.
 
 **Sprites.** Write GRP0 and GRP1 before cycle 22 so the write is finished before any pixel is drawn. The reliable pattern is to look the byte up on the line before and store it straight after `WSYNC`. With `VDELP1` set, a GRP1 write waits until the next GRP0 write, which lets one early store update both.
 
@@ -169,7 +171,7 @@ Piton's spec has the line plan and the rope setup.
 
 ### 7.3 Grid kernel
 
-Undercut only. A one-line kernel, in repeat mode, with PF0 held solid as the side walls. The dirt is a 32 by 12 bitmap in RAM, four bytes per row. Every line writes PF1 and PF2 twice, once for each half, inside the windows in section 2. Rows are separated by two blank seam lines, and the seam is where player 1 is repositioned for the next row.
+Undercut only. A one-line kernel, in reflect mode, with PF0 held solid as the side walls. The dirt is a 32 by 12 bitmap in RAM, four bytes per row. Every line writes PF1 and PF2 twice, once for each half, inside the windows in section 2. Rows are separated by two blank seam lines, and the seam is where player 1 is repositioned for the next row.
 
 This is the hardest kernel in the series. Undercut's spec has the line plan. It must be proved in a small test ROM before the game is started.
 

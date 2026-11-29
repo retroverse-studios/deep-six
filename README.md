@@ -4,7 +4,7 @@ Six games for the Atari 2600. Each one is a plain 4K cartridge: 4,096 bytes of R
 
 **[The site](https://retroverse-studios.github.io/deep-six/)** has the story, and **[Piton](https://retroverse-studios.github.io/deep-six/piton/)** can be played there in the browser.
 
-**Status, 2026-11-29:** specs written for all six. Piton is the pilot, and its M0 to M6 are done: it plays from start to finish with sound, and gates 1 to 8 pass. What is left for it is M7: the author's play and tuning, the manual, and a test on real hardware. The other five are not started. See `games/04-piton/LEDGER.md`.
+**Status, 2026-11-29:** specs written for all six. Piton is the pilot, and its M0 to M6 are done: it plays from start to finish with sound, and gates 1 to 8 pass. What is left for it is M7: the author's play and tuning, the manual, and a test on real hardware. Undercut's kernel spike is built and passed (decision 35). The other four are not started. See `games/04-piton/LEDGER.md`.
 
 ## The six
 

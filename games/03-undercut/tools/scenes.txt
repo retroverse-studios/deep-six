@@ -1,0 +1,43 @@
+# Gate 6 scenes for Undercut's spike. See shared/tools/scenes.py.
+# {label} names a RAM address from the symbol file, for POKE, and {label+3}
+# the third byte after it. Gopher2600 stops for a new frame part of the
+# way through vertical blank, so a scene holds SELECT, which stops the
+# scroll, sets RAM, and steps two frames for a picture drawn wholly from it.
+
+# Power-on: twelve random rows, the digger at row 5 column 7, scrolling
+[s-start]
+BREAK FR 20
+RUN
+
+# The edges, with no scroll: the top row whole. The digger in the top left
+# cell, a boulder in the top right, a gem at the left of row 1, a grub at
+# the right of row 2, a boulder at the left of the bottom row, of which
+# only the seam shows
+[s-edges]
+BREAK FR 20
+RUN
+PANEL HOLD SELECT
+STEP FRAME
+POKE {scroll} $00
+POKE {digRow} $00
+POKE {digCol} $00
+POKE {rowThing} $1F
+POKE {rowThing+1} $50
+POKE {rowThing+2} $8F
+POKE {rowThing+11} $10
+STEP FRAME
+STEP FRAME
+
+# Scrolled 13 lines: one line of the top row, 13 of the bottom row. The
+# digger in the bottom right cell, a boulder in the bottom left
+[s-low]
+BREAK FR 20
+RUN
+PANEL HOLD SELECT
+STEP FRAME
+POKE {scroll} $0D
+POKE {digRow} $0B
+POKE {digCol} $0F
+POKE {rowThing+11} $10
+STEP FRAME
+STEP FRAME
