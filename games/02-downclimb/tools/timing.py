@@ -45,21 +45,22 @@ KERNELS = {
     "status strip": ("Text48", "Text48End", TEXT48),
 }
 
-STACK_RESERVED = 8          # four calls deep in the test: Logic, Random, its x, Rand16
+STACK_RESERVED = 8          # four calls deep: the black frame's BuildScreen, Floor, its raw floor, Hash
 
 WALK = [
-    (60, {}),
-    (120, {"stick": "R"}), (120, {"stick": "D"}), (200, {"stick": "L"}), (200, {"stick": "U"}),
-    (300, {"fire": True}),
-    (60, {"select": True}),
-    (2, {"reset": True}), (60, {}),
-    (300, {"stick": "DR", "fire": True}),
+    (30, {}),
+    (60, {"stick": "R"}), (2, {"stick": "R", "fire": True}), (40, {"stick": "R"}),
+    (200, {"stick": "R"}), (120, {"stick": "D"}), (200, {"stick": "L"}), (120, {"stick": "U"}),
+    (2, {"fire": True}), (30, {}),
+    (1, {"select": True}), (30, {}),
+    (400, {"stick": "DR"}), (300, {"stick": "DL"}),
     (60, {"left_a": True}), (60, {"right_a": True}), (60, {"bw": True}),
+    (2, {"reset": True, "left_a": True}), (400, {"stick": "R"}),
 ]
 
 
 def check_walk(run, say):
-    """The test cartridge: its first room, the stick, fire and RESET."""
+    """The first screen, walking, a jump, a doorway and the ladder under it."""
     sym = run.sym
 
     def ram(name, k=0):
@@ -68,27 +69,33 @@ def check_walk(run, say):
     r = run
     for _ in range(3):
         r.frame()
-    first = [ram("climbX"), ram("climbG")] + [ram("info", k) for k in range(5)] + [ram("kind", k) for k in range(4)]
-    say("power-on shows the cave's first screen", first == [64, 20, 242, 192, 192, 48, 0, 0, 1, 1, 5], f"{first}")
+    first = [ram(n) for n in ("gState", "lives", "ropes", "top", "shaft", "lvl", "climbX", "climbG")]
+    say("power-on starts a game under the hatch", first == [0, 3, 3, 0, 10, 0, 48, 20], f"{first}")
+    say("with the diggers' rope hanging to the first floor", ram("info") & 2 == 2 and ram("ropeX") == 51 and ram("ledge") == 5,
+        f"info ${ram('info'):02X}, rope at {ram('ropeX')}, the ceiling ${ram('ledge'):02X}")
     for _ in range(20):
         r.frame(stick="R")
-    for _ in range(10):
-        r.frame(stick="U")
-    say("the stick moves the climber", (ram("climbX"), ram("climbG")) == (84, 10), f"{ram('climbX')}, {ram('climbG')}")
-    for _ in range(200):
-        r.frame(stick="L")
-    for _ in range(100):
+    say("the stick walks him a pixel a frame", ram("climbX") == 68, f"x {ram('climbX')}")
+    r.frame(stick="R", fire=True)
+    top = 20
+    for _ in range(19):
+        r.frame(stick="R")
+        top = min(top, ram("climbG"))
+    say("fire jumps: 19 pixels across and 5 pairs up", (ram("climbX"), ram("climbG"), ram("mode"), top) == (87, 20, 0, 15),
+        f"x {ram('climbX')}, pair {ram('climbG')}, mode {ram('mode')}, as high as pair {top}")
+    for _ in range(128 - 87):                           # to the ladder down, at x 128
+        r.frame(stick="R")
+    for _ in range(60):
         r.frame(stick="D")
-    say("and stops him at the edges", (ram("climbX"), ram("climbG")) == (16, 87), f"{ram('climbX')}, {ram('climbG')}")
-    seen = set()
-    for _ in range(200):
-        r.frame(fire=True)
-        seen.add((ram("climbX"), ram("climbG"), ram("ledge")))
-        ok = 16 <= ram("climbX") <= 136 and 9 <= ram("climbG") <= 87 and all(ram("kind", k) < 6 for k in range(4)) \
-            and all(16 <= ram("objX", k) <= 136 for k in range(4)) and 16 <= ram("ropeX") <= 143 and ram("hazOff") < 16
-        if not ok:
-            break
-    say("fire makes a new room every frame, with everything in its range", ok and len(seen) > 190, f"{len(seen)} rooms")
+    say("down at a ladder climbs it to the next floor", (ram("lvl"), ram("climbG"), ram("mode")) == (1, 41, 0),
+        f"level {ram('lvl')}, pair {ram('climbG')}, mode {ram('mode')}")
+    for _ in range(8 + 10):
+        r.frame(stick="R")
+    say("a doorway leads to the next shaft, on a black frame", (ram("shaft"), ram("lvl")) == (11, 1) and ram("climbX") < 40,
+        f"shaft {ram('shaft')}, x {ram('climbX')}")
+    r.frame(select=True)
+    r.frame()
+    say("SELECT starts game 2, with a rope more", (ram("variation"), ram("ropes"), ram("shaft")) == (1, 4, 10))
     r.frame(reset=True)
     r.frame()
-    say("RESET brings back the first screen", (ram("climbX"), ram("climbG"), ram("ledge")) == (64, 20, 5))
+    say("RESET starts it again", (ram("ropes"), ram("climbX"), ram("lives")) == (4, 48, 3))

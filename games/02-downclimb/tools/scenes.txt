@@ -1,70 +1,45 @@
-# Gate 6 scenes for Downclimb's M1. See shared/tools/scenes.py.
-# {label} names a RAM address from the symbol file, for POKE, and {label+3}
-# the third byte after it. Gopher2600 stops for a new frame part of the
-# way through vertical blank, so a scene holds SELECT, which keeps the
-# test still, sets RAM, and steps two frames for a picture drawn wholly
-# from it.
+# Gate 6 scenes for Downclimb, the game. See shared/tools/scenes.py.
+# {label} names a RAM address from the symbol file, for POKE. A scene that
+# moves the climber sets `building` too: the cartridge then makes the
+# screen again on a black frame, and the frame after is the picture.
 
-# Power-on: the cave's first screen, from tools/downclimb_model.py. The hatch
-# in the ceiling and the diggers' rope down to the first floor; ladders down
-# from the first and second levels; a drip in the fourth; doorways; the
-# climber beside the rope
-[m1-start]
+# Power-on: the first screen. The hatch in the ceiling and the diggers' rope
+# down to the first floor, the climber at its foot. Level 00, 3 ropes, 3 lives
+[g-start]
 BREAK FR 20
 RUN
 
-# The edges: the climber at the top left with his hands on the first pair;
-# a doorway on both sides of every level; the rope at the far left in every
-# band; a ladder at the far left of level 0 and a coil at the far right of
-# level 1; a drip as high as it goes in level 2 and a bat as low in level 3;
-# a hole in both halves of every ledge but the floor
-[m1-edges]
+# The shovel's screen at left difficulty B: levels 8 to 11 of shaft 12. The
+# climber on level 9 beside the shovel, and the shaft's holes in line down
+# the left
+[g-shovel]
 BREAK FR 20
 RUN
-PANEL HOLD SELECT
+POKE {top} $08
+POKE {shaft} $0C
+POKE {lvl} $01
+POKE {climbX} $64
+POKE {climbG} $29
+POKE {building} $01
 STEP FRAME
-POKE {climbX} $10
-POKE {climbG} $09
-POKE {ropeX} $10
-POKE {info} $02
-POKE {info+1} $02
-POKE {info+2} $02
-POKE {info+3} $02
-POKE {info+4} $02
-POKE {ledge} $2D
-POKE {ledge+1} $2D
-POKE {ledge+2} $2D
-POKE {ledge+3} $2D
-POKE {ledge+4} $00
-POKE {kind} $01
-POKE {objX} $10
-POKE {kind+1} $02
-POKE {objX+1} $88
-POKE {kind+2} $05
-POKE {objX+2} $50
-POKE {kind+3} $04
-POKE {objX+3} $50
-POKE {hazOff} $0F
 STEP FRAME
 STEP FRAME
 
-# The bottom right: the climber standing on the floor at his right limit,
-# walls on both sides, no rope, every ledge whole, the shovel beside him
-[m1-low]
+# A rope hung: the proof's first, at level 1 of shaft 12, down a pitch of
+# three levels, with the climber part of the way down it. 2 ropes left
+[g-rope]
 BREAK FR 20
 RUN
-PANEL HOLD SELECT
+POKE {top} $00
+POKE {shaft} $0C
+POKE {lvl} $03
+POKE {mode} $04
+POKE {climbX} $20
+POKE {climbG} $46
+POKE {ropes} $02
+POKE {nHung} $01
+POKE {hung} $1C
+POKE {building} $01
 STEP FRAME
-POKE {climbX} $88
-POKE {climbG} $53
-POKE {pose} $01
-POKE {info} $F0
-POKE {info+3} $F0
-POKE {ledge} $00
-POKE {ledge+1} $00
-POKE {ledge+2} $00
-POKE {ledge+3} $00
-POKE {kind+3} $03
-POKE {objX+3} $70
 STEP FRAME
 STEP FRAME

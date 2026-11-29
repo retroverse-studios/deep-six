@@ -698,7 +698,7 @@ The spike is a test cartridge with no game in it: `games/03-undercut`. It had to
 
 ## 45. Downclimb: a room is one level, and the screen shows four
 
-**Status:** Proposed by the implementer on the model, 2026-11-29. Nothing of it is in the cartridge. It changes what a player sees and how big the cave feels, so it is the author's to accept, change or turn down. `games/02-downclimb/cave/` has pictures to judge it by.
+**Status:** Proposed by the implementer on the model, 2026-11-29, and accepted by the author the same day on the pictures in `games/02-downclimb/cave/`: "Yes, this is looking good." He added that none of the six games is unlike everything else, that the story running through them is what makes them, and that he likes the one figure being reused.
 
 1. **The spec's room does not fit its own kernel.** The spec has a room as one screen, with four levels of ledge inside it, and one object a level. To come back up through a room the climber needs a way up from each level to the next, which is three ladders. A ladder is an object. So three of a room's four object places would be ladders in every room, and there would be nowhere for a bat, a drip, a coil or the shovel.
 2. **So the cell of the cave is one level.** A cell has a floor, a wall on each side and one thing. Its floor is sealed, has a ladder through it, or has a hole. Its right wall is open or closed. The cave is the spec's 16 shafts by 16 levels and the same rules join the cells: a doorway and a ladder go both ways, a drop goes down only, a rope hung at a hole goes both ways for good.
@@ -714,6 +714,30 @@ The spike is a test cartridge with no game in it: `games/03-undercut`. It had to
    - A cell with a ladder coming down into it has nothing else in it.
 6. **The cave was chosen by search and proved.** 255 hash constants were tried with the hatch over each of six shafts. 166 caves had three quarters of their cells in reach and a place for each shovel that needs exactly the ropes wanted. The best has the hatch over shaft 10. Its shovel on level 9 comes out with 2 ropes and not with 1, in 59 moves from cell to cell with 3 drops that cannot be climbed back. Its shovel on level 15 comes out with 3 and not with 2, in 78 moves with 5 such drops. 244 of its 256 cells can be reached. It has 105 holes, 61 ladders and 122 doorways, and 26 of its drops are two levels or more.
 7. **The other way** is to keep a room as a whole screen and find a second way to draw ladders, which the kernel does not have. A missile could be one ladder a room at one place across, in the climber's own yellow. I did not build it: it makes every room a single ladder shaft with ledges round it.
+
+## 46. Downclimb: the cave in the cartridge, and a climber who can move through it
+
+**Status:** Built by the implementer, 2026-11-29, after the author accepted decision 45. The numbers of moving are the model's first guesses and nobody has played them: how the climber feels is the author's to judge and change.
+
+1. **The cartridge makes the cave the model makes.** Two hashes of a cell's byte, each a few shifts, adds and exclusive-ors, give its floor, its right wall and its thing. `BuildScreen` makes the four cells on the screen from them, into the same 21 bytes the kernel draws from. The logic then reads those bytes as its map and never hashes again, except for a coil's bit.
+2. **A screen is made on a black frame.** Making one takes up to twenty hashes, about 30 lines' time, and vertical blank and overscan do not have that between them. So the frame after a doorway, a new screen, a rope hung, a coil taken or a life lost has no picture: everything is off after a cave, and the frame is black. The logic still runs on it, so the model and the cartridge stay in step.
+3. **The hung ropes are a list of 12 cells,** where the spec had a bit for each of 256 rooms in 32 bytes. That is 19 bytes of RAM back. A player cannot hang a thirteenth rope. Game 4 starts with 6 and there are 14 coils in the cave.
+4. **How the climber moves,** each of these the model's number:
+   - He walks a pixel a frame.
+   - Fire jumps the way the stick points, or straight up: 19 pixels across and 10 lines high, in 19 frames.
+   - A hole is 16 pixels wide. He falls when both boots are over it, which is 11 places of x, so a jump clears it with 8 pixels to spare.
+   - He falls 2 lines a frame, a level in a third of a second. A fall of one level is safe. A fall of two costs a life.
+   - A ladder is taken with up or down from within 4 pixels of it, and climbed 2 lines every second frame.
+   - Down at the edge of a hole takes the rope that is there, or hangs one if he has one, and a second down starts him on it. Up at a rope's foot takes it. Level with any floor on the way, left or right steps off.
+   - A coil is picked up by walking onto it.
+   - A lost life puts him back where he last stood on a floor. The spec had where he came into the room, but with four cells on a screen that can be a fall he is still in.
+5. **A ladder down through the bottom floor shows in it,** as three rows of rungs. The kernel already placed an object for the floor's ledge and drew nothing with it. Without this a ladder out of the bottom of a screen could not be seen from above.
+6. **The climber can be part of the way off the screen.** A ladder or a rope through the ceiling or the floor is climbed across the join: the screens change when his boots are above the cave's fifth line pair or below its ninety-second, and he is drawn cut off on both. The mask table is 201 bytes for that, where it was 183.
+7. **The proof's routes are walked.** `tools/walk_route.py` plays the two routes gate 7 finds with a stick and a button on the model's movement: every jump, ladder, rope and drop. Both go through with no life lost, in 1 minute 29 seconds for the shovel on level 9 and 1 minute 51 for the one on level 15. Section 2's marks, under ten minutes and under six, are generous beside that.
+8. **Gate 8** runs the cartridge beside the model and compares every byte of the game's state after every frame, with the screen's 21 bytes against the model's cave. 92,800 frames, none different. Its players are a random one, the route's pilot, the pilot with wrong turns, and one that is put at the lip of a long drop and walks off. They made 668 screens, went through 333 doorways, hung 66 ropes, jumped 198 times, lost 154 lives and ended 50 games. Seven changes to the model's numbers each made it fail, two of them only after I gave the pilot a climb to the hatch and made it survive a cave with no route.
+9. **Checked.** Gates 1 to 5 at full length: 102,117 frames of 262 lines, the black frames among them, and 118,269,635 kernel writes in their windows. Gate 6 has three pictures of the game and three of the kernel test. The sweep passes with the climber cut off at the top and bottom and a ladder in the floor: 300 rooms.
+10. **Cost.** ROM 825 bytes free of 4,064. That has to hold the shovel, three hazards, the clock, the title and ending, the compass ping and sound, which the spec puts at about 650 with its margin: it is tight, and 77 bytes of gaps before page boundaries can be filled. RAM 90 of 128 and a stack of 8, so 30 free.
+11. **Not built:** the shovel can be seen and not taken, there is no way out of the hatch, and bats, drips and rotten floors do nothing yet.
 
 ## Open
 

@@ -38,7 +38,7 @@ The handoff brief gives each later spec one pass before its game starts, to fold
 - **Collisions are the TIA's latches,** read once a frame under the cave into one byte: the climber against rock, against the rope, and against a level's object.
 - **Cost.** The kernel is 400 bytes where section 8 allowed 320, or 415 with its margin. RAM is 65 of 128 for the test, 14 of it Text48's.
 
-**The cave, proposed on the model** (decision 45, `tools/downclimb_model.py`). It waits for the author's view before any of it goes into the cartridge. Where it differs from sections 2, 3 and 5:
+**The cave, on the model** (decision 45, `tools/downclimb_model.py`), accepted by the author on 2026-11-29. Where it differs from sections 2, 3 and 5:
 
 - **A room is one level, and the screen shows four.** Section 2 has a room as one screen with four levels of ledge inside it. Getting up through four levels inside every room needs three ladders, and a level holds one object, so a room would have no room for a bat, a coil or the shovel. As proposed a cell of the cave is one level of one shaft: a floor, two walls and one thing. The screen shows four cells of a shaft, one above another, with the floor of the cell above them as the ceiling. The cave is still 16 shafts by 16 levels, 256 cells. It is 64 screens, four tall and sixteen wide, where section 2 had 256.
 - **You can see what is under you.** A hole with a floor under it is a short drop. Two or more holes in line are a long pitch. Both are on the screen before you step off, which is what decision 28 asks. A hole in the bottom of a screen never has a hole under it, so the one drop you cannot see the end of is always a short one.
@@ -52,7 +52,21 @@ The handoff brief gives each later spec one pass before its game starts, to fold
 - **`tools/find_world.py`** tried 255 constants with the hatch over six shafts and scored the 166 caves that fit. The numbers of the best are in the model.
 - **`cave/`** has the map, the two routes the proof found, and three screens drawn by the M1 kernel from the model's bytes.
 
-Still open, for M4 on the model: how far and how high the jump goes, what the climber does at the lip to hang a rope, and what a rotten floor does. The model takes a rotten floor as one that can be crossed.
+**The cave and the climber as built** (decision 46), where they differ from sections 2, 6 and 7. The model owns these numbers.
+
+- **A screen is made on a black frame,** the frame after a doorway, a new screen, a rope hung, a coil taken or a life lost.
+- **Hung ropes are a list of 12 cells,** not 32 bytes of bits. Coils taken are 4 bytes, a bit each from the second hash.
+- **Walking** is a pixel a frame. **A jump** is 19 pixels across and 10 lines high in 19 frames, the way the stick points or straight up. Section 6 had 16 pixels in 20 frames.
+- **A hole is 16 pixels wide** and he falls when both boots are over it, 11 places of x.
+- **Falling** is 2 lines a frame, with no speeding up. One level is safe and two cost a life. Section 6 had a speed in 8.8.
+- **A ladder** is taken from within 4 pixels and **a rope** from within 8, and both are climbed 2 lines every second frame. Section 6 had a line a frame.
+- **Down at the lip of a hole** takes the rope there, or hangs one. Level with any floor on a rope, left or right steps off.
+- **A lost life** puts him back where he last stood on a floor.
+- **A ladder down through the bottom floor of a screen shows in that floor** as three rows of rungs.
+- **The climber is drawn cut off** at the top and the bottom of the cave while he climbs from one screen to the next.
+- **The strip** is the level, 0 to 15, the ropes and the lives.
+
+Still to do: the shovel and the way out, the three hazards, the clock, the compass ping, the title and the ending, and sound. The model takes a rotten floor as one that can be crossed.
 
 ## 1. Why this one, and what to stay clear of
 
@@ -270,9 +284,9 @@ The compass routine is the same one Piton uses.
 | No. | What exists at the end | Gates |
 |---|---|---|
 | M1 | Fixed Band kernel with ledges, the climber, one object per level, a rope. Done 2026-11-29: section 0 | 1 to 6, and the sweep |
-| M2 | Hash, room build, room changes in four directions | 1 to 6, 8 |
-| M3 | `find_world.py` and `prove_cave.py`, a chosen constant | 7 |
-| M4 | Walk, climb, jump, fall, ropes, coils | 1 to 8 |
+| M2 | Hash, room build, room changes in four directions. Done 2026-11-29: section 0 | 1 to 6, 8 |
+| M3 | `find_world.py` and `prove_cave.py`, a chosen constant. Done 2026-11-29: section 0 | 7 |
+| M4 | Walk, climb, jump, fall, ropes, coils. Done 2026-11-29: section 0 | 1 to 8 |
 | M5 | Hazards, shovel, compass, clock, states, mark | 1 to 8 |
 | M6 | Sound, title, ending, stretch items | 1 to 8 |
 | M7 | Release candidate on hardware, manual drafted | 9, 10 |

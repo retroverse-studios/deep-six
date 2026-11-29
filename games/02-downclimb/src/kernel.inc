@@ -35,8 +35,8 @@
 ; whole band: bit 1 of `info`, written to ENABL on the ledge's lines.
 ;
 ; The climber is `lda (gptr),y / and (mptr),y`, as in Piton. Both pointers
-; lose 21 at each band, so one table of 95 zeros, ten $FF and 78 zeros masks
-; him at any height.
+; lose 21 at each band, so one table of 104 zeros, ten $FF and 87 zeros masks
+; him at any height, and part of the way off the top or the bottom.
 ;
 ; Entered on line 40 with X = band 0's RESP count, HMP1 set, g0 the
 ; climber's row for pair 20, the ledge bytes those of ledge 0, band 0, and
@@ -300,7 +300,8 @@ Footer                          ; line 217, cycle 11
         ora hit
         sta hit
         sta WSYNC               ; line 218: the low bytes of Text48's six pointers,
-        ldy digs                ; now that the cave has no more use for them
+        IFCONST SWEEP           ; now that the cave has no more use for them
+        ldy digs
         lda GlyphLo,y
         sta T48Ptr
         ldy digs+1
@@ -318,6 +319,31 @@ Footer                          ; line 217, cycle 11
         ldy digs+5
         lda GlyphLo,y
         sta T48Ptr+10           ; 60
+        ELSE
+        ldy #0                  ; the level, two digits; the ropes; the lives
+        lda top
+        clc
+        adc lvl
+        cmp #10
+        bcc .units
+        sbc #10
+        iny
+.units
+        tax
+        lda GlyphLo,y
+        sta T48Ptr
+        lda GlyphLo,x
+        sta T48Ptr+2
+        lda #<(Font+50)         ; a blank
+        sta T48Ptr+4
+        sta T48Ptr+8
+        ldy ropes
+        lda GlyphLo,y
+        sta T48Ptr+6
+        ldy lives
+        lda GlyphLo,y
+        sta T48Ptr+10           ; 58
+        ENDIF
         sta WSYNC               ; line 219
         sta WSYNC               ; line 220
         bit $80                 ; 3

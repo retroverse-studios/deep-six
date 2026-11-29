@@ -1,13 +1,23 @@
 ; Downclimb. Deep Six No. 2.
 ;
-; Milestone M1: the cave kernel and its test. No game. A room of five ledges
-; and four levels, each level with one object, a rope, and the climber, all
-; from RAM. The stick moves the climber anywhere. Fire makes everything
-; again at random every frame it is held. SELECT held keeps the picture
-; still. RESET brings back the first screen.
+; Milestones M2 and M4, in part: the cave, and a climber who can move
+; through it. The cave is made from two hashes of a cell's byte, as
+; tools/downclimb_model.py makes it, a screen of four cells at a time. The
+; climber walks, jumps a hole, falls, climbs a ladder, hangs a rope at a
+; hole and climbs it, and picks up coils. Falling two levels costs a life.
+; No shovel, hazards, clock, title or sound yet: M5 and M6.
 ;
-; The status strip, at the bottom as in Piton and Soundings: the climber's x,
-; a blank, and the pair his boots are on, 9 to 87.
+; The rules are in game.inc, ported from the model. Gate 8 runs the two
+; side by side.
+;
+; Built with SWEEP defined (make sweep), it is M1's kernel test instead
+; (test.inc): no game, the stick moving the climber anywhere, everything
+; made again at random each frame while fire is held, SELECT held keeping
+; the picture still.
+;
+; The status strip, at the bottom as in Piton and Soundings:
+;   the game    characters 0-1 the level, 0 to 15; 3 the ropes; 5 the lives
+;   the test    characters 0-2 the climber's x, 4-5 the pair his boots are on
 ;
 ; Build with `make` in games/02-downclimb.
 
@@ -22,8 +32,7 @@ COL_ROCK        = $F4           ; walls, ledges and, since it is the ball, the r
 BANDS           = 4             ; levels. The fifth band is the floor's ledge
 X_MIN           = 16
 X_MAX           = 136
-G_MIN           = 9             ; the pair the climber's boots are on, from the top
-G_MAX           = 87
+G_MAX           = 96            ; the pair the climber's boots are on, from the top: 0 to 96
 KIND_MOVER      = 4             ; kinds from here up are raised by hazOff
 
 ; ---------------------------------------------------------------------
@@ -32,24 +41,53 @@ KIND_MOVER      = 4             ; kinds from here up are raised by hazOff
 mark            ds 1            ; $80, fixed for the series
 variation       ds 1            ; $81, fixed for the series
 swPrev          ds 1            ; switches.inc
+        IFCONST SWEEP
 frameCnt        ds 1
 randLo          ds 1            ; rand.inc
 randHi          ds 1
-climbX          ds 1            ; the climber's left edge
-climbG          ds 1            ; the pair his boots are on: 21 * level + 20 standing on its ledge
+digs            ds 6            ; the strip's six characters
+        ELSE
+ClearFrom                       ; a new game clears from here to ClearEnd
+frameCnt        ds 1
+gState          ds 1            ; PLAY 0, WAIT 1, OVER $80
+lives           ds 1
+ropes           ds 1            ; coils he is carrying
+firePrev        ds 1            ; last frame's fire: $80 held
+press           ds 1            ; bit 7: fire was pressed this frame
+flags           ds 1            ; bit 6: the left difficulty was at A when the game began
+building        ds 1            ; not 0: the screen is to be made again, on a black frame
+top             ds 1            ; the level at the top of the screen: 0, 4, 8 or 12
+shaft           ds 1
+lvl             ds 1            ; the cell he is in, counted from the top of the screen: 0 to 4
+mode            ds 1            ; WALK, FALL, JUMP, ON_LADDER, ON_ROPE
+tmr             ds 1            ; frames into a jump, or pairs fallen
+jdir            ds 1            ; the way a jump is going: -1, 0, 1
+safeCell        ds 1            ; where he last stood: level << 4 | shaft,
+safeX           ds 1            ; and his x there
+nHung           ds 1            ; ropes hung so far,
+hung            ds MAX_HUNG     ; and the cells whose holes they are at: level << 4 | shaft
+coils           ds 4            ; a bit a coil taken: coil_bit() in the model
 pose            ds 1
+ClearEnd
+        ENDIF
+; What the kernel draws from. The test's first screen is copied over these in
+; this order.
+climbX          ds 1            ; the climber's left edge
+climbG          ds 1            ; the pair his boots are on: 21 * level + 20 standing on its floor
+        IFCONST SWEEP
+pose            ds 1
+        ENDIF
 ropeX           ds 1
 info            ds BANDS+1      ; a band's walls and rope: bits 7 and 6 the left wall, 5 and 4 the right, 1 the rope
 ledge           ds BANDS+1      ; a ledge's two patterns: the right half's << 3 | the left's
-kind            ds BANDS+1      ; a level's object. The fifth is never set: the floor's ledge has none
-objX            ds BANDS        ; and its left edge
+kind            ds BANDS+1      ; a level's object. The fifth is a ladder down through the floor, or nothing
+objX            ds BANDS+1      ; and its left edge
 hazOff          ds 1            ; pairs a bat or a drip is above its ledge
 pos             ds BANDS+1      ; objX packed for the reposition pair: fine shift << 4 | count
 p1lo            ds BANDS+1      ; each level's picture, less hazOff if it moves
 band            ds 1            ; the kernel's
 mptr            ds 2            ; the climber's mask. Its high byte is set once
 hit             ds 1            ; what the climber touched last frame: bit 7 rock, 6 the rope, 5 an object
-digs            ds 6            ; the strip's six characters
 tmp             ds 1
 T48Ptr          ds 12           ; text48.inc. The high bytes are set once and stay
 T48Line         ds 1
@@ -64,6 +102,17 @@ r0              = T48Ptr+8      ; the right half's PF0,
 r1              = T48Ptr+10     ; PF1
 r2              = T48Line       ; and PF2
 g0              = T48Tmp        ; the climber's next row
+; and while the logic runs their low bytes are its temporaries:
+hC              = T48Ptr        ; Hash: the cell
+hT              = T48Ptr+2
+hF              = T48Ptr+4      ; a cell's first hash
+hG              = T48Ptr+6      ; and somewhere to keep it, or the second
+lips            = T48Ptr+8      ; BuildScreen: a bit a hung rope in this shaft, for levels top - 4 to top + 3
+roped           = T48Ptr+10     ; not 0: a rope hangs through the band being made
+bK              = T48Line       ; the ledge being made
+prevF           = T48Tmp        ; the floor above it
+fK              = band          ; and its own
+cB              = hit           ; a cell's byte
 
 ; ---------------------------------------------------------------------
         SEG code
@@ -76,7 +125,6 @@ g0              = T48Tmp        ; the climber's next row
 ; The kernel's tables, in the same page as each other: an indexed read that
 ; crossed a page would cost the kernel a cycle.
 TablePage
-        include "tables.inc"    ; the ledges' patterns
 KindPic                         ; a kind's picture
         .byte <PicBlank, <PicLadder, <PicCoil, <PicShovel, <PicBat, <PicDrip, <PicBlank, <PicBlank
 KindCol                         ; and colour
@@ -92,25 +140,30 @@ PackR
         .byte 7, 8, 9, 10, 11, 12, 13, 14, 0, 1
 TablePageEnd
         SAME_PAGE TablePage, TablePageEnd-1
+        include "tables.inc"    ; the ledges' patterns, which the kernel reads, then the cave's numbers
+        SAME_PAGE LedL1, LedEnd-1
 
         ALIGN 256
         include "gfx.inc"       ; the font, the objects, the climber
 
         ALIGN 256
 ; The climber's mask: at any height in any band his pointer plus Y is inside
-; it: 87 blank pairs, his ten, 78 more. Only the pointer's low byte is
-; stepped from band to band, so the pointer itself must stay in the page
-; too: with the climber at the top it is 95 below the ten in the last band,
-; and 8 more blanks at the front keep it in.
+; it. His boots can be on any pair from 0, with only his boots on the screen,
+; to 96, with only his hands. Only the pointer's low byte is stepped from
+; band to band, so the pointer itself must stay in the page too: with his
+; boots on pair 0 it is 104 below the ten in the last band.
 MaskPage
-        ds 95, 0
+        ds 104, 0
 MaskOnes
         ds 10, $FF
-        ds 78, 0
+        ds 87, 0
 MaskPageEnd
         SAME_PAGE MaskPage, MaskPageEnd-1
 
 ; ---------------------------------------------------------------------
+        IFCONST SWEEP
+        ds 8, 0                 ; in the test build the wait for line 40 would cross a page
+        ENDIF
 Reset
         COLD_START
         lda #>Font              ; the high bytes of the six pointers, for good
@@ -128,6 +181,10 @@ Reset
 ; and overscan's logic makes the next state.
 MainLoop
         FRAME_START
+        IFNCONST SWEEP
+        lda building
+        bne BlankFrame
+        ENDIF
         jsr KernelSetup
         VBLANK_END              ; line 40, A = 0
         sta CXCLR               ; this frame's collisions start from nothing
@@ -141,6 +198,32 @@ KernelDone
         jsr Logic
         OVERSCAN_END
         jmp MainLoop
+
+        IFNCONST SWEEP
+; A frame with no picture, while the screen is made again: a new screen, a
+; rope hung, a coil taken. Making it takes about 30 lines' time, more than
+; vertical blank and overscan have between them. Everything is off after a
+; cave, so the frame is black. The timer runs out in line 231.
+        SUBROUTINE
+BlankFrame
+        VBLANK_END              ; line 40
+        lda #227
+        sta TIM64T
+        jsr BuildScreen
+.wait
+        bit TIMINT
+        bpl .wait
+        IF ((.wait) / 256) != ((.wait+5) / 256)
+            ECHO "the black frame's wait crosses a page"
+            ERR
+        ENDIF
+        sta WSYNC               ; line 232
+        ldx #6                  ; overscan's timer is set for a start at about cycle 35,
+.late                           ; which is where the strip leaves a frame with a picture
+        dex
+        bne .late
+        jmp KernelDone
+        ENDIF
 
 ; ---------------------------------------------------------------------
 ; KernelSetup: in vertical blank. What kernel.inc expects on entry.
@@ -156,7 +239,7 @@ KernelSetup
         jsr PosObject           ; and another
         sta WSYNC
         sta HMOVE
-        ldx #BANDS-1            ; each object's place, packed for the reposition pair:
+        ldx #BANDS              ; each object's place, packed for the reposition pair:
 .pack                           ; fine shift << 4 | count. The pair strobes RESP1 at
         lda objX,x              ; cycle 16 + 5 * count, which puts a player at
         lsr                     ; x = 15 * count - 15, and HMOVE moves it left by the
@@ -196,10 +279,7 @@ KernelSetup
         bpl .pack
         sta HMCLR               ; long after HMOVE
         lda #0
-        sta pos+BANDS           ; the floor's ledge has no object: a count that ends
-        sta band                ; the wait at once, and a blank picture
-        lda #<PicBlank
-        sta p1lo+BANDS
+        sta band
 
         lda climbG              ; the climber's two pointers, for band 0
         clc
@@ -252,205 +332,11 @@ KernelSetup
         sta COLUP0
         rts
 
-; ---------------------------------------------------------------------
-; The test's logic. M2 replaces it with the game's.
-
-; Start: at power-on.
-        SUBROUTINE
-Start
-        lda #$5D                ; any seed but zero
-        sta randLo
-                                ; and into Scene
-; Scene: the first screen of the cave, as tools/downclimb_model.py makes it:
-; the hatch in the ceiling and the rope the diggers left, down to the first
-; floor; ladders down from the first and second levels; a drip in the
-; fourth; the climber beside the rope.
-Scene
-        ldx #SceneEnd-SceneData-1
-.copy
-        lda SceneData,x
-        sta climbX,x
-        dex
-        bpl .copy
-        jmp Digits
-SceneData
-        .byte 64, 20, 0         ; climbX, climbG, pose
-        .byte 51                ; ropeX
-        .byte $F2, $C0, $C0, $30, $00           ; info
-        .byte $05, $00, $00, $00, $00           ; ledge
-        .byte 0, 1, 1, 5, 0     ; kind
-        .byte 98, 116, 110, 92  ; objX
-        .byte 9                 ; hazOff
-SceneEnd
-
-; Logic: overscan.
-        SUBROUTINE
-Logic
-        inc frameCnt
-        jsr ReadSwitches
-        lsr                     ; C = RESET pressed
-        bcs Scene
-        bit INPT4
-        bmi .play
-        jsr Random              ; fire: everything at random, every frame
-        jmp Digits
-.play
-        lda SWCHB
-        and #%10
-        beq .rts                ; SELECT held: nothing moves, for the picture gate
-        jsr Stick
-        jmp Digits
-.rts
-        rts
-
-; Stick: the climber goes where it points.
-        SUBROUTINE
-Stick
-        lda SWCHA
-        asl                     ; right
-        bcs .notR
-        ldx climbX
-        cpx #X_MAX
-        bcs .notR
-        inc climbX
-.notR
-        asl                     ; left
-        bcs .notL
-        ldx climbX
-        cpx #X_MIN+1
-        bcc .notL
-        dec climbX
-.notL
-        asl                     ; down
-        bcs .notD
-        ldx climbG
-        cpx #G_MAX
-        bcs .notD
-        inc climbG
-.notD
-        asl                     ; up
-        bcs .notU
-        ldx climbG
-        cpx #G_MIN+1
-        bcc .notU
-        dec climbG
-.notU
-        lda frameCnt            ; and he strides
-        lsr
-        lsr
-        lsr
-        and #1
-        sta pose
-        rts
-
-; Random: everything the kernel draws from, at random.
-        SUBROUTINE
-Random
-        jsr .x
-        sta climbX
-        jsr Rand16              ; 9 to 87
-        and #$7F
-        cmp #79
-        bcc .g
-        sbc #64
-.g
-        clc
-        adc #G_MIN
-        sta climbG
-        jsr Rand16
-        and #1
-        sta pose
-        jsr Rand16              ; 16 to 143
-        and #$7F
-        clc
-        adc #16
-        sta ropeX
-        jsr Rand16
-        and #$0F
-        sta hazOff
-        ldx #BANDS
-.band
-        jsr Rand16              ; walls and rope: a doorway one time in four a side
-        and #3
-        tay
-        lda .walls,y
-        sta tmp
-        jsr Rand16
-        and #3
-        tay
-        lda .walls,y
-        lsr
-        lsr
-        ora tmp
-        sta tmp
-        jsr Rand16
-        and #2
-        ora tmp
-        sta info,x
-        jsr Rand16
-        and #$3F
-        sta ledge,x
-        cpx #BANDS
-        beq .next               ; the floor's ledge has no object
-        jsr Rand16
-        and #7
-        cmp #6
-        bcc .kind
-        lda #0
-.kind
-        sta kind,x
-        stx tmp
-        jsr .x
-        ldx tmp
-        sta objX,x
-.next
-        dex
-        bpl .band
-        rts
-.walls
-        .byte $C0, $C0, $C0, $00
-.x                              ; 16 to 136
-        jsr Rand16
-        and #$7F
-        cmp #121
-        bcc .xOk
-        sbc #64
-.xOk
-        clc
-        adc #X_MIN
-        rts
-
-; Digits: the strip's characters: the climber's x, a blank, his pair.
-        SUBROUTINE
-Digits
-        lda #GLYPH_BLANK
-        sta digs+3
-        lda climbX
-        ldy #0
-.hundreds
-        cmp #100
-        bcc .rest
-        sbc #100
-        iny
-        bne .hundreds
-.rest
-        sty digs
-        ldx #1
-        jsr .two
-        lda climbG
-        ldx #4
-.two                            ; A, under 100, as two digits at digs + X
-        ldy #0
-.tens
-        cmp #10
-        bcc .ones
-        sbc #10
-        iny
-        bne .tens
-.ones
-        sty digs,x
-        sta digs+1,x
-        rts
+        IFCONST SWEEP
+        include "test.inc"      ; the kernel test's logic
+        ELSE
+        include "game.inc"      ; the game's
+        ENDIF
 
         include "pos.inc"
         include "switches.inc"

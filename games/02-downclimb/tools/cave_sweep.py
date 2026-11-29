@@ -19,11 +19,13 @@ compares all 28,320 pixels:
   - four levels of 35 lines of open space, with each side's wall or its
     doorway, and both walls on the last line of each;
   - each level's object at its x: a ladder up into the ledge above, a coil
-    or the shovel on the ledge, a bat or a drip as high as `hazOff` says;
+    or the shovel on the ledge, a bat or a drip as high as `hazOff` says,
+    and in the floor's ledge the top of a ladder that goes down through it;
   - the rope, 2 pixels wide, in every band whose bit is set, changing
     where the kernel writes ENABL, at cycle 63 of a ledge's third line;
   - the climber at his x and height, in front of everything, each of his
-    rows on the second line of a pair and the first of the next.
+    rows on the second line of a pair and the first of the next, from only
+    his boots showing at the top of the cave to only his hands at the bottom.
 
 Colours are taken from the pictures: each TIA colour's RGB is the commonest
 where it is expected, and no colour that shows may look like black.
@@ -54,7 +56,7 @@ from vcs import symbols  # noqa: E402
 
 LINES = 1 + 176                     # line 40, then the cave
 STATE = [("climbX", 1), ("climbG", 1), ("pose", 1), ("ropeX", 1), ("info", 5), ("ledge", 5), ("kind", 5),
-         ("objX", 4), ("hazOff", 1)]
+         ("objX", 5), ("hazOff", 1)]
 NBYTES = sum(n for _, n in STATE)
 BLACK = 0
 WALL = 0xC0
@@ -178,7 +180,7 @@ def expected(st, rom):
         sill = half(info, 0, 0) + walls[::-1]
         for y in range(20, 16 if band == 4 else -1, -1):
             obj = None
-            if band < 4 and y < 20:
+            if y < 20:                                  # in the floor's ledge, a ladder's top three rows
                 k = st["kind"][band]
                 obj = (st["objX"][band], rom.object_row(k, y, st["hazOff"]), rom.kind_col[k])
             a = walls + walls[::-1] if y == 20 else ledge if y > 16 else space
@@ -229,6 +231,7 @@ def main():
         px = img.load()
         wrong = [(y, x) for y in range(LINES) for x in range(160) if px[x, r0 + y] != rgb[exp[y][x] >> 1]]
         cover["kind"].update(st["kind"][:4])
+        cover["floor ladder"].add(st["kind"][4])
         cover["pattern"].update(st["ledge"])
         cover["walls"].update(v & 0xF2 for v in st["info"][:4])
         cover["object x"].update(st["objX"])
@@ -259,7 +262,8 @@ def main():
     xs, gs = cover["object x"], cover["climber pair"]
     bits = [any(h & m for h in cover["touch"]) and any(not h & m for h in cover["touch"]) for m in (0x80, 0x40, 0x20)]
     full = (cover["kind"] == set(range(6)) and len(cover["pattern"]) == 64 and len(cover["walls"]) == 8
-            and min(xs) <= 17 and max(xs) >= 135 and len(xs) >= 110 and min(gs) == 9 and max(gs) == 87 and len(gs) >= 70
+            and min(xs) <= 17 and max(xs) >= 135 and len(xs) >= 110 and min(gs) <= 1 and max(gs) >= 95 and len(gs) >= 80
+            and cover["floor ladder"] == {0, 1}
             and cover["pose"] == {0, 1} and cover["height"] == set(range(16)) and all(bits))
     if not full:
         print(f"  FAIL  the samples did not cover everything: kinds {sorted(cover['kind'])}, {len(cover['pattern'])} of 64 "
