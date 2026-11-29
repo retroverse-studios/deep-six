@@ -447,9 +447,13 @@ The author lost a life and could not tell why. They asked whether a hard landing
    - The gate fails if no run was started by fire, if fire was never held off by a sound, if no landing was faster than 4.0, or if the lost-run sound was never made.
    - Five cartridges broken on purpose each fail it: the hard landing put back, the floor throw going forward, fire starting while a sound plays, no buzz for a lost run, and SELECT with RESET starting the run.
 9. **Cost now.** ROM 12 bytes free of 4,064, RAM 107 of 128, stack 8 of 8. Vertical blank keeps 4.8 lines spare and overscan 3.0. The two reserves in decision 26 are untouched.
-10. **Asked and not answered.**
-    - Is half a second enough guard at the rail end? A longer one costs 2 or 3 bytes.
-    - The narrower hotspot rule in decision 27, point 8, which would give 20 bytes back.
+10. **The author's answers, later on 2026-11-29.**
+    - The half-second guard is accepted for now. It may change after more play.
+    - The narrower hotspot rule in decision 27, point 8, is approved on one condition: only if the bytes are used. It is not applied yet. Apply it when a change needs more room than is free, and say so then.
+    - The forward throw in the air stays. The author likes it, was torn about cutting it, and asked how to make it consistent and whether it fails when the climber is low.
+    - It does, and so does the straight-up throw. Measured over 85 rooms, three places, three speeds across and four speeds down: with the hands in the top half of the cave, above pair 36, a forward throw holds in 92 to 100 percent of tries and a straight-up one in 85 to 94. Lower down both fall away: 58 and 70 percent at pair 44, 34 and 44 at pair 52, 5 and 21 just above the floor. The climber keeps falling while the piton flies, and the rope is 64 pairs. So the rule for the player is to throw again straight after letting go, while still high.
+    - The implementer's proposal, not yet answered: aim with the stick. Fire alone throws straight up everywhere. In the air, left or right with fire throws at 45 degrees that way. It is about 4 bytes smaller than the throw as built.
+11. **Asked and not answered.**
     - The clock. Game 1 allows 11.25 seconds a room and the proof's own crossings of a room with no floor take 9.2.
     - The feel questions from M3 and the hazard questions from M5.
 
