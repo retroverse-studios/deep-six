@@ -11,7 +11,7 @@ DASM    = dasm src/main.asm -Isrc -I$(SHARED) -I$(DASM_INC) -f3 -v0
 PY      := python3
 GATES   := $(PY) $(SHARED)/tools/gates.py --rom $(ROM) --sym $(SYM) --lst $(LST) --rules tools/timing.py
 
-all: $(ROM) gates
+all: $(ROM) gates proof
 
 # The ROM's tables: src/tables.inc.
 src/tables.inc: tools/make_tables.py
@@ -50,9 +50,18 @@ pictures: $(ROM)
 sweep: $(ROM)
 	$(PY) tools/cave_sweep.py $(ROM) $(SYM) --samples 300
 
+# Gate 7: the shovel can be brought out of the model's cave, from both places.
+proof:
+	$(PY) tools/prove_cave.py
+
+# Pictures of the cave from the model (cave/): the map, the proof's two
+# routes, and screens drawn by this ROM's kernel from the model's bytes.
+cave: $(ROM)
+	$(PY) tools/cave_pictures.py $(ROM) $(SYM) cave
+
 run: $(ROM)
 	@echo "Stella keys: the arrows move the climber anywhere. Hold Space for random rooms."
 	@echo "F2 brings back the first room (Fn held on a Mac laptop)."
 	stella $(ROM)
 
-.PHONY: all gates quick pictures sweep run
+.PHONY: all gates quick pictures sweep proof cave run

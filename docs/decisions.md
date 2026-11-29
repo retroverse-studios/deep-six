@@ -696,6 +696,25 @@ The spike is a test cartridge with no game in it: `games/03-undercut`. It had to
 10. **Cost.** ROM 2,214 bytes free of 4,064, of which the test's own logic is about 360 and will go. The kernel is 400 bytes and its footer 92. RAM 65 of 128 with the test, and a stack of 8.
 11. **Next: M2, on the model first.** The spec says what kind a floor's edge is and what a room's one ledge pattern is. It does not say where across the floor the hole is, which level a doorway is on, or how the four levels inside a room connect. Those are the game, and the author should see rooms drawn from the model before any of it is in the cartridge.
 
+## 45. Downclimb: a room is one level, and the screen shows four
+
+**Status:** Proposed by the implementer on the model, 2026-11-29. Nothing of it is in the cartridge. It changes what a player sees and how big the cave feels, so it is the author's to accept, change or turn down. `games/02-downclimb/cave/` has pictures to judge it by.
+
+1. **The spec's room does not fit its own kernel.** The spec has a room as one screen, with four levels of ledge inside it, and one object a level. To come back up through a room the climber needs a way up from each level to the next, which is three ladders. A ladder is an object. So three of a room's four object places would be ladders in every room, and there would be nowhere for a bat, a drip, a coil or the shovel.
+2. **So the cell of the cave is one level.** A cell has a floor, a wall on each side and one thing. Its floor is sealed, has a ladder through it, or has a hole. Its right wall is open or closed. The cave is the spec's 16 shafts by 16 levels and the same rules join the cells: a doorway and a ladder go both ways, a drop goes down only, a rope hung at a hole goes both ways for good.
+3. **The screen shows four cells of a shaft.** The kernel already draws four levels with a ledge under each, a wall or a doorway on each side of each, and one object in each. Nothing in it has to change. The cave is 64 screens where the spec had 256.
+4. **What it buys.**
+   - The player sees the drop before taking it. A hole with a floor under it is safe and cannot be climbed back. A hole with another hole under it is a fall that costs a life. Both are on the screen. Decision 28 says nothing may cost the player that they could not see coming.
+   - A hole in the bottom of a screen is the one drop whose end is out of sight, so the generator never puts a hole under one.
+   - A long pitch is no longer a kind of edge. It is two or more holes in line, and the player can read it.
+   - Saving a rope is a choice made with the facts in view, which is the game the spec describes.
+5. **What it costs.**
+   - Every hole in a shaft is in the same place across, because the kernel has one rope and a screen can have several hung. A shaft's holes line up from top to bottom. There are twelve places and sixteen shafts.
+   - 64 screens is a smaller cave to look at than 256, though it is the same 256 places to be.
+   - A cell with a ladder coming down into it has nothing else in it.
+6. **The cave was chosen by search and proved.** 255 hash constants were tried with the hatch over each of six shafts. 166 caves had three quarters of their cells in reach and a place for each shovel that needs exactly the ropes wanted. The best has the hatch over shaft 10. Its shovel on level 9 comes out with 2 ropes and not with 1, in 59 moves from cell to cell with 3 drops that cannot be climbed back. Its shovel on level 15 comes out with 3 and not with 2, in 78 moves with 5 such drops. 244 of its 256 cells can be reached. It has 105 holes, 61 ladders and 122 doorways, and 26 of its drops are two levels or more.
+7. **The other way** is to keep a room as a whole screen and find a second way to draw ladders, which the kernel does not have. A missile could be one ladder a room at one place across, in the climber's own yellow. I did not build it: it makes every room a single ladder shaft with ledges round it.
+
 ## Open
 
 1. **Licence.** Settled by decision 31: MIT for code, CC BY-NC 4.0 for text.

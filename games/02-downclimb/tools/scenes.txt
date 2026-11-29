@@ -5,9 +5,10 @@
 # test still, sets RAM, and steps two frames for a picture drawn wholly
 # from it.
 
-# Power-on: the first room. A hole in the ceiling and a rope down through
-# it; a ladder, a bat, a coil and the shovel, one a level; a doorway on the
-# right of the bottom level; the climber on the second ledge
+# Power-on: the cave's first screen, from tools/downclimb_model.py. The hatch
+# in the ceiling and the diggers' rope down to the first floor; ladders down
+# from the first and second levels; a drip in the fourth; doorways; the
+# climber beside the rope
 [m1-start]
 BREAK FR 20
 RUN
@@ -16,7 +17,7 @@ RUN
 # a doorway on both sides of every level; the rope at the far left in every
 # band; a ladder at the far left of level 0 and a coil at the far right of
 # level 1; a drip as high as it goes in level 2 and a bat as low in level 3;
-# every ledge gone but the floor
+# a hole in both halves of every ledge but the floor
 [m1-edges]
 BREAK FR 20
 RUN

@@ -38,12 +38,21 @@ The handoff brief gives each later spec one pass before its game starts, to fold
 - **Collisions are the TIA's latches,** read once a frame under the cave into one byte: the climber against rock, against the rope, and against a level's object.
 - **Cost.** The kernel is 400 bytes where section 8 allowed 320, or 415 with its margin. RAM is 65 of 128 for the test, 14 of it Text48's.
 
-**Not settled by M1, and M2's to settle on the model before any of it is built:**
+**The cave, proposed on the model** (decision 45, `tools/downclimb_model.py`). It waits for the author's view before any of it goes into the cartridge. Where it differs from sections 2, 3 and 5:
 
-- Where across a floor's edge its hole, ladder or drop is. Section 5 gives the kind and no place.
-- Which level a doorway is on.
-- How the four levels inside a room connect: which have ladders, and where the gaps are. Section 5's hash has three bits for one ledge pattern and nothing for ladders.
-- How a long pitch looks from above, so that it is not mistaken for a short drop.
+- **A room is one level, and the screen shows four.** Section 2 has a room as one screen with four levels of ledge inside it. Getting up through four levels inside every room needs three ladders, and a level holds one object, so a room would have no room for a bat, a coil or the shovel. As proposed a cell of the cave is one level of one shaft: a floor, two walls and one thing. The screen shows four cells of a shaft, one above another, with the floor of the cell above them as the ceiling. The cave is still 16 shafts by 16 levels, 256 cells. It is 64 screens, four tall and sixteen wide, where section 2 had 256.
+- **You can see what is under you.** A hole with a floor under it is a short drop. Two or more holes in line are a long pitch. Both are on the screen before you step off, which is what decision 28 asks. A hole in the bottom of a screen never has a hole under it, so the one drop you cannot see the end of is always a short one.
+- **A cell's floor is sealed, has a ladder through it, or has a hole.** Section 5 had four kinds, with the long pitch as its own. Here a long pitch is what holes in line make.
+- **Every hole in a shaft is in the same place across,** one of six in the left half of the floor or six in the right, by the shaft. So one rope, which is all the kernel has, serves a whole screen: a rope hung at a hole hangs straight down through any holes under it to the first floor that is not one, and the climber can step off it at any floor on the way.
+- **A hole is 16 pixels wide, one jump.** Jumping it is how you cross a floor. Missing it is how you go down without meaning to.
+- **A ladder goes up through the floor above.** It is the cell's one thing, so a cell with a ladder up has no coil or hazard, and the shovel is put where no ladder comes down.
+- **Two hashes of the cell's byte,** with different constants: the first for the floor, the wall and the thing, the second for where across the thing is. Section 5 had one.
+- **The hatch is over shaft 10 and the diggers' rope hangs from it** to the first floor. That rope costs the player none of theirs.
+- **The proof** (`tools/prove_cave.py`, gate 7) searches where the climber is, which holes have ropes and whether the shovel is held. In the chosen cave the shovel on level 9 comes out with 2 ropes and not with 1, and the shovel on level 15 with 3 and not with 2. Game 1 starts with 3. The coils lying in the cave are not counted on.
+- **`tools/find_world.py`** tried 255 constants with the hatch over six shafts and scored the 166 caves that fit. The numbers of the best are in the model.
+- **`cave/`** has the map, the two routes the proof found, and three screens drawn by the M1 kernel from the model's bytes.
+
+Still open, for M4 on the model: how far and how high the jump goes, what the climber does at the lip to hang a rope, and what a rotten floor does. The model takes a rotten floor as one that can be crossed.
 
 ## 1. Why this one, and what to stay clear of
 

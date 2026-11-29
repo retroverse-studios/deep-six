@@ -4,7 +4,7 @@
 ; and four levels, each level with one object, a rope, and the climber, all
 ; from RAM. The stick moves the climber anywhere. Fire makes everything
 ; again at random every frame it is held. SELECT held keeps the picture
-; still. RESET brings back the first room.
+; still. RESET brings back the first screen.
 ;
 ; The status strip, at the bottom as in Piton and Soundings: the climber's x,
 ; a blank, and the pair his boots are on, 9 to 87.
@@ -261,9 +261,10 @@ Start
         lda #$5D                ; any seed but zero
         sta randLo
                                 ; and into Scene
-; Scene: the first room. A hole in the ceiling with a rope down through it to
-; the first ledge; a ladder, a bat, a coil and the shovel, one a level; a
-; doorway on the right of the bottom level; the climber on the second ledge.
+; Scene: the first screen of the cave, as tools/downclimb_model.py makes it:
+; the hatch in the ceiling and the rope the diggers left, down to the first
+; floor; ladders down from the first and second levels; a drip in the
+; fourth; the climber beside the rope.
 Scene
         ldx #SceneEnd-SceneData-1
 .copy
@@ -273,12 +274,12 @@ Scene
         bpl .copy
         jmp Digits
 SceneData
-        .byte 60, 41, 0         ; climbX, climbG, pose
-        .byte 78                ; ropeX
-        .byte $F2, $F0, $F0, $C0, $00           ; info: a rope in band 0, a doorway right of level 3
-        .byte %011010, %010000, %000011, %100110, %000000  ; ledge: the ceiling's hole is in the middle
-        .byte 1, 4, 2, 3, 0     ; kind: ladder, bat, coil, shovel
-        .byte 112, 60, 100, 28  ; objX
+        .byte 64, 20, 0         ; climbX, climbG, pose
+        .byte 51                ; ropeX
+        .byte $F2, $C0, $C0, $30, $00           ; info
+        .byte $05, $00, $00, $00, $00           ; ledge
+        .byte 0, 1, 1, 5, 0     ; kind
+        .byte 98, 116, 110, 92  ; objX
         .byte 9                 ; hazOff
 SceneEnd
 

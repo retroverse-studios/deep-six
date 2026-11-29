@@ -69,12 +69,12 @@ def check_walk(run, say):
     for _ in range(3):
         r.frame()
     first = [ram("climbX"), ram("climbG")] + [ram("info", k) for k in range(5)] + [ram("kind", k) for k in range(4)]
-    say("power-on shows the first room", first == [60, 41, 0xF2, 0xF0, 0xF0, 0xC0, 0x00, 1, 4, 2, 3], f"{first}")
+    say("power-on shows the cave's first screen", first == [64, 20, 242, 192, 192, 48, 0, 0, 1, 1, 5], f"{first}")
     for _ in range(20):
         r.frame(stick="R")
     for _ in range(10):
         r.frame(stick="U")
-    say("the stick moves the climber", (ram("climbX"), ram("climbG")) == (80, 31), f"{ram('climbX')}, {ram('climbG')}")
+    say("the stick moves the climber", (ram("climbX"), ram("climbG")) == (84, 10), f"{ram('climbX')}, {ram('climbG')}")
     for _ in range(200):
         r.frame(stick="L")
     for _ in range(100):
@@ -91,4 +91,4 @@ def check_walk(run, say):
     say("fire makes a new room every frame, with everything in its range", ok and len(seen) > 190, f"{len(seen)} rooms")
     r.frame(reset=True)
     r.frame()
-    say("RESET brings back the first room", (ram("climbX"), ram("climbG"), ram("ledge")) == (60, 41, 0b011010))
+    say("RESET brings back the first screen", (ram("climbX"), ram("climbG"), ram("ledge")) == (64, 20, 5))

@@ -16,20 +16,21 @@ reaches them, so the two halves are free of each other.
 LedBits is the same patterns for the game's logic: two bytes, the left
 column in bit 7 of the first.
 
-The patterns here are M1's, chosen to test the kernel. The game's own come
-with the room model in M2.
+The patterns are the game's: a whole floor, one that has given way, and a
+hole one jump wide in each of six places. tools/downclimb_model.py says
+which a cell's floor is.
 """
 import sys
 
 PATTERNS = [
-    "################",
-    "######....######",
-    "########........",
-    "........########",
-    "###...####...###",
-    "................",
-    "####........####",
-    "..############..",
+    "################",         # 0: whole
+    "................",         # 1: gone: a rotten floor that has given way
+    ".####...........".replace("#", "x").replace(".", "#").replace("x", "."),   # 2 to 7: a hole 4 columns
+    "...####.........".replace("#", "x").replace(".", "#").replace("x", "."),   # wide, in one of six places
+    ".....####.......".replace("#", "x").replace(".", "#").replace("x", "."),
+    ".......####.....".replace("#", "x").replace(".", "#").replace("x", "."),
+    ".........####...".replace("#", "x").replace(".", "#").replace("x", "."),
+    "...........####.".replace("#", "x").replace(".", "#").replace("x", "."),
 ]
 WALL_R = 0x30
 
