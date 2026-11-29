@@ -468,7 +468,8 @@ The author liked the forward throw in the air and asked how to make it consisten
 3. **What it adds and what it costs the player.** A throw can now go backward, against the way you are flying, which the old rule did not allow. Holding the stick the wrong way throws the wrong way. Up no longer does anything in the air.
 4. **Cost.** 4 bytes smaller: the stick's two bits are tested where they lie, and the climber's facing is not used. ROM 16 bytes free of 4,064, RAM 107 of 128, stack 8 of 8. Vertical blank keeps 4.8 lines spare and overscan 3.0.
 5. **Checked.** Gate 7 finds all 510 crossings, 64 relics and 8 rail ends, in the same times as before. Gate 8's 118,443 frames are identical, with 252 throws in the air: 131 straight up, 48 left and 73 right. The gate now fails if any of the three was never thrown. Two cartridges broken on purpose fail it: left not aiming, and the floor throw taking the aim. Gates 1 to 5 pass at full length, 104,456 frames, with gate 6's pictures, the rope sweep and the selftest.
-6. **Said to the author the same day, for the record.** The Hollow's 255 chambers are the same in every run, so there is a map. A run could start at a different chamber each time for a few bytes, at the cost of the fixed first room that teaches the throw. Offered, not asked for.
+6. **The ring stays fixed.** The Hollow's 255 chambers are the same in every run, so there is a map. The implementer offered a different starting chamber each run. The author's answer, 2026-11-29: happy with the fixed ring, no random start. A random mode could be an advanced option one day, for a player who has finished every chamber, and only if it costs the game nothing in size. Not planned.
+7. **The author can hear the rope's creak** in Stella. They have not yet judged the ping's pitch.
 
 ## Open
 
