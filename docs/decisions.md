@@ -528,6 +528,15 @@ The author liked the forward throw in the air and asked how to make it consisten
 4. Checked on the live site in headless Chrome: the series page and its six boxes load, Piton's box leads to its page, the game starts in the browser on fire, and the manual, the 4,096-byte cartridge file and both source links answer.
 5. Not done: a `retroverse.studio` address, which needs a DNS record the implementer cannot make, and a card for the series on the studio's own site.
 
+## 34. Piton says where it sits in the series
+
+**Status:** Asked for by the author, 2026-11-29, before the next game is started. Built and published the same day.
+
+1. The manual has a section, "Where this cartridge fits", straight after the story: Piton is the fourth of six, it needs none of the others, the six in order with this one marked, what comes before it (Undercut's floor giving way) and what comes after (the rail end belongs to Rail Ghost's mine).
+2. Piton's page has the same: the six in a row with Piton marked "you are here", the before and after, and a link to the series page. Its menu has a link to it.
+3. Every later game's manual and page should carry the same section. It is part of the pattern now.
+4. Piton's page now says so if the player's script fails to load. One load in a local test had failed silently.
+
 ## Open
 
 1. **Licence.** Settled by decision 31: MIT for code, CC BY-NC 4.0 for text.

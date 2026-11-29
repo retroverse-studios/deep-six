@@ -16,6 +16,7 @@
     <a href="#play" aria-current="page">Play</a>
     <a href="manual.html">Manual</a>
     <a href="#download">Download</a>
+    <a href="#series">The series</a>
   </nav>
 </div></header>
 
@@ -83,9 +84,24 @@
   <p class="keys">In Stella: <kbd>Space</kbd> is fire and starts a game, the arrow keys move, <kbd>F1</kbd> is SELECT and <kbd>F2</kbd> is RESET.</p>
 </section>
 
-<section>
-  <h2>Where it fits</h2>
-  <p>Piton is the fourth of six games that make one trip through the world. The first three take you down through the sea and the rock. Piton goes round the centre. The last two take you out the far side and up into the sky. <a href="../">See the series</a>.</p>
+<section id="series">
+  <h2>Where it fits in The Deep Six</h2>
+  <p>Piton is the fourth of six games that tell one journey, down through the world and out the far side. You do not need the others to play it. Play them all in number order and the story runs straight through.</p>
+  <ol class="fits">
+    <li><span class="no">1</span><b>Soundings</b><span>The sea · down</span></li>
+    <li><span class="no">2</span><b>Downclimb</b><span>The shaft · down and back</span></li>
+    <li><span class="no">3</span><b>Undercut</b><span>The rock · down</span></li>
+    <li class="here" aria-current="true"><span class="no">4</span><b>Piton</b><span>The Hollow · round</span><em>You are here</em></li>
+    <li><span class="no">5</span><b>Rail Ghost</b><span>The mine · out</span></li>
+    <li><span class="no">6</span><b>Cloudbase</b><span>The sky · up</span></li>
+  </ol>
+  <ul class="facts">
+    <li><b>Before Piton</b>Undercut ends when the floor gives way under you. That fall is where Piton begins.</li>
+    <li><b>After Piton</b>The rail end you touch to finish belongs to the mine of Rail Ghost. Climb it, and the way out begins.</li>
+  </ul>
+  <div class="buttons">
+    <a class="btn" href="../">See the whole series</a>
+  </div>
 </section>
 
 </main>
@@ -106,6 +122,11 @@
   var reset = document.getElementById('reset');
   var select = document.getElementById('select');
   var diff = document.getElementById('diff');
+  if (!window.DeepSixPlayer) {            // the player's script did not arrive
+    power.disabled = true;
+    status.textContent = 'The player did not load. Reload the page to try again.';
+    return;
+  }
   var player = window.DeepSixPlayer.mount({
     canvas: document.getElementById('tv'),
     rom: 'piton.bin',

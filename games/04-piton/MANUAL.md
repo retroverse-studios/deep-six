@@ -59,6 +59,32 @@ your side of the world.
 
 ---
 
+## WHERE THIS CARTRIDGE FITS
+
+PITON is the fourth of the six cartridges of THE DEEP SIX. Together they
+tell one journey, down through the world and out the far side.
+
+You do not need the others to play this one. Everything you need is in
+this booklet. If you do play them all, play them in number order and the
+story runs straight through.
+
+| No. | Cartridge | Where you are | Which way |
+|---|---|---|---|
+| 1 | Soundings | The sea | Down |
+| 2 | Downclimb | The shaft | Down, and back up |
+| 3 | Undercut | The rock | Down |
+| **4** | **PITON, this cartridge** | **The Hollow, at the centre** | **Round** |
+| 5 | Rail Ghost | A mine dug from the far side | Out |
+| 6 | Cloudbase | The far-side sky | Up |
+
+**Before this cartridge.** Undercut ends when the floor gives way under
+you. That fall is where PITON begins.
+
+**After this cartridge.** The rail end you touch to finish belongs to the
+mine of Rail Ghost. Climb it, and the way out begins.
+
+---
+
 ## GETTING STARTED
 
 Insert the cartridge with the power OFF, then switch the console ON. Use
