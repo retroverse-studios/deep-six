@@ -88,7 +88,7 @@ def rom_state(run, sym):
     def bcd(v):
         return (v >> 4) * 10 + (v & 15)
 
-    out["state"] = {0: pm.PLAY, 1: pm.WAIT, 2: pm.OVER}.get(b("gState"), f"bad {b('gState')}")
+    out["state"] = {0: pm.PLAY, 1: pm.WAIT, 0x80: pm.OVER}.get(b("gState"), f"bad {b('gState')}")
     out["variation"] = b("variation")
     out["lives"] = b("lives")
     out["secs"] = b("secHi") * 60 + bcd(b("secLo"))
@@ -160,7 +160,7 @@ def poke(run, sym, s):
     b("roomSeed", s.seed)
     b("roomChange", s.change)
     b("sinM", abs(pm.sin_u(s.angle)))
-    b("gState", {pm.PLAY: 0, pm.WAIT: 1, pm.OVER: 2}[s.state])
+    b("gState", {pm.PLAY: 0, pm.WAIT: 1, pm.OVER: 0x80}[s.state])
     b("variation", s.variation)
     b("lives", s.lives)
     b("secHi", s.secs // 60)

@@ -471,6 +471,19 @@ The author liked the forward throw in the air and asked how to make it consisten
 6. **The ring stays fixed.** The Hollow's 255 chambers are the same in every run, so there is a map. The implementer offered a different starting chamber each run. The author's answer, 2026-11-29: happy with the fixed ring, no random start. A random mode could be an advanced option one day, for a player who has finished every chamber, and only if it costs the game nothing in size. Not planned.
 7. **The author can hear the rope's creak** in Stella. They have not yet judged the ping's pitch.
 
+## 30. Piton: the cave turns grey when a run is over
+
+**Status:** Asked for by the author, 2026-11-29: "shall we dull the screen so a little more obvious". Built the same day. The author has seen the picture in the report and has not yet seen it in play.
+
+1. **What the player sees.** When a run ends, the cave's blue background turns grey, lighter near the roof and black at the bottom as before. The roof, the floor, the pit, the climber and the strip keep their colours. It is the same for a run that reached the echo and one that did not. Starting the next run brings the blue back.
+2. **How.** The game-state byte is 0 in a run, 1 waiting and now $80 when the run is over. The kernel exclusive-ors it into the cave's background colour. $80 takes the hue away. 1 changes only bit 0, which the TIA does not read, so the waiting screen is as it was.
+3. **It saved 10 bytes.** The cave's blue used to come from a 12-byte table. It is now `$7F + Y / 8`, worked out in the kernel, which gives the same colours. 26 bytes are free of 4,064. RAM is unchanged at 107.
+4. **It cost one cycle of the kernel's margin.** The cave's second line ends a cycle later. The line that leaves the cave for the floor now reaches its WSYNC by cycle 75 of 76, where it had been 74.
+5. **Checked.** Gates 1 to 5 pass at full length: all 104,456 frames are 262 lines and all 158,459,752 kernel writes land inside their windows. Gate 6 compares every other picture with its approved copy and finds them the same, the waiting screen among them, so the worked-out blue matches the table's. The end-of-run picture was the one that changed. The implementer looked at it and approved it, and showed it to the author. Gate 8's 118,443 frames are identical, the rope sweep passes 200 ropes and the selftest passes. Vertical blank keeps 4.8 lines spare and overscan 3.0.
+6. **For the record, said to the author the same day.**
+   - The six cartridges stay independent. A 2600 runs one cartridge at a time, so nothing on the console can pass from one game to the next. What joins them is the story in the manuals, the figure, the ping, and the web hub in the series bible: a map page where choosing a place loads that game in a browser emulator. The hub is not built. The carry between carts stays on hold under decision 3.
+   - The first chamber, waiting, is the title screen. A logo does not fit.
+
 ## Open
 
 1. **Licence.** MIT for code and CC BY-NC-SA for story and manuals, as in Stella's Evolution, or something else?

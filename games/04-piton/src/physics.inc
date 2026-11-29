@@ -26,7 +26,7 @@
 
 PLAY            = 0             ; gState
 WAIT            = 1
-OVER            = 2
+OVER            = $80           ; the kernel takes the cave's blue away with it
 
 GROUND          = 0
 AIR             = 1

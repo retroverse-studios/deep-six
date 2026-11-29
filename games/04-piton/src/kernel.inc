@@ -144,17 +144,20 @@ CaveA
         lda (gfx0),y
         and (mask0),y
         sta GRP0                ; 47 with a page crossed
-        tya
-        lsr
-        lsr
-        lsr
-        tax
-        lda CaveBg,x
-        sta bg                  ; 64  for the next pair
+        tya                     ; the next pair's background: blue, lighter
+        lsr                     ; near the roof: $7F + Y / 8, and the TIA does
+        lsr                     ; not read bit 0. gState is 0 in a run and 1
+        lsr                     ; waiting, which change nothing, and $80 once
+        clc                     ; the run is over: the blue goes and the cave
+        adc #$7F                ; is grey (decision 30)
+        IFNCONST ROPETEST
+        eor gState
+        ENDIF
+        sta bg                  ; 65  for the next pair
         cpy #12
-        bne CaveA               ; 69
+        bne CaveA               ; 70
 CaveEnd
-        jmp FloorA              ; 71: FloorA's WSYNC lands by 74
+        jmp FloorA              ; 72: FloorA's WSYNC lands by 75
 
 
         IF (RoofA / 256) != (RoofEnd / 256)

@@ -54,9 +54,6 @@ RoofRowTab                      ; Y 72-88 -> roof row. Y 72 is the first cave pa
 RoofCol                         ; COLUPF by roof row: solid grey, rotten brown
         .byte $06, $06, $F2, $F2
 
-CaveBg                          ; COLUBK by Y / 8, lighter near the roof
-        .byte $80, $80, $80, $82, $82, $84, $84, $86, $86, $88, $88, $88
-
 Climber                         ; hands at columns 3 and 4 of the top row
         .byte %01100110         ; 9  boots
         .byte %00100100         ; 8  legs

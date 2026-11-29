@@ -157,7 +157,7 @@ sinM            ds 1            ; 127 |sin(angle)|, kept by PlaceOnRope
 roomSeed        ds 1            ; the room byte, rand.inc's LFSR
 roomChange      ds 1            ; 1 or -1: a side was crossed, build the next room
 ; the run
-gState          ds 1            ; PLAY 0, WAIT 1, OVER 2
+gState          ds 1            ; PLAY 0, WAIT 1, OVER $80: the kernel reads it
 lives           ds 1
 relics          ds 1            ; BCD
 relicBits       ds 4            ; bit n: relic n is collected
@@ -484,7 +484,10 @@ PlaceObjects
         lda #$FF
         adc #0
         sta ENABL
-        lda #$88                ; CaveBg for Y = 72
+        lda #$88                ; the cave's background for Y = 72, grey once
+        IFNCONST ROPETEST
+        eor gState              ; the run is over, as in the kernel
+        ENDIF
         sta bg
 
         rts
