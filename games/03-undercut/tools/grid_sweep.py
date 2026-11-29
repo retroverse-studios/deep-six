@@ -37,6 +37,7 @@ import subprocess
 import sys
 import tempfile
 import termios
+import threading
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "..", "..", "shared", "tools"))
@@ -65,10 +66,18 @@ def session(rom, sym, samples, tmp):
     proc = subprocess.Popen([gopher(), "headless", rom], stdin=slave, stdout=subprocess.PIPE,
                             stderr=subprocess.STDOUT, text=True)
     os.close(slave)
+    # Read what it prints while writing its commands. 200 samples print more
+    # than a pipe holds, and a full pipe stops Gopher2600 reading: the first
+    # 200-sample run hung that way.
+    chunks = []
+    reader = threading.Thread(target=lambda: chunks.append(proc.stdout.read()), daemon=True)
+    reader.start()
     for c in cmds:
         os.write(master, (c + "\n").encode())
-    out, _ = proc.communicate(timeout=3600)
+    proc.wait(timeout=3600)
+    reader.join(timeout=60)
     os.close(master)
+    out = "".join(chunks)
     values = [int(v, 16) for v in re.findall(r"\(RAM\) = 0x([0-9a-f]{2})", out)]
     frames = re.findall(r"top: (\d+), bottom: (\d+), total: (\d+)", out)
     if len(values) != NBYTES * samples or len(frames) != samples:
