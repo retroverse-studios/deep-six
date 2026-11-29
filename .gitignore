@@ -20,3 +20,6 @@ __pycache__/
 
 # The browser player's build tools (hub/player is the built, committed output)
 node_modules/
+
+# The ROM exception above must not let macOS metadata back in
+._*
