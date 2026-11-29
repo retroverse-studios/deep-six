@@ -626,11 +626,13 @@ def move(s, room, stick="", fire=False):
                     attach(s, x8, (y8 | 3) + 1)                # holds at the rock's underside
                     return                                     # and the swing starts next frame
 
-    # Throwing. From the floor the piton goes straight up: at 45 degrees it
-    # ran out of rope before it reached any rock, in every room (decision 28).
-    # In the air it goes the way you face, or straight up while up is held.
+    # Throwing. Fire alone throws straight up. In the air the stick aims it:
+    # left or right with fire throws at 45 degrees that way, and both at once
+    # is neither (decision 29). From the floor it is always straight up: at
+    # 45 degrees it ran out of rope before it reached any rock (decision 28).
     if press and s.mode in (GROUND, AIR) and not s.piton:
-        s.piton = (s.x, s.y, 0 if s.mode == GROUND or "U" in stick else s.facing)
+        aim = ("R" in stick) - ("L" in stick) if s.mode == AIR else 0
+        s.piton = (s.x, s.y, aim)
         snd(s, SND_THROW, "throw")
         press = False
 

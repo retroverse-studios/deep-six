@@ -452,10 +452,23 @@ The author lost a life and could not tell why. They asked whether a hard landing
     - The narrower hotspot rule in decision 27, point 8, is approved on one condition: only if the bytes are used. It is not applied yet. Apply it when a change needs more room than is free, and say so then.
     - The forward throw in the air stays. The author likes it, was torn about cutting it, and asked how to make it consistent and whether it fails when the climber is low.
     - It does, and so does the straight-up throw. Measured over 85 rooms, three places, three speeds across and four speeds down: with the hands in the top half of the cave, above pair 36, a forward throw holds in 92 to 100 percent of tries and a straight-up one in 85 to 94. Lower down both fall away: 58 and 70 percent at pair 44, 34 and 44 at pair 52, 5 and 21 just above the floor. The climber keeps falling while the piton flies, and the rope is 64 pairs. So the rule for the player is to throw again straight after letting go, while still high.
-    - The implementer's proposal, not yet answered: aim with the stick. Fire alone throws straight up everywhere. In the air, left or right with fire throws at 45 degrees that way. It is about 4 bytes smaller than the throw as built.
+    - The implementer's proposal: aim with the stick. The author took it: decision 29.
 11. **Asked and not answered.**
     - The clock. Game 1 allows 11.25 seconds a room and the proof's own crossings of a room with no floor take 9.2.
     - The feel questions from M3 and the hazard questions from M5.
+
+## 29. Piton: the throw is aimed with the stick
+
+**Status:** Decided by the author, 2026-11-29. Built and verified the same day. Nobody has played it yet.
+
+The author liked the forward throw in the air and asked how to make it consistent. As built in decision 28, fire did one thing on the floor and another in the air, and straight up in the air needed the stick held up.
+
+1. **The rule.** Fire alone throws straight up, on the floor and in the air. In the air, fire with left or right throws at 45 degrees that way. Both at once is straight up. From the floor it is always straight up, for decision 28's reason. So the piton goes where the stick points, and fire by itself always does the same thing.
+2. **Why it should suit play.** A player pumping a swing is holding the stick the way they swing. They let go with fire, and the next press throws ahead with the stick where it already is. Letting the stick go throws straight up.
+3. **What it adds and what it costs the player.** A throw can now go backward, against the way you are flying, which the old rule did not allow. Holding the stick the wrong way throws the wrong way. Up no longer does anything in the air.
+4. **Cost.** 4 bytes smaller: the stick's two bits are tested where they lie, and the climber's facing is not used. ROM 16 bytes free of 4,064, RAM 107 of 128, stack 8 of 8. Vertical blank keeps 4.8 lines spare and overscan 3.0.
+5. **Checked.** Gate 7 finds all 510 crossings, 64 relics and 8 rail ends, in the same times as before. Gate 8's 118,443 frames are identical, with 252 throws in the air: 131 straight up, 48 left and 73 right. The gate now fails if any of the three was never thrown. Two cartridges broken on purpose fail it: left not aiming, and the floor throw taking the aim. Gates 1 to 5 pass at full length, 104,456 frames, with gate 6's pictures, the rope sweep and the selftest.
+6. **Said to the author the same day, for the record.** The Hollow's 255 chambers are the same in every run, so there is a map. A run could start at a different chamber each time for a few bytes, at the cost of the fixed first room that teaches the throw. Offered, not asked for.
 
 ## Open
 

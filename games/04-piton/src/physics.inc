@@ -171,18 +171,17 @@ Physics
         bpl .modes
         lda pDir
         bne .modes
-        ldx #2                  ; straight up from the floor (decision 28),
-        lda pMode               ; and in the air while up is held
+        ldx #2                  ; straight up: always from the floor (decision
+        lda pMode               ; 28), and in the air with the stick at rest
         beq .dir
         cmp #ROPE
         bcs .modes              ; GROUND or AIR only
-        lda stick
-        and #STICK_U
-        bne .dir
-        lda facing              ; else, in the air, the way you face: 1 or 3
-        clc
-        adc #2
-        tax
+        bit stick               ; in the air the stick aims it (decision 29):
+        bpl .notR               ; N is right, V is left. 3 is up and right,
+        inx                     ; 1 up and left, and both at once is neither
+.notR
+        bvc .dir
+        dex
 .dir
         stx pDir
         ldx #3                  ; the piton leaves the hands: px, py = x, y

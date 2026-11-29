@@ -13,7 +13,8 @@ short closed loop of frames run on the physics model:
   tied on         climb, walk on (off the ledge: a swing), walk back, let go
   on the rope     pump with the swing, pump and climb at the bottom,
                   climb, slide, let go when swinging ahead past an angle
-  in the air      wait to land, throw ahead or up after a moment
+  in the air      wait to land, throw ahead (the stick held that way) or
+                  straight up after a moment
 
 A state is remembered coarsely (mode, position to 2 pixels, speeds, rope)
 so the search does not repeat itself. The most promising state, the one
@@ -133,15 +134,10 @@ def moves(s, d):
             if r.frame() or r.s.piton is None:
                 return
 
-    def throw(up):
-        def go(r):
-            if not up and r.s.facing != d:
-                if r.frame(fwd):
-                    return
-            if r.frame("U" if up else "", True):
-                return
-            settle(r)
-        return go
+    def throw(r):                       # from the floor: fire, and it goes straight up
+        if r.frame("", True):
+            return
+        settle(r)
 
     def hold(stick, n):
         def go(r):
@@ -183,7 +179,7 @@ def moves(s, d):
             for _ in range(n):
                 if r.frame() or r.s.mode != pm.AIR:
                     return
-            if r.frame("U" if up else "", True):
+            if r.frame("" if up else fwd, True):     # the stick aims it
                 return
             settle(r)
         return go
@@ -200,7 +196,7 @@ def moves(s, d):
     wait = [("wait", hold("", 16))] if busy else []
     if s.mode == pm.GROUND:
         return [("walk on", walk(fwd, 4)), ("walk on far", walk(fwd, 16)), ("walk back", walk(back, 6)),
-                ("throw", throw(True))] + wait
+                ("throw", throw)] + wait
     if s.mode == pm.TIED:
         return [("climb", hold("U", 6)), ("climb far", hold("U", 16)), ("walk on", walk(fwd, 4)),
                 ("walk on far", walk(fwd, 16)), ("walk back", walk(back, 6)), ("let go", let_go)] + wait

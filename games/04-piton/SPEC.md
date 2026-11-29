@@ -30,12 +30,14 @@ On entering any chamber you hear the series ping. The higher its pitch, the clos
 
 | Input | On the ground | Standing, tied on | In the air | On the rope |
 |---|---|---|---|---|
-| Left, right | Walk | Walk, paying out rope | Nothing | Pump the swing |
-| Up | Nothing | Climb: lifts you off the floor | Aim straight up | Climb (reel in) |
+| Left, right | Walk | Walk, paying out rope | Aim the throw | Pump the swing |
+| Up | Nothing | Climb: lifts you off the floor | Nothing | Climb (reel in) |
 | Down | Nothing | Nothing | Nothing | Slide down (pay out) |
 | Fire | Throw the piton straight up | Let go of the rope | Throw the piton | Let go |
 
-From the floor the piton flies straight up. In the air it flies up and forward at 45 degrees the way you face, or straight up while the stick is held up. (Decision 28: a 45-degree throw from the floor ran out of rope before it reached rock in every room, so it was a control that did nothing.)
+Fire alone throws the piton straight up, on the floor and in the air. In the air the stick aims it: fire with left or right throws at 45 degrees that way. So the piton goes where the stick points. (Decision 29.) From the floor it is always straight up, because a 45-degree throw from the floor ran out of rope before it reached rock in every room. (Decision 28.)
+
+A throw in the air holds best while you are high. With the hands in the top half of the cave an aimed throw holds in 92 to 100 percent of tries and a straight-up one in 85 to 94. Near the floor they hold in 5 and 21. You keep falling while the piton flies, and the rope is 64 pairs long. Throw again straight after letting go.
 
 With no run on, fire starts one, as RESET does. A run that ends makes a sound, and fire is ignored until that sound has finished, so a press already on its way cannot start the next run. RESET starts a run at any time. SELECT steps the game number and waits. (Decision 28.)
 
@@ -170,7 +172,7 @@ If a room fails, change the generator, not the room. For example, force a solid 
 
 The tool writes the winning input script for every room. The harness replays a sample of them on the ROM as part of gate 8.
 
-Built in M4 as a best-first search over the moves a player makes (walk, throw, climb, walk off a ledge, pump, pump and climb, let go past an angle, throw again in the air, ahead or straight up), with states remembered coarsely. All 510 crossings are found in under half a minute.
+Built in M4 as a best-first search over the moves a player makes (walk, throw, climb, walk off a ledge, pump, pump and climb, let go past an angle, throw again in the air, straight up or with the stick held ahead), with states remembered coarsely. All 510 crossings are found in under half a minute.
 
 ## 6. Physics
 
@@ -199,7 +201,7 @@ That is three multiplies a frame. The sine comes from a 33-byte quarter-wave tab
 
 **Letting go.** Speed along the arc is `3 L w / 128`, which is within 5 percent of `L w / 40.74`. It is kept in sixteenths of a pair a frame: `m = 3 L (|w| >> 3) >> 8`. Across is `m cos >> 3`, down is `m |sin| >> 3`, with the signs of `w` and the angle put back. You turn to face the way you fly. (Decisions 23 and 26.)
 
-**Throwing.** Fire throws straight up from the floor. In the air it throws the way you face, or straight up while up is held. A throw needs a new press, and after RESET or power-on fire counts as already held, so it has to be let go first. (Decision 27.) The piton moves 3 pixels and 3 pairs a frame. The model reads the room's playfield bytes, as the kernel draws them, rather than the collision latch, so the ROM and the model see the same rock. It gives up off a side, out of the top, or when the rope it would need is longer than 64 pairs. On solid rock the anchor is the rock's underside. The rope is as long as the distance from the hands to the anchor: the larger offset plus three eighths of the smaller. Standing, you stay standing, tied on. In the air, you are put on the rope at the angle you hang, from the arctangent table, with your sideways speed as angular speed: `m = min(|vx| >> 2, 255) * KTab[L]`, `w = (m >> 4) + (m >> 5)`, with the sign of `vx`. The swing starts the frame after the piton holds. (Decision 23.)
+**Throwing.** Fire throws straight up. In the air, left or right held with fire throws at 45 degrees that way, and both held at once is straight up. A throw needs a new press, and after RESET or power-on fire counts as already held, so it has to be let go first. (Decision 27.) The piton moves 3 pixels and 3 pairs a frame. The model reads the room's playfield bytes, as the kernel draws them, rather than the collision latch, so the ROM and the model see the same rock. It gives up off a side, out of the top, or when the rope it would need is longer than 64 pairs. On solid rock the anchor is the rock's underside. The rope is as long as the distance from the hands to the anchor: the larger offset plus three eighths of the smaller. Standing, you stay standing, tied on. In the air, you are put on the rope at the angle you hang, from the arctangent table, with your sideways speed as angular speed: `m = min(|vx| >> 2, 255) * KTab[L]`, `w = (m >> 4) + (m >> 5)`, with the sign of `vx`. The swing starts the frame after the piton holds. (Decision 23.)
 
 **Speed limit.** Angular speed is held to 7 units a frame at the start of each frame on the rope, so every product stays in range. Only climbing hard on a fast swing reaches it.
 

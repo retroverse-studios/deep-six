@@ -253,7 +253,7 @@ class Climber:
                 return {"stick": "R" if hx < p["spot"] else "L"}
             if s.piton:
                 return {}
-            return {"stick": "U" if p["up"] else "", "fire": self.t % 2 == 0}
+            return {"stick": "U" if p["up"] else "", "fire": self.t % 2 == 0}   # up, either way
         if s.mode == pm.TIED:
             if self.t % 97 == 0 and self.q.random() < 0.3:
                 return {"fire": True}                        # let go of the rope
@@ -275,9 +275,9 @@ class Climber:
                 self.plan = None
                 return {"fire": True}
             return {"stick": "R" if s.w >= 0 else "L"}
-        # in the air: often throw again
+        # in the air: often throw again, straight up or with the stick aiming it
         if self.q.random() < 0.15 and not s.piton:
-            return {"fire": True, "stick": self.q.choice(["", "U"])}
+            return {"fire": True, "stick": self.q.choice(["", "U", "L", "R", "R" if s.vx >= 0 else "L"])}
         return {}
 
 
@@ -383,7 +383,8 @@ def play(args):
     seen = {m: 0 for m in MODES}
     events = {"rocks and drips": 0, "lives lost to them": 0, "knocked off by a bat": 0, "rooms entered": 0, "w at its limit": 0, "landings over 4.0": 0, "throws": 0, "attaches standing": 0, "attaches in the air": 0, "releases": 0,
               "side exits": 0, "rock broken": 0, "landings": 0, "deaths": 0, "respawns": 0, "resets": 0,
-              "started by fire": 0, "fire held off by a sound": 0}
+              "started by fire": 0, "fire held off by a sound": 0,
+              "air throws up": 0, "air throws left": 0, "air throws right": 0}
     reset_prev = select_prev = False
     hold = False
     for f in range(frames):
@@ -456,6 +457,8 @@ def play(args):
         m0, flying0, rock0, exits0, _ = before
         if not flying0 and s.piton and s.mode in (pm.GROUND, pm.AIR):
             events["throws"] += 1
+            if m0 != pm.GROUND:
+                events["air throws " + ("left", "up", "right")[s.piton[2] + 1]] += 1
         if m0 == pm.GROUND and s.mode == pm.TIED:
             events["attaches standing"] += 1
         if m0 == pm.AIR and s.mode == pm.ROPE:
@@ -566,7 +569,8 @@ def main():
         if not mutate and want - set(heard):
             print(f"  FAIL  no run made these sounds, so they were not compared: {sorted(want - set(heard))}")
             sys.exit(1)
-        for k in ("started by fire", "fire held off by a sound", "landings over 4.0"):
+        for k in ("started by fire", "fire held off by a sound", "landings over 4.0",
+                  "air throws up", "air throws left", "air throws right"):
             if not mutate and not events.get(k):
                 print(f"  FAIL  no run had this, so it was not compared: {k}")
                 sys.exit(1)
