@@ -565,6 +565,20 @@ The spike is a test cartridge with no game in it: `games/03-undercut`. It had to
 3. Waiting on the author: the DNS record was made as `pitcon`, not `piton`. Until it is renamed, `piton.retroverse.studio` does not resolve. The `pitcon` record points at GitHub with no site behind it, and should be removed so that nobody else can claim it.
 4. HTTPS on a new custom domain waits for GitHub to issue a certificate. "Enforce HTTPS" is to be switched on once it has.
 
+## 37. Soundings' M1: the scrolling Band kernel
+
+**Status:** Built by the implementer, 2026-11-29, as the next step in the handoff brief's order. The author said to start. Points 2 and 3 change what the player sees from what the spec said, and section 13 of the spec asks the author about them.
+
+1. **The spec had its pass first.** Soundings' spec now opens with what Piton and Undercut taught and with M1 as built: section 0.
+2. **The trench is 84 pairs, and a band is exactly two wall rows.** The spec had 90 pairs and band boundaries offset from row boundaries. With 84, the screen always shows seven bands' worth: part of band 0, six whole, part of band 7. Eight band slots and sixteen row slots hold it with nothing left over, and they all move up together. Ten lines above the trench are spare.
+3. **It scrolls by the pair,** two lines at a time. A one-line scroll would shake the submarine.
+4. **One loop draws every pair,** and what is special about a pair is an event. Line A stores both players' pictures and then jumps through a 12-entry table by the pair's place in its band: write the thing's fine shift, set its picture and colour, read the next row's byte, look up that row's playfield. Line B stores the row's colour and playfield on every pair and looks up the next pair's pictures. Only the reposition pair has lines of its own. So the trench can start on any pair of a band without twelve ways in.
+5. **HMOVE on every line,** as in Piton, for an even bar down the left edge. A thing's fine shift is written a pair early and cleared 24 cycles after the HMOVE that uses it.
+6. **Found by looking, not by the sweep.** The first pictures had specks above the strip's digits. Player 1's delayed copy still held the last row of the bottom thing, and Text48 shows the delayed copy. The footer now clears it. The sweep compares the trench and not the strip; gate 6's approved pictures hold the strip.
+7. **Checked.** Gates 1 to 5 pass at full length: all 102,491 frames are 262 lines, and all 98,698,833 kernel writes land in their windows. Gate 6 has three approved pictures. `tools/trench_sweep.py` has Gopher2600 draw 200 random trenches, with a thing of any kind at any x and any scroll, and every one of 27,040 pixels in each is right. Four kernels broken on purpose each fail it: a thing's picture a pair late, the fine shift never cleared, a row begun a pair early, the reposition count one too many. A second emulator, 6502.ts, draws the same frame with no pixel different in lit or dark.
+8. **Cost.** ROM 2,464 bytes free of 4,064, with no game. The kernel's timed page is 229 bytes; its tables are 189, of which the submarine's 85 is the largest. RAM 78 of 128. Vertical blank keeps 10.6 lines spare with all eight bands' places worked out every frame, and overscan 13.9.
+9. **Next:** M2, the generator, the trench proof and collisions, with the Python model first.
+
 ## Open
 
 1. **Licence.** Settled by decision 31: MIT for code, CC BY-NC 4.0 for text.

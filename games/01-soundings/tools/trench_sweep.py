@@ -1,0 +1,214 @@
+#!/usr/bin/env python3
+"""Soundings' M1 test: random trenches drawn by Gopher2600 and compared,
+pixel by pixel, with what the RAM says the picture should be.
+
+    python3 tools/trench_sweep.py build/soundings.bin build/soundings.sym [--samples 200]
+
+The M1 ROM makes every row and band, the scroll and the submarine's x
+again at random each frame while fire is held. One Gopher2600 session
+holds fire and, for each sample, reads the 34 bytes the next frame will
+draw from, steps one frame, and takes its picture.
+
+For each sample this works out the trench's 169 lines from those bytes
+and the ROM's own tables, as src/kernel.inc says they are drawn, and
+compares all 27,040 pixels:
+
+  - the black bar HMOVE leaves over pixels 0 to 7 of every line;
+  - each row's walls and pillar, mirrored, in the walls' colour. A row
+    begins on the second line of a pair, at pairs 0 and 6 of a band;
+  - the submarine at its x, at its fixed height, in front of everything;
+  - each band's thing at its x on pairs 4 to 11 of the band, in its
+    kind's picture and colour, and nothing of it on pairs 0 to 3;
+  - the top band cut to its last pairs and the bottom band to its first.
+
+A thing a pixel out, a picture a pair early or late, a row begun on the
+wrong line or a stray playfield pixel is a wrong pixel. Colours are taken
+from the pictures: each TIA colour's RGB is the commonest where it is
+expected, and two different TIA colours must not look alike.
+
+It also checks that every frame is 262 lines and that the samples cover
+every scroll, every kind of thing, and things across the whole width.
+"""
+import argparse
+import collections
+import os
+import pty
+import re
+import subprocess
+import sys
+import tempfile
+import termios
+import threading
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(HERE, "..", "..", "..", "shared", "tools"))
+from scenes import gopher, unscale  # noqa: E402
+from vcs import symbols  # noqa: E402
+
+PAIRS = 84
+LINES = 1 + 2 * PAIRS
+STATE = [("rowByte", 16), ("bandX", 8), ("bandKind", 8), ("scroll", 1), ("subX", 1)]
+NBYTES = sum(n for _, n in STATE)
+BLACK = 0
+
+
+def session(rom, sym, samples, tmp):
+    addrs = [f"${sym[name] + k:02X}" for name, n in STATE for k in range(n)]
+    cmds = ["BREAK FR 60", "RUN", "STICK LEFT FIRE", "STEP FRAME", "STEP FRAME"]
+    for i in range(samples):
+        for k in range(0, len(addrs), 16):              # a command line must stay under 255 bytes
+            cmds.append("PEEK " + " ".join(addrs[k:k + 16]))
+        cmds += ["STEP FRAME", "TV FRAME", f"SCREENSHOT {tmp}/s{i:03d}.png"]
+    cmds.append("QUIT")
+    master, slave = pty.openpty()
+    attrs = termios.tcgetattr(slave)
+    attrs[3] &= ~termios.ECHO
+    termios.tcsetattr(slave, termios.TCSANOW, attrs)
+    proc = subprocess.Popen([gopher(), "headless", rom], stdin=slave, stdout=subprocess.PIPE,
+                            stderr=subprocess.STDOUT, text=True)
+    os.close(slave)
+    chunks = []                                         # read while writing: see Undercut's grid_sweep.py
+    reader = threading.Thread(target=lambda: chunks.append(proc.stdout.read()), daemon=True)
+    reader.start()
+    for c in cmds:
+        os.write(master, (c + "\n").encode())
+    proc.wait(timeout=3600)
+    reader.join(timeout=60)
+    os.close(master)
+    out = "".join(chunks)
+    values = [int(v, 16) for v in re.findall(r"\(RAM\) = 0x([0-9a-f]{2})", out)]
+    frames = re.findall(r"top: (\d+), bottom: (\d+), total: (\d+)", out)
+    if len(values) != NBYTES * samples or len(frames) != samples:
+        sys.exit(f"Gopher2600 gave {len(values)} values and {len(frames)} frames:\n{out[-1500:]}")
+    states = []
+    for i in range(samples):
+        v, st, k = values[i * NBYTES:(i + 1) * NBYTES], {}, 0
+        for name, n in STATE:
+            st[name] = v[k:k + n] if n > 1 else v[k]
+            k += n
+        states.append(st)
+    return states, [tuple(map(int, f)) for f in frames]
+
+
+class Rom:
+    """The tables the kernel reads, from the cartridge."""
+    def __init__(self, path, sym):
+        self.b = open(path, "rb").read()
+        self.sym = sym
+        self.wall = [self.table(n, 32) for n in ("WallPF0", "WallPF1", "WallPF2")]
+        self.pillar = self.table("PillarPF2", 8)
+        self.sub_row = self.table("SubRow", 85)
+        self.kind_col = self.table("KindCol", 8)
+        page = sym["ShapePage"] & 0xFF00
+        self.shape = [self.at((page | lo) - 8, 8) for lo in self.table("ShapeTop", 8)]   # bottom row first
+        self.col_sub, self.col_wall = sym["COL_SUB"], sym["COL_WALL"]
+
+    def at(self, addr, n):
+        return list(self.b[addr - 0xF000: addr - 0xF000 + n])
+
+    def table(self, name, n):
+        return self.at(self.sym[name], n)
+
+    def wall_line(self, byte):
+        """160 booleans for a row byte: the reflected playfield."""
+        w = byte >> 3
+        pf0, pf1, pf2 = self.wall[0][w], self.wall[1][w], self.wall[2][w] | self.pillar[byte & 7]
+        cols = [pf0 >> (4 + c) & 1 for c in range(4)] + [pf1 >> (7 - c) & 1 for c in range(8)] \
+            + [pf2 >> c & 1 for c in range(8)]
+        return [bool(cols[x // 4] if x < 80 else cols[(159 - x) // 4]) for x in range(160)]
+
+
+def expected(st, rom):
+    """169 lines of 160 TIA colour values: line 50, then 84 pairs."""
+    s = st["scroll"]
+    walls = [rom.wall_line(b) for b in st["rowByte"]]
+
+    def line(row, sprites):
+        px = [rom.col_wall if on and x >= 8 else BLACK for x, on in enumerate(walls[row])]
+        for x0, bits, col in sprites:
+            for k in range(8):
+                if bits >> (7 - k) & 1 and x0 + k >= 8:
+                    px[x0 + k] = col
+        return px
+
+    out = [line(s // 6, [])]                             # line 50: the top row, no players
+    for p in range(PAIRS):
+        y, bp, band = PAIRS - p, (p + s) % 12, (p + s) // 12
+        sprites = []
+        if bp >= 4:                                     # the band's thing, top row first
+            kind = st["bandKind"][band]
+            sprites.append((st["bandX"][band], rom.shape[kind][7 - (bp - 4)], rom.kind_col[kind]))
+        sprites.append((st["subX"], rom.sub_row[y], rom.col_sub))   # in front
+        row_b = (p + s) // 6                            # a row begins on line B
+        row_a = s // 6 if p == 0 else (p - 1 + s) // 6
+        out.append(line(row_a, sprites))
+        out.append(line(row_b, sprites))
+    return out
+
+
+def main():
+    ap = argparse.ArgumentParser(description="the Band kernel's sweep, in Gopher2600")
+    ap.add_argument("rom")
+    ap.add_argument("sym")
+    ap.add_argument("--samples", type=int, default=200)
+    ap.add_argument("--keep", help="a folder for the pictures of failed samples")
+    args = ap.parse_args()
+    sym = symbols(args.sym)
+    rom = Rom(args.rom, sym)
+    with tempfile.TemporaryDirectory() as tmp:
+        states, frames = session(os.path.abspath(args.rom), sym, args.samples, tmp)
+        imgs = [unscale(f"{tmp}/s{i:03d}.png", t, b) for i, (t, b, _) in enumerate(frames)]
+    want = [expected(st, rom) for st in states]
+
+    def black_score(img, exp, r0):                      # Gopher2600's black is (6, 6, 6)
+        px = img.load()
+        return sum((sum(px[x, r0 + y]) < 40) == (exp[y][x] == BLACK)
+                   for y in range(0, LINES, 3) for x in range(0, 160, 2))
+    first = imgs[0]
+    r0 = max(range(0, first.size[1] - LINES + 1), key=lambda r: black_score(first, want[0], r))
+
+    seen = collections.defaultdict(collections.Counter)
+    for img, exp in zip(imgs, want):
+        px = img.load()
+        for y in range(LINES):
+            for x in range(160):
+                seen[exp[y][x] >> 1].update([px[x, r0 + y]])
+    rgb = {v: c.most_common(1)[0][0] for v, c in seen.items()}
+    alike = [(a, b) for a in rgb for b in rgb if a < b and rgb[a] == rgb[b]]
+
+    bad, shown = 0, 0
+    cover = collections.defaultdict(set)
+    for i, (img, exp, st, (t, b, total)) in enumerate(zip(imgs, want, states, frames)):
+        px = img.load()
+        wrong = [(y, x) for y in range(LINES) for x in range(160) if px[x, r0 + y] != rgb[exp[y][x] >> 1]]
+        cover["scroll"].add(st["scroll"])
+        cover["kind"].update(st["bandKind"])
+        cover["thing x"].update(st["bandX"])
+        cover["submarine x"].add(st["subX"])
+        if wrong or total != 262:
+            bad += 1
+            if args.keep:
+                os.makedirs(args.keep, exist_ok=True)
+                img.save(os.path.join(args.keep, f"sample-{i:03d}.png"))
+            if shown < 6:
+                shown += 1
+                y, x = wrong[0] if wrong else (0, 0)
+                where = "line 50" if y == 0 else f"pair {(y - 1) // 2} line {'AB'[(y - 1) % 2]}"
+                print(f"  FAIL  sample {i}: scroll {st['scroll']}: {len(wrong)} wrong pixels, the first at {where}, "
+                      f"x {x}: wanted colour ${exp[y][x]:02X}, got {px[x, r0 + y]}; {total} lines")
+    if alike:
+        print(f"  FAIL  these TIA colours look the same in the picture, so they cannot be told apart: {alike}")
+    xs = cover["thing x"]
+    full = (cover["scroll"] == set(range(12)) and cover["kind"] == set(range(8))
+            and min(xs) <= 17 and max(xs) >= 142 and len(xs) >= 120)
+    if not full:
+        print(f"  FAIL  the samples did not cover every scroll and kind and the whole width: scroll "
+              f"{sorted(cover['scroll'])}, kinds {sorted(cover['kind'])}, {len(xs)} places from {min(xs)} to {max(xs)}")
+    print(f"trench sweep: {len(states)} random trenches, {LINES * 160:,} pixels each, the trench from picture row {r0}; "
+          f"every scroll 0 to 11, every kind of thing, {len(xs)} places from x {min(xs)} to {max(xs)}: "
+          f"{'all pass' if not (bad or alike or not full) else str(bad) + ' FAILED'}")
+    sys.exit(1 if bad or alike or not full else 0)
+
+
+if __name__ == "__main__":
+    main()

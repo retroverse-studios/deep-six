@@ -6,6 +6,32 @@ Take a submarine down a trench you cannot see. A ping lights the walls for a mom
 
 Read `docs/03-engine-spec.md` and `docs/04-verification-spec.md` first.
 
+## 0. Revised before building, and M1 as built
+
+The handoff brief gives each later spec one pass before its game starts, to fold in what the games before it taught. This is that pass, made on 2026-11-29 with M1 (decision 37). Where a section below disagrees with this one, this one is right.
+
+**From Piton and Undercut:**
+
+- A game has 4,064 bytes, not 4,096: nothing may sit in the last 26 before the vectors (decision 27).
+- The status strip is at the bottom (decision 20). Its 14 bytes of RAM are live right through the picture, so only the logic's temporaries can share them (decision 35). Section 7's "Text48's pointers overlap the kernel scratch" does not hold.
+- With no run on, fire starts one, and a run that ends makes a sound that keeps fire from starting the next for half a second (decision 28). Fire is also the ping, so the first press of a run must not ping.
+- The end of a run has to be plain to see (decision 30). Here the oxygen running out could put the lights out.
+- Nothing may cost the player that they could not see or hear coming (decision 28). The scrape's noise and the mine's tick are what make the dark fair, so M5's play-by-ear test is not optional.
+- Sound is one count a channel and no tables where that is enough (decision 27).
+- Every kernel gets a sweep: random states drawn by Gopher2600 and compared pixel by pixel with what the RAM says (decision 35).
+- The game gets a manual, a page with a player, a painted box and a section saying where it sits among the six (decisions 31, 32 and 34).
+
+**M1 as built** (`src/kernel.inc`), where it differs from sections 3, 4 and 6:
+
+- **The trench is 84 pairs of lines, not 90,** and one more line above them. That is seven bands exactly, so the screen always shows part of band 0, six whole bands and part of band 7: eight band slots and sixteen row slots, with nothing left over. Ten black lines above the trench are spare. Section 13 asks what to put there.
+- **A band is exactly two wall rows.** The spec had band boundaries three pairs below row boundaries, to keep a row from starting on a reposition pair. As built, rows start on pairs 0 and 6 of a band and the reposition pair is pair 2. The thing's picture and colour are set on pair 3 and it shows on pairs 4 to 11: eight rows, in the lower two thirds of its band.
+- **The trench scrolls by the pair,** two lines at a time: a pair every second frame at the normal rate, which is the spec's line a frame. A one-line scroll would shift a two-line kernel down a line on alternate frames and the submarine would shake.
+- **HMOVE is strobed on every line,** so the left edge has an even black bar 8 pixels wide, as in Piton. Strobing it only on reposition pairs would leave a notch in the left wall every 24 lines.
+- **A row's byte** is the wall's width in its top five bits and the pillar code in its bottom three. A width of 20 or more is solid rock.
+- **The submarine is at a fixed height,** so its picture comes straight from an 85-byte table indexed by the pair. No mask table and no pointer.
+- **A thing's x is 16 to 143.** The reposition can reach any of them.
+- The row's colour is one value for now, lit, so that the walls can be checked. M3 makes it the ping's light, on the same store.
+
 ## 1. Why this one, and what to stay clear of
 
 The ping is not new. Ping (A Batty Adventure), a 2013 homebrew in 4K, already reveals an invisible cave with a ping. Maze Craze flashed an invisible maze in 1980. The manual should credit Ping by name.
@@ -174,6 +200,8 @@ The numbers are tuned so that a vent arrives roughly every 40 seconds of steady 
 
 Text48's pointers overlap the kernel scratch.
 
+**Corrected (section 0).** They cannot, with the strip at the bottom. Text48 is 14 bytes and only the 3 shared temporaries can live inside it, so the total is 91 and 31 bytes are free. M1 uses 78 with no game in it: 16 rows, 24 for the bands, 16 of kernel scratch where 12 were planned, and Text48's 14.
+
 ## 8. ROM budget
 
 | Part | Estimate | With 30 percent |
@@ -189,7 +217,7 @@ Text48's pointers overlap the kernel scratch.
 | Sound | 200 | 260 |
 | Sprites | 90 | 115 |
 | **Total** | **1,980** | **2,580** |
-| **Free of 4,096** | **2,116** | **1,516** |
+| **Free of 4,064** | **2,084** | **1,484** |
 
 ## 9. Sound
 
@@ -216,7 +244,7 @@ Test for the claim in section 1. The harness plays a full dive with the picture 
 
 | No. | What exists at the end | Gates |
 |---|---|---|
-| M1 | Scrolling Band kernel with packed wall rows, the submarine, one thing per band | 1 to 6 |
+| M1 | Scrolling Band kernel with packed wall rows, the submarine, one thing per band. Done 2026-11-29: section 0 | 1 to 6, and the sweep |
 | M2 | Generator, the trench proof, collisions | 1 to 7 |
 | M3 | Ping, brightness, zones | 1 to 8 |
 | M4 | Oxygen, things, depth, states, mark | 1 to 8 |
@@ -240,3 +268,6 @@ Test for the claim in section 1. The harness plays a full dive with the picture 
 2. Is a mirrored trench acceptable, given that it is mostly dark?
 3. Should a ping cost oxygen at all? Without a cost the player will hold the button.
 4. How loud should the story be? Inside the cartridges it is three sounds: the second echo here, the beacon in Downclimb, and the answered ping at the end of Cloudbase.
+5. From M1: the trench scrolls two lines at a time. Is that smooth enough, in a game that is mostly dark?
+6. From M1: ten lines above the trench are spare. An oxygen gauge right across the screen there would read far better than the strip's two characters. Wanted?
+7. From M1: the trench is 84 pairs tall where the spec had 90, and a thing sits in the lower two thirds of its band. Both come from making a band exactly two rows.
