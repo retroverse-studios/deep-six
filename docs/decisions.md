@@ -812,6 +812,7 @@ The author asked for more than one way to play: each game on its own, and the si
 2. **Where it fits** says Undercut begins at the top of the shaft with the shovel, as decision 49 asked.
 3. **Its pictures** are gate 6's frames, scaled by `tools/manual_pictures.py`, and the map is `cave/map.png` from the model. One new scene, g-things, shows a bat, a rotten floor, a coil and the shovel's **+** in the strip.
 4. **The box** is painting A, seed 19 of the second prompt: the climber on a rope against the rock. `art/README.md` has both prompts and why the first was not used. The tag line is "Go down for the shovel, then climb back out".
+5. **The page,** `hub/downclimb/`, follows Soundings' page, with the browser player, four of the manual's frames, the download and where it fits. The series page now shows Downclimb as out and lights it on the trip's map, and Soundings' and Piton's pages link to it.
 
 ## Open
 

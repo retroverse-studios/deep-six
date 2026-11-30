@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Downclimb · The Deep Six</title>
+<meta name="description" content="Downclimb, game 2 of The Deep Six: climb down a shaft under the sea floor for the shovel the diggers left, hanging ropes as you go, then climb back out. A 4K Atari 2600 game. Play it in the browser or download the cartridge.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 16 16%27%3E%3Crect width=%2716%27 height=%2716%27 fill=%27%2308080c%27/%3E%3Ccircle cx=%278%27 cy=%278%27 r=%275%27 fill=%27none%27 stroke=%27%232424c8%27 stroke-width=%272%27/%3E%3Ccircle cx=%2713%27 cy=%278%27 r=%272%27 fill=%27%23fcfc54%27/%3E%3C/svg%3E">
+<link rel="stylesheet" href="../assets/site.css">
+</head>
+<body>
+
+<header class="bar"><div class="wrap">
+  <a class="brand" href="../">The Deep Six</a>
+  <nav>
+    <a href="#play" aria-current="page">Play</a>
+    <a href="manual.html">Manual</a>
+    <a href="#download">Download</a>
+    <a href="#series">The series</a>
+  </nav>
+</div></header>
+
+<main class="wrap">
+<section class="hero">
+  <div>
+    <p class="over">The Deep Six · Game 2 of 6 · The shaft</p>
+    <h1>Downclimb</h1>
+    <p class="lede">The hatch on the sea floor opened inward, onto air. Under it was a dry shaft, ledges cut into its walls, and a rope that was not old.</p>
+    <p>A ping comes up from the bottom, the same note the survey ship sent down. You go down after it with a few coils of rope. A rope you hang stays hung, and it is your only way back up. Deep in the shaft the ping leads to what the diggers left behind, and then the climb out begins.</p>
+    <div class="buttons">
+      <a class="btn primary" href="#play">Play in the browser</a>
+      <a class="btn" href="manual.html">Read the manual</a>
+      <a class="btn" href="#download">Download</a>
+    </div>
+  </div>
+  <img class="box" src="pictures/box-front.jpg" width="900" height="1200" alt="The box: DOWNCLIMB in tall letters over a painting of a climber in yellow on a rope against the rock of the shaft, his lamp shining behind him">
+</section>
+
+<section id="play">
+  <h2>Play</h2>
+  <div class="player">
+    <div class="screen" id="screen" tabindex="0" aria-label="The game screen. Click it, then use the arrow keys and Space.">
+      <canvas id="tv"></canvas>
+      <div class="cover" id="cover">
+        <button class="btn primary" id="power" type="button">Switch on</button>
+        <span class="keys" id="status">Sound on. The game runs in a 2600 emulator in your browser.</span>
+      </div>
+    </div>
+    <div class="switches" role="group" aria-label="Console switches">
+      <button class="btn" id="reset" type="button" disabled>RESET</button>
+      <button class="btn" id="select" type="button" disabled>SELECT</button>
+      <button class="btn" id="diff" type="button" aria-pressed="false" disabled>LEFT DIFFICULTY: B</button>
+    </div>
+    <p class="keys">Left and right walk, up and down climb a ladder or a rope. <kbd>Space</kbd> starts a game, and in a game it jumps: hold left or right with it to jump that way. Down at the edge of a hole climbs down the rope there, or hangs one of yours. SELECT picks game 1 to 4, which is the ropes you start with, and the left difficulty at A puts the shovel at the very bottom. Turn the sound up: the ping says how near the shovel is.</p>
+  </div>
+</section>
+
+<section>
+  <h2>What the cartridge shows you</h2>
+  <p>The painting is the shaft as the booklet tells it. The cartridge draws it in 4,096 bytes: four levels of one shaft at a time, the same yellow figure as in every game, and the ropes you hang.</p>
+  <div class="shots">
+    <figure><img src="pictures/title.png" width="800" height="642" alt="The top of the shaft: the hatch, the diggers' rope, the climber at its foot and the shovel beside him"><figcaption>The title. The shovel beside you is what you have come for. When the game starts, it is somewhere far below.</figcaption></figure>
+    <figure><img src="pictures/rope.png" width="800" height="642" alt="A rope hanging down through three holes in line, with the climber halfway down it"><figcaption>A rope you hang stays for the whole game. It is how you get back up.</figcaption></figure>
+    <figure><img src="pictures/things.png" width="800" height="642" alt="A bat, stones on a rotten floor, a coil of rope, and the climber carrying the shovel"><figcaption>Bats knock you off ropes. Stones mark a rotten floor. Coils give you more rope.</figcaption></figure>
+    <figure><img src="pictures/rotten.png" width="800" height="642" alt="A rotten floor given way, with the climber falling through it"><figcaption>Stand on stones for half a second and the floor gives way under you.</figcaption></figure>
+  </div>
+  <ul class="facts">
+    <li><b>Down, then up</b>The one game in the series that comes back. Every drop you step off without a rope is a way you cannot climb back.</li>
+    <li><b>Your ropes stay</b>Hang a rope at a hole and it is there for the rest of the game. You start with three. More lie in the shaft.</li>
+    <li><b>Follow the ping</b>Higher means nearer the shovel, and two notes mean nearer than before. With the shovel in hand it leads you home.</li>
+    <li><b>4,096 bytes</b>256 places, none of them stored: each is worked out from its own number when you get there. It runs on a real 2600.</li>
+  </ul>
+</section>
+
+<section id="download">
+  <h2>Download</h2>
+  <p>The cartridge file runs in any 2600 emulator, such as Stella, or on a real console through a flash cartridge. This is a test build: it is finished and playable, and it has not yet been released.</p>
+  <div class="buttons">
+    <a class="btn primary" href="downclimb.bin" download>Cartridge file <small>downclimb.bin · 4 KB</small></a>
+    <a class="btn" href="manual.html">Manual</a>
+    <a class="btn" href="https://github.com/retroverse-studios/deep-six/tree/main/games/02-downclimb">Source <small>MIT</small></a>
+  </div>
+  <p class="keys">In Stella: <kbd>Space</kbd> starts a game and jumps, the arrow keys walk and climb, <kbd>F1</kbd> is SELECT and <kbd>F2</kbd> is RESET.</p>
+</section>
+
+<section id="series">
+  <h2>Where it fits in The Deep Six</h2>
+  <p>Downclimb is the second of six games that tell one journey, down through the world and out the far side. You do not need the others to play it. Play them all in number order and the story runs straight through.</p>
+  <ol class="fits">
+    <li><span class="no">1</span><b><a href="../soundings/">Soundings</a></b><span>The sea · down</span></li>
+    <li class="here" aria-current="true"><span class="no">2</span><b>Downclimb</b><span>The shaft · down and back</span><em>You are here</em></li>
+    <li><span class="no">3</span><b>Undercut</b><span>The rock · down</span></li>
+    <li><span class="no">4</span><b><a href="../piton/">Piton</a></b><span>The Hollow · round</span></li>
+    <li><span class="no">5</span><b>Rail Ghost</b><span>The mine · out</span></li>
+    <li><span class="no">6</span><b>Cloudbase</b><span>The sky · up</span></li>
+  </ol>
+  <ul class="facts">
+    <li><b>Before Downclimb</b><a href="../soundings/">Soundings</a> ends at a hatch in the floor of the deepest trench in the sea. Downclimb begins under it.</li>
+    <li><b>After Downclimb</b>You climb out of the hatch with the diggers' shovel. Undercut begins at the top of the shaft, with that shovel in your hands and solid rock in front of you.</li>
+  </ul>
+  <div class="buttons">
+    <a class="btn" href="../">See the whole series</a>
+  </div>
+</section>
+
+</main>
+
+<footer><div class="wrap">
+  <p>The story, the series and the game concepts are Michael Borck's. The code, the sound and the test tools were developed with the help of generative AI models, working under his direction. He reviewed, edited and approved all of it.</p>
+  <p>The box painting was made with a generative image model from a description he approved. Code under the MIT licence. Manual, story, text and paintings © Michael Borck, CC BY-NC 4.0. The browser player is <a href="https://github.com/6502ts/6502.ts">6502.ts</a> by Christian Speckner, MIT licence. Atari and Atari 2600 are trademarks of Atari Interactive, Inc. This is an independent project, not made or endorsed by Atari.</p>
+  <p><a href="https://retroverse.studio">RetroVerse Studios</a></p>
+</div></footer>
+
+<script src="../player/player.js"></script>
+<script>
+(function () {
+  var screen = document.getElementById('screen');
+  var cover = document.getElementById('cover');
+  var power = document.getElementById('power');
+  var status = document.getElementById('status');
+  var reset = document.getElementById('reset');
+  var select = document.getElementById('select');
+  var diff = document.getElementById('diff');
+  if (!window.DeepSixPlayer) {            // the player's script did not arrive
+    power.disabled = true;
+    status.textContent = 'The player did not load. Reload the page to try again.';
+    return;
+  }
+  var player = window.DeepSixPlayer.mount({
+    canvas: document.getElementById('tv'),
+    rom: 'downclimb.bin',
+    worker: '../player/worker.js',
+    keys: screen
+  });
+
+  power.addEventListener('click', function () {
+    power.disabled = true;
+    status.textContent = 'Loading...';
+    player.start().then(function () {
+      cover.hidden = true;
+      [reset, select, diff].forEach(function (b) { b.disabled = false; });
+      screen.focus();
+    }).catch(function (e) {
+      power.disabled = false;
+      status.textContent = 'The emulator could not start: ' + e.message;
+    });
+  });
+
+  // RESET and SELECT are held while the button is down, as on the console,
+  // and for a tenth of a second at least: the game reads them once a frame,
+  // and a quick click could fall between two reads.
+  function hold(button, set) {
+    var since = 0, isDown = false;
+    function down(e) { e.preventDefault(); if (!isDown) { isDown = true; since = Date.now(); set(true); } }
+    function up() {
+      if (!isDown) return;
+      isDown = false;
+      setTimeout(function () { set(false); }, Math.max(0, 100 - (Date.now() - since)));
+      screen.focus();
+    }
+    button.addEventListener('pointerdown', down);
+    button.addEventListener('pointerup', up);
+    button.addEventListener('pointerleave', up);
+    button.addEventListener('keydown', function (e) { if (e.key === ' ' || e.key === 'Enter') down(e); });
+    button.addEventListener('keyup', function (e) { if (e.key === ' ' || e.key === 'Enter') up(); });
+  }
+  hold(reset, player.reset);
+  hold(select, player.select);
+
+  diff.addEventListener('click', function () {
+    var a = diff.getAttribute('aria-pressed') !== 'true';
+    diff.setAttribute('aria-pressed', String(a));
+    diff.textContent = 'LEFT DIFFICULTY: ' + (a ? 'A' : 'B');
+    player.leftDifficulty(a);
+    screen.focus();
+  });
+
+  // Keep the arrow keys and Space for the game while the screen has focus.
+  screen.addEventListener('keydown', function (e) {
+    if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', ' '].indexOf(e.key) >= 0) e.preventDefault();
+  });
+  screen.addEventListener('click', function () { screen.focus(); });
+  window.addEventListener('resize', function () { player.resize(); });
+})();
+</script>
+</body>
+</html>
