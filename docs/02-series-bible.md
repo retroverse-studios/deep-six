@@ -106,6 +106,8 @@ The first plan had each manual say: play the game number that matches your mark 
 
 What links the carts is the world: one figure, one trip, one sound, and screens that hand over.
 
+Decision 50 lifts the hold for one thing. A collection page on the site, and later a 32K cartridge with passwords, opens each game once the one before it ends with a mark. Nothing carries from one game into how the next starts.
+
 Two RAM addresses stay the same in all six carts. They cost nothing and would let a hub read a result later.
 
 | Address | Name | Meaning |
@@ -123,7 +125,7 @@ A static site in `hub/`, deployed the same way as the other Retroverse landing p
 
 **Play in the browser.** Choosing a place loads its ROM into an emulator on the page, with its manual beside it.
 
-**Which emulator.** The page talks to the emulator through two functions: load a ROM and set a console switch. A third, read a RAM byte, belongs to the carry and is on hold with it.
+**Which emulator.** The page talks to the emulator through two functions: load a ROM and set a console switch. A third, read a RAM byte, is for the collection page in decision 50, which reads the mark when a game ends.
 
 - First choice: Stellerator-embedded from the 6502.ts project, MIT licence. Stella adopted its TIA core, so a ROM that passes our Stella-based checks should behave the same in the browser. Its released builds can press console switches.
 - Fallback: Javatari.js 5.0.4, AGPL. One script, with its own console panel. The licence means the hub's own script should be published too.

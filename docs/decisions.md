@@ -783,6 +783,27 @@ The spike is a test cartridge with no game in it: `games/03-undercut`. It had to
 4. **Checked.** All the gates pass. Gate 8 over 106,600 frames now hears 324 two-note pings where it heard 270. Moving the title's shovel a pixel in the model alone fails gate 8 on the first frame. The pictures g-start, g-shovel and g-rope changed and were approved again: the scenes now start a game before they move the climber, so the title's shovel stays on the title.
 5. **Cost.** 25 bytes. ROM 482 free of 4,064.
 
+## 50. The Deep Six collection: one page first, one cartridge later
+
+**Status:** Settled by the author, 2026-11-30. The website comes first. The 32K cartridge is a definite plan for later, with passwords between the games.
+
+The author asked for more than one way to play: each game on its own, and the six together with a menu where a game is greyed out until the one before it is finished. Each game still has to push plain 4K on its own. A collection holds the games and does not change what they are.
+
+1. **The single games stay as they are.** Each is 4,096 bytes with no bank switching and no extra chip, played on its own page or on a cartridge of its own. Nothing in a game is locked.
+2. **First, a collection page on the site.** One page with the six in the trip's order: Soundings, Downclimb, Undercut, Piton, Rail Ghost, Cloudbase. The first is open. Each of the others opens when the one before it has been finished.
+   - **Finished** means the game ended with a mark of 1 or more: the trip's goal reached, such as the shovel brought out of Downclimb.
+   - The page reads the mark at `$80` when a game ends. Every game keeps it there already (series bible, section 5). No game changes for this.
+   - Progress is kept in the browser, with a way to clear it. A game already opened stays open.
+   - This lifts the hold in decision 3 for one thing only: the page reads a result to open the next game. Nothing a player carries in one game changes how the next one starts.
+   - The emulator must be able to read a RAM byte. Stellerator was the first choice for the hub because it can press console switches. Whether it can read RAM has to be checked before this is built, and Javatari.js is the fallback.
+   - Build it once three or four games are finished, so that the locks have something to open.
+3. **Later, a 32K cartridge.** All six games and a menu, with bank switching. Each game sits in a 4K bank of its own, byte for byte its own except for a few bytes that hand back to the menu when a game ends. Every game leaves $FFE0 to $FFF9 empty (gate 1), and the switching goes there.
+   - The menu greys out a game until the one before it is finished, as the page does.
+   - **Passwords between the games.** A cartridge keeps nothing once the console is off, so when a game is finished the menu shows a short password, and entering it later opens the next game. The passwords live in the menu's bank, not in the games.
+   - The single 4K cartridges and their ROMs stay as they are. The collection's copies are the only ones with the hand-back bytes.
+   - Its own spec is to be written once all six games are finished.
+4. **The manuals link the games.** Undercut's manual says the digger found the shovel in Downclimb, and a player who starts there can go back and play it. The other manuals do the same where the story hands over.
+
 ## Open
 
 1. **Licence.** Settled by decision 31: MIT for code, CC BY-NC 4.0 for text.
@@ -795,3 +816,4 @@ The spike is a test cartridge with no game in it: `games/03-undercut`. It had to
 8. **Updraft's title.** Settled by decision 16: Cloudbase.
 9. **Endings for Undercut and Rail Ghost.** Settled by decision 17. The two lengths still need tuning.
 10. **The rules in decision 13.** Proposed, and not yet applied to the five older specs.
+11. **The collection.** Settled by decision 50: a page first, a 32K cartridge with passwords later.

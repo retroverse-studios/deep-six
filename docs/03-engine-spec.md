@@ -82,7 +82,7 @@ As built in M0: it takes 14 bytes of RAM in all, starts at cycle 11 of the first
 
 ## 4. RAM conventions
 
-- `$80` is `mark` and `$81` is `variation` in every game. The hub will read them if the link in decision 3 is ever built.
+- `$80` is `mark` and `$81` is `variation` in every game. The collection page in decision 50 reads `mark` when a game ends, to open the next game.
 - The stack starts at `$FF`. Subroutines nest two deep at most, and no subroutine is called from inside a kernel. Reserve 6 bytes. Piton nests three deep in overscan and reserves 8. Decision 20.
 - A kernel may park the stack pointer in the TIA for the `php` trick, and must put it back before any `jsr`.
 - Every game publishes a RAM map in its spec and keeps it current. The build prints bytes used.
