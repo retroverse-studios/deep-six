@@ -123,7 +123,7 @@ class Rom:
 
     def object_row(self, kind, y, haz):
         """A level's object's row on pair y, 19 to 0."""
-        lo = (self.kind_pic[kind] - (haz if kind >= self.mover else 0)) & 0xFF
+        lo = (self.kind_pic[kind] - (haz if kind == self.mover else 0)) & 0xFF
         return self.at(self.page | lo, 20)[y]
 
     def climber_row(self, pose, idx):
@@ -261,7 +261,7 @@ def main():
         print(f"  FAIL  these TIA colours look like black in the picture: {alike}")
     xs, gs = cover["object x"], cover["climber pair"]
     bits = [any(h & m for h in cover["touch"]) and any(not h & m for h in cover["touch"]) for m in (0x80, 0x40, 0x20)]
-    full = (cover["kind"] == set(range(6)) and len(cover["pattern"]) == 64 and len(cover["walls"]) == 8
+    full = (cover["kind"] == set(range(8)) and len(cover["pattern"]) == 64 and len(cover["walls"]) == 8
             and min(xs) <= 17 and max(xs) >= 135 and len(xs) >= 110 and min(gs) <= 1 and max(gs) >= 95 and len(gs) >= 80
             and cover["floor ladder"] == {0, 1}
             and cover["pose"] == {0, 1} and cover["height"] == set(range(16)) and all(bits))

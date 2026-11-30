@@ -8,6 +8,8 @@ MAX_HUNG        = 12
 JUMP_T          = 19
 FALL_DEAD       = 42
 HATCH_G         = 10
+ROT_T           = 30
+ROT_REACH       = 11
 REACH_LADDER    = 4
 REACH_ROPE      = 8
 BAT_UP          = 11
@@ -28,8 +30,8 @@ HashK                   ; the two hashes' constants
         .byte $AB, $66
 Floors                  ; a floor, by two bits of the first hash: sealed, a ladder, a hole
         .byte 0, 1, 2, 2
-Things                  ; a cell's thing, by three more. A rotten floor is M5's
-        .byte 0, 0, 2, 4, 5, 0, 0, 0
+Things                  ; a cell's thing, by three more
+        .byte 0, 0, 2, 4, 5, 6, 0, 0
 HoleX                   ; a shaft's hole: its left edge
         .byte 28, 84, 60, 116, 44, 100, 28, 84, 60, 116, 44, 100, 28, 84, 60, 116
 HoleLedge                ; and the ledge byte of a floor with it

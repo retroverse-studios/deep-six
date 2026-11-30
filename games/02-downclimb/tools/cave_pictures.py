@@ -7,7 +7,7 @@ map.png      the whole cave: 16 shafts across, 16 levels down, a cell a box.
              Heavy lines mark the screens, four cells tall. A red piece of
              floor is a hole; an orange ladder goes up through the floor
              above; a gap in a side is a doorway. A ring is a coil of rope,
-             a W a bat, a blue dot a drip, a dotted floor a rotten one. B
+             a W a bat, a blue dot a drip, a dotted patch of floor a rotten one. B
              and A are the shovel's two places and H is the hatch.
 route-b.png  the same, with the proof's shortest way out and back for the
 route-a.png  shovel at B and at A: where it goes, and the ropes it hangs.
@@ -54,7 +54,7 @@ def cave_map(way=None, hard=False, title=""):
             kind, tx = m.thing(lv, sh, hard)
             for col in range(32):
                 hole = f == m.HOLE and m.hole_x(sh) <= 16 + 4 * col < m.hole_x(sh) + 16
-                rotten = kind == m.K_ROTTEN and col % 2 and (col >= 16) != bool(m.hole_half(sh))
+                rotten = kind == m.K_ROTTEN and col % 2 and m.rot_x(sh) - 4 <= 16 + 4 * col < m.rot_x(sh) + 12
                 if hole:                                # a hole: red, so that it can be found on the map
                     d.rectangle([x0 + 4 + col, y0 + CH - 4, x0 + 4 + col, y0 + CH - 1], fill=HOLE)
                 elif not rotten:

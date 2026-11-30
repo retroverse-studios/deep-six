@@ -44,6 +44,61 @@ STEP FRAME
 STEP FRAME
 STEP FRAME
 
+# Rotten floors: levels 8 to 11 of shaft 10, with stones on the floors of
+# levels 8 and 9, at the place across that the hole is in on the other side.
+# The climber stood on level 8's for half a second; it has given way and he
+# is falling through it to level 9's, which is whole
+[g-rotten]
+BREAK FR 20
+RUN
+POKE {gState} $00
+POKE {top} $08
+POKE {shaft} $0A
+POKE {lvl} $00
+POKE {climbX} $70
+POKE {climbG} $14
+POKE {building} $01
+STEP FRAME
+STEP FRAME
+STEP FRAME
+STEP FRAME
+STEP FRAME
+STEP FRAME
+STEP FRAME
+STEP FRAME
+STEP FRAME
+STEP FRAME
+STEP FRAME
+STEP FRAME
+STEP FRAME
+STEP FRAME
+STEP FRAME
+STEP FRAME
+STEP FRAME
+STEP FRAME
+STEP FRAME
+STEP FRAME
+STEP FRAME
+STEP FRAME
+STEP FRAME
+STEP FRAME
+STEP FRAME
+STEP FRAME
+STEP FRAME
+STEP FRAME
+STEP FRAME
+STEP FRAME
+STEP FRAME
+STEP FRAME
+STEP FRAME
+STEP FRAME
+STEP FRAME
+STEP FRAME
+STEP FRAME
+STEP FRAME
+STEP FRAME
+STEP FRAME
+
 # The end of a game: out of the hatch with the shovel in 5 minutes 41
 # seconds with no life lost, a mark of 4. The rock is grey, and the strip
 # shows the time and the mark

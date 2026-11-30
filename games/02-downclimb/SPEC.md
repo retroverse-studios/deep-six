@@ -71,7 +71,7 @@ The handoff brief gives each later spec one pass before its game starts, to fold
 - **The shovel** is taken by walking onto it. The strip shows a pip while he has it. Up the diggers' rope to the hatch with it ends the game.
 - **A bat** flies at one height, 11 pairs above its floor, and knocks him off a rope he climbs past it. It does nothing on a ladder: a cell has a ladder or a bat, not both.
 - **A drip** falls every two seconds, 17 frames from ceiling to floor. All the drips on a screen fall together.
-- **A rotten floor** is not built. Its 24 cells are empty.
+- **A rotten floor** is a patch one hole wide, in the half of the floor without the shaft's hole, at the same place across. Light stones lie on it. Standing on it for half a second, 30 frames, makes it give way, and he drops one level. It is whole again when the screen is next made. Walking straight across is safe. A cell in the bottom level, or with a ladder down through its floor, has none, which leaves 16 (decision 48).
 - **The title** is the first screen, waiting, with the ping. Fire or RESET starts.
 - **The ping** sounds on each new screen. Its pitch is cells to the goal, across and down; two notes mean nearer than last time.
 - **The clock and the mark** show when the game is over, in place of the level, ropes and lives.
@@ -134,7 +134,7 @@ Four levels of ledge. Gaps to jump. One hazard at most.
 |---|---|
 | Bat | Patrols one level. Knocks you off a ladder or rope |
 | Drip | Falls from the roof on a timer. Costs a life |
-| Rotten ledge | Crumbles a moment after you step on it and comes back when you leave the room |
+| Rotten ledge | Gives way if you stand on it for a moment, and is whole again when you leave the screen |
 
 Falling further than one level inside a room costs a life.
 

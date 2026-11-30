@@ -137,10 +137,6 @@ Random
         sta ledge,x
         jsr Rand16
         and #7
-        cmp #6
-        bcc .kind
-        lda #0
-.kind
         cpx #BANDS              ; through the floor's ledge only a ladder shows
         bne .any
         and #1

@@ -759,7 +759,19 @@ The spike is a test cartridge with no game in it: `games/03-undercut`. It had to
    - The strip's characters were set on one line under the cave. With the shovel held on level 10 or below they took 4 cycles too many, and the frame was 263 lines. They are now set over two lines.
 10. **Checked.** Gates 1 to 5 at full length: 102,129 frames of 262 lines and 118,075,080 kernel writes in their windows. The walk now starts on the title. Gate 7 and the walk of both routes pass, the walk now taking the shovel and climbing out with it while bats fly and drips fall. Gate 8: 106,600 frames, every byte of the game's state the same in both, with the sound chip's registers. Its players took the shovel out 4 times, with marks of 2, 3 and 4. A player hung on ropes at the edges of a bat's reach was knocked off 14 times, and one stood under drips and lost 36 lives to them. Five more of the model's numbers changed one at a time each made it fail, twelve in all. Gate 6 has four pictures of the game, the end screen new. The sweep of 300 rooms passes.
 11. **Cost.** ROM 620 bytes free of 4,064. RAM 97 of 128 and a stack of 8, so 23 free.
-12. **Not built:** the rotten floor; the manual, the box and the page; and the spec's stretch list.
+12. **Not built:** the rotten floor; the manual, the box and the page; and the spec's stretch list. The rotten floor is decision 48.
+
+## 48. Downclimb: the rotten floor
+
+**Status:** Built by the implementer, 2026-11-30. The half second is a first guess for the author to judge in play.
+
+1. **What it is.** A patch of floor one hole wide, 16 pixels, in the half of the floor that has no hole, at the same place across as the shaft's hole is in its own half. So the patches in a shaft line up, as the holes do. Light brown stones lie on it, drawn by the level's object, so the player can see it before stepping on it.
+2. **What it does.** A boot on the patch for 30 frames in a row, half a second, and it gives way: the stones go and a hole opens where they were. He falls one level, which is safe, because the floor below is never a hole in that half. Stepping off it before then starts the count again. It is whole again when the screen is next made: through a doorway, off the top or the bottom, after a lost life, or when a rope is hung or a coil taken on that screen.
+3. **Why a patch and not the whole half.** The spec's table of ledge patterns had a whole half given way. That gap is 64 pixels, too wide to jump, and walking across it takes over a second, so a player crossing the floor to a doorway could not get back across on the same visit. A patch one hole wide can be jumped once it has given way, and walking across it takes about 21 frames, under the 30. The proof can therefore still take a rotten floor as floor.
+4. **Where there is none.** In the cave's bottom level, where a hole would drop him out of the cave, and in a cell with a ladder down through its floor, where the ladder could stand in the patch. That leaves 16 of the 24 cells the hash gives.
+5. **The logic tells the two holes apart.** A floor's byte with the bits of the shaft's own hole has that hole, where a rope can be hung. The other half's bits are the patch. Before this, any floor byte that was not 0 meant the shaft's hole.
+6. **Checked.** Gates 1 to 5, gate 7 and the walk of both routes pass, unchanged: neither route stands on a patch. Gate 8 over 106,600 frames: patches gave way 5 times and he fell through 3, the faller now also being put on patches and at their edges. Changing the 30 to 31, or the reach of a boot from 11 to 10, each made gate 8 fail. Gate 6 has a new picture, g-rotten, of a patch given way with the climber falling through it, and g-rope changed because its screen has stones on level 1. The sweep of 300 rooms now draws all eight kinds.
+7. **Cost.** 113 bytes, where decision 47 guessed 40: the two kinds of hole have to be told apart in four places. ROM 507 bytes free of 4,064. RAM 99 of 128 and a stack of 8.
 
 ## Open
 

@@ -29,9 +29,10 @@ Three kinds of player:
   rambler  the pilot's route with wrong turns, and with no care for drips
            or bats: every so often it does something at random for a
            while and then goes on
-  faller   is put at the lip of a drop of two levels or more, or under a
-           drip, in the model and the ROM alike, and walks off it or
-           stands there, until its lives are gone
+  faller   is put at the lip of a drop of two levels or more, under a
+           drip, on a rotten floor or on a rope by a bat, in the model and
+           the ROM alike, and walks off it or stands there, until its lives
+           are gone
 
     --mutate NAME=VALUE   changes one of the model's numbers first. The
                           gate must then fail: a check of the checker.
@@ -79,7 +80,8 @@ def rom_state(run, sym):
     coils = at("coils", 4)
     st["taken"] = sorted(b for b in range(32) if coils[b >> 3] >> (b & 7) & 1)
     if not st["building"]:
-        st.update(info=at("info", 5), ledge=at("ledge", 5), kind=at("kind", 5), objX=at("objX", 5), ropeX=at("ropeX"))
+        st.update(info=at("info", 5), ledge=at("ledge", 5), kind=at("kind", 5), objX=at("objX", 5), ropeX=at("ropeX"),
+                  rot=at("rot"))
         if st["kind"][4] != m.K_LADDER:
             st["objX"][4] = None
     return st
@@ -95,7 +97,8 @@ def model_state(s):
               tone0=(s.audc0, s.audf0) if s.snd0 else None, tone1=(s.audc1, s.audf1) if s.snd1 else None)
     if not s.building:
         c = s.scr
-        st.update(info=list(c.info), ledge=list(c.ledge), kind=list(c.kind), objX=list(c.objX), ropeX=c.ropeX)
+        st.update(info=list(c.info), ledge=list(c.ledge), kind=list(c.kind), objX=list(c.objX), ropeX=c.ropeX,
+                  rot=s.rot)
         if st["kind"][4] != m.K_LADDER:
             st["objX"][4] = None
     return st
@@ -165,7 +168,7 @@ class Pilot:
 
 
 class Faller:
-    """Walks off long drops and stands under drips. `place` is where gate 8
+    """Walks off long drops, stands under drips and on rotten floors. `place` is where gate 8
     is to put it next, (level, shaft, x), or None."""
     def __init__(self, seed):
         self.q, self.place, self.wait, self.stick = random.Random(seed), None, 0, "R"
@@ -173,6 +176,8 @@ class Faller:
                      if m.floor(lv, sh) == m.HOLE and m.floor(lv + 1, sh) == m.HOLE]
         self.drips = [(lv, sh, m.thing(lv, sh)[1], "") for lv in range(16) for sh in range(16)
                       if m.thing(lv, sh)[0] == m.K_DRIP]
+        self.rots = [(lv, sh, m.rot_x(sh) + self.q.choice([-10, 0, 10]), "") for lv in range(16) for sh in range(16)
+                     if m.thing(lv, sh)[0] == m.K_ROTTEN]        # on its stones, or a boot on its edge
         self.bats = [(lv, sh, m.hole_x(sh) + 4, "rope") for lv in range(16) for sh in range(16)
                      if m.thing(lv, sh)[0] == m.K_BAT]          # hung on a rope, at any height from the
         self.up = 0                                             # floor to above the bat's reach
@@ -186,7 +191,8 @@ class Faller:
         if self.wait < 0:                               # a new place, or the same one again after a life
             self.wait = 300
             r = self.q.random()
-            *self.place, self.stick = self.q.choice(self.lips if r < 0.4 else self.drips if r < 0.7 else self.bats)
+            *self.place, self.stick = self.q.choice(self.lips if r < 0.3 else self.drips if r < 0.55 else
+                                                    self.rots if r < 0.75 else self.bats)
             self.up = self.q.choice([1, 2, 3, 8, 12, 13, 14, 15])   # its own numbers, not the model's, which a check
                                                         # may change: the edges of a bat's reach, and the middle.
                                                         # 15 is as high as he can hang on the top floor of a screen
@@ -228,7 +234,8 @@ def play(args):
           "lives lost": 0, "games over": 0, "resets": 0, "selects": 0, "games at A": 0, "ladders up": 0, "ladders down": 0,
           "onto a rope": 0, "off a rope at a hole": 0, "frames stopped under the hatch": 0,
           "shovels taken": 0, "out of the hatch with it": 0, **{f"marks of {k}": 0 for k in (0, 2, 3, 4)},
-          "knocked off a rope by a bat": 0, "lives lost to a drip": 0, "bats turned at a wall": 0,
+          "knocked off a rope by a bat": 0, "lives lost to a drip": 0,
+          "rotten floors given way": 0, "falls through a rotten floor": 0, "bats turned at a wall": 0,
           "pings of one note": 0, "pings of two": 0, "started by fire from the title": 0,
           "started by fire after a game": 0, "presses that waited for the end's sound": 0, "minutes on the clock": 0,
           **{f"sound: {n}": 0 for n in SOUNDS.values()}}
@@ -244,6 +251,7 @@ def play(args):
         reset, select, left_a = inp.get("reset", False), inp.get("select", False), inp.get("left_a", False)
         was = (s.top, s.shaft, s.lvl, s.mode, s.ropes, s.lives, len(s.taken), s.gState, s.g)
         held0, bat0, min0, snd1_0, kind0 = s.held, s.batDir, s.clockM, s.snd1, s.scr.kind[min(s.lvl, 3)]
+        gone0 = s.scr.kind.count(m.K_GONE)
         press0 = fire and not s.firePrev
         wait0 = press0 and s.gState == m.OVER and s.snd0 > 1
         del played[:]
@@ -291,6 +299,8 @@ def play(args):
         ev["knocked off a rope by a bat"] += mode0 == m.ON_ROPE and s.mode == m.FALL and (m.SND_KNOCKED, 15) in played
         ev["lives lost to a drip"] += s.lives < lives0 and kind0 == m.K_DRIP and mode0 != m.FALL
         ev["bats turned at a wall"] += s.batDir != bat0
+        ev["rotten floors given way"] += not s.building and s.scr.kind.count(m.K_GONE) > gone0
+        ev["falls through a rotten floor"] += mode0 == m.WALK and s.mode == m.FALL and kind0 == m.K_GONE
         if s.snd1 > snd1_0:
             ev["pings of two" if s.snd1 == 31 else "pings of one note"] += 1
         ev["minutes on the clock"] += s.clockM != min0
@@ -310,7 +320,7 @@ def play(args):
         ev["ladders up"] += mode0 == m.ON_LADDER and s.mode == m.WALK and s.g < pair0
         ev["ladders down"] += mode0 == m.ON_LADDER and s.mode == m.WALK and s.g >= pair0 and stick == "D"
         ev["onto a rope"] += mode0 == m.WALK and s.mode == m.ON_ROPE
-        ev["off a rope at a hole"] += mode0 == m.ON_ROPE and s.mode == m.WALK and s.scr.ledge[s.lvl + 1] != 0
+        ev["off a rope at a hole"] += mode0 == m.ON_ROPE and s.mode == m.WALK and m.hole_under(s, s.lvl + 1)
         ev["frames stopped under the hatch"] += s.mode == m.ON_ROPE and s.top + s.lvl == 0 and s.g == m.HATCH_G and "U" in stick
     mm = run.m
     if mm.timer_overruns or len(set(b - a for a, b in zip(mm.vsync_lines, mm.vsync_lines[1:]))) > 1:

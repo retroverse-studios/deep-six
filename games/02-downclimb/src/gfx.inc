@@ -12,6 +12,9 @@
 
         include "font.inc"
 
+PicRotten                       ; stones lying on a rotten floor, and PicBlank's rows above them
+        .byte %10110101
+        .byte %01001010
 PicBlank
         ds 20, 0
 PicLadder                       ; from the ledge it stands on up through the one above

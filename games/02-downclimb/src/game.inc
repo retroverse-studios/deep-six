@@ -5,7 +5,8 @@
 ; from two hashes of each cell's byte, and the logic then reads what it made:
 ; the same bytes the kernel draws from are the climber's map.
 ;
-;   ledge+1+lvl   the floor he stands on: 0 whole, else it has the shaft's hole
+;   ledge+1+lvl   the floor he stands on: 0 whole. With the bits of holeL it
+;                 has the shaft's hole; with the others a rotten patch gave way
 ;   info+lvl      his cell's walls, and bit 1 a rope hanging in it
 ;   kind+lvl      his cell's thing, at objX+lvl. A ladder goes up through
 ;                 his ceiling. kind+1+lvl a ladder: one goes down through his floor
@@ -26,6 +27,8 @@ K_COIL          = 2
 K_SHOVEL        = 3
 K_BAT           = 4
 K_DRIP          = 5
+K_ROTTEN        = 6             ; stones on a rotten patch of the floor
+K_GONE          = 7             ; and the patch, given way: nothing drawn
 
 Bit     .byte 1, 2, 4, 8, 16, 32, 64, 128
 
@@ -408,6 +411,7 @@ Walk
         rts
 .ropeD
         lda ledge+1,x           ; at the lip of a hole?
+        and holeL
         beq .notD
         jsr NearRope
         bcs .notD
@@ -442,10 +446,38 @@ Walk
         sta safeCell
         lda climbX
         sta safeX
-        lda climbX              ; on his cell's thing?
-        sec
+        sec                     ; on his cell's thing?
         sbc objX,x
         jsr Abs
+        ldy kind,x
+        cpy #K_ROTTEN
+        bne .notRot
+        cmp #ROT_REACH          ; a boot on a rotten patch
+        bcs .notRot
+        inc rot
+        lda rot
+        cmp #ROT_T
+        bne .rts
+        lda #K_GONE             ; it gives way: a hole like the shaft's, in the
+        sta kind,x              ; other half, until the screen is made again
+        lda holeL
+        cmp #8
+        bcc .toR
+        lsr
+        lsr
+        lsr
+        bcc .give               ; always: the low bits were 0
+.toR
+        asl
+        asl
+        asl
+.give
+        ora ledge+1,x
+        sta ledge+1,x
+        rts
+.notRot
+        ldy #0
+        sty rot
         cmp #8
         bcs .rts
         lda kind,x
@@ -523,18 +555,32 @@ NearRope
 ; Supported: C set if there is floor under either boot. X = his cell. The
 ; boots are pixels 1 and 6 of his eight, and a hole is 16 wide, so he is
 ; over it for 11 places of x: the hole's left edge less 1, to that plus 9.
+; A rotten patch that has given way is the same, with its stones 4 into it.
 Supported
         lda ledge+1,x
-        beq .floor
+        and holeL
+        beq .patch
         lda climbX
         clc
         adc #8
         sec
         sbc ropeX               ; x less the first of the eleven. The rope is 7 into the hole
         cmp #11
+        bcc .over
+.patch
+        lda kind,x
+        cmp #K_GONE
+        bcc .floor
+        lda climbX
+        clc
+        adc #5
+        sec
+        sbc objX,x
+        cmp #11
         rts
 .floor
         sec
+.over
         rts
 
 ; CellByte: A = his cell: level << 4 | shaft. Keeps X and Y.
@@ -848,6 +894,7 @@ Rope
         cmp FloorG,x
         bne .down
         lda ledge+1,x           ; level with a floor: a hole in it, or the rope's foot
+        and holeL
         beq .walk
         inc lvl
         inx
@@ -859,6 +906,7 @@ Rope
         cpx #4
         bcs .switch
         lda ledge+1,x
+        and holeL
         bne .switch
 .walk
         lda #WALK
@@ -981,6 +1029,7 @@ ThingX
         SUBROUTINE
 BuildScreen
         lda #0
+        sta rot
         sta building
         sta lips
         sta roped
@@ -1071,9 +1120,11 @@ BuildScreen
 .noRope
         sta info,x
         txa
-        beq .nextLedge          ; the ceiling's cell is in the screen above
+        bne .cell
+        jmp .nextLedge          ; the ceiling's cell is in the screen above
 
         ; That floor's cell is band X - 1. Its right wall:
+.cell
         lda shaft
         cmp #15
         beq .closedR
@@ -1128,6 +1179,23 @@ BuildScreen
         and #7
         tay
         lda Things,y
+        cmp #K_ROTTEN
+        bne .notRotten
+        ldy fK                  ; a rotten patch: not with a ladder down through it,
+        dey
+        beq .none
+        ldy cB                  ; nor in the cave's floor
+        cpy #$F0
+        bcs .none
+        ldy shaft               ; its stones in the middle of the place across the
+        lda HoleX,y             ; hole is at, in the other half
+        eor #$40
+        adc #4                  ; C is clear
+        ldx bK
+        sta objX-1,x
+        lda #K_ROTTEN
+        bne .thing
+.notRotten
         cmp #K_COIL
         bne .thing
         bit hG                  ; a coil only with the second hash's top bit,
@@ -1206,6 +1274,8 @@ BuildScreen
         sta objX+BANDS
 .rope
         ldy shaft
+        lda HoleLedge,y
+        sta holeL
         lda HoleX,y
         clc
         adc #7

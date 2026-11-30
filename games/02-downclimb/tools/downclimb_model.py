@@ -17,6 +17,14 @@ so two cells always agree about what is between them.
   thing       a ladder up, if the floor above has one; else a coil of rope,
               a bat, a drip, a rotten floor, or nothing
 
+A rotten floor is a patch of the floor one hole wide, in the half without
+the shaft's hole, at the same place across as the hole is in its own half.
+Stones lie on it. Stand on it for half a second and it gives way, a hole
+like the other, and it is whole again when the screen is next made. Walking
+across it at the walk's pace is safe, so the proof can take it as floor. A
+cell in the cave's bottom level or with a ladder down through its floor has
+none.
+
 Every hole in a shaft is in the same place across, so a rope hung at one
 hangs straight down through any holes under it, to the first floor that is
 not a hole. One hole over a floor is a short drop. Two or more in line are
@@ -38,8 +46,8 @@ from dataclasses import dataclass, field
 from functools import lru_cache
 
 SEALED, LADDER, HOLE = 0, 1, 2
-NONE, K_LADDER, K_COIL, K_SHOVEL, K_BAT, K_DRIP, K_ROTTEN = 0, 1, 2, 3, 4, 5, 6
-KIND_NAMES = ["nothing", "ladder", "coil", "shovel", "bat", "drip", "rotten floor"]
+NONE, K_LADDER, K_COIL, K_SHOVEL, K_BAT, K_DRIP, K_ROTTEN, K_GONE = 0, 1, 2, 3, 4, 5, 6, 7
+KIND_NAMES = ["nothing", "ladder", "coil", "shovel", "bat", "drip", "rotten floor", "rotten floor given way"]
 
 # The numbers find_world.py chooses, and the tables the hashes index.
 K1 = 0xAB               # the hash's constant: a different one is a different cave
@@ -75,6 +83,22 @@ def hole_place(shaft):
 def hole_x(shaft):
     """The hole's left edge."""
     return 16 + 64 * hole_half(shaft) + 4 * (1 + 2 * hole_place(shaft))
+
+
+def hole_ledge(shaft):
+    """The ledge byte of a floor with the shaft's hole: the right half's pattern << 3 | the left's."""
+    p = 2 + hole_place(shaft)
+    return p << 3 if hole_half(shaft) else p
+
+
+def rot_ledge(shaft):
+    """And of the rotten patch, given way: the same pattern in the other half."""
+    return hole_ledge(shaft) >> 3 if hole_half(shaft) else hole_ledge(shaft) << 3
+
+
+def rot_x(shaft):
+    """Where the stones on a rotten patch are drawn: the middle of its 16 pixels."""
+    return (hole_x(shaft) ^ 64) + 4
 
 
 def in_cave(level, shaft):
@@ -115,6 +139,11 @@ def thing(level, shaft, hard=False):
     kind = THINGS[h1 >> 3 & 7]
     if kind == K_COIL and not h2 & 0x80:
         kind = NONE
+    if kind == K_ROTTEN:
+        if floor(level, shaft) == LADDER or level == 15:
+            kind = NONE
+        else:
+            x = rot_x(shaft)
     return kind, x
 
 
@@ -146,10 +175,7 @@ def ledge_byte(level, shaft):
     """The floor of a cell as the kernel's ledge byte: the right half's
     pattern << 3 | the left's. Pattern 0 is whole, 2 to 7 a hole in one of
     six places."""
-    if floor(level, shaft) != HOLE:
-        return 0
-    p = 2 + hole_place(shaft)
-    return p << 3 if hole_half(shaft) else p
+    return hole_ledge(shaft) if floor(level, shaft) == HOLE else 0
 
 
 @dataclass
@@ -184,7 +210,7 @@ def screen(top, shaft, hung=(), hard=False, taken=(), held=False):
         level = top + k
         s.info[k] |= (0 if door(level, shaft - 1) else 0xC0) | (0 if door(level, shaft) else 0x30)
         kind, x = thing(level, shaft, hard)
-        if kind == K_ROTTEN or (kind == K_COIL and coil_bit(level, shaft) in taken) or (kind == K_SHOVEL and held):
+        if (kind == K_COIL and coil_bit(level, shaft) in taken) or (kind == K_SHOVEL and held):
             kind = NONE
         s.kind[k], s.objX[k] = kind, x
     if floor(top + 3, shaft) == LADDER:                 # a ladder down through the bottom floor shows in it
@@ -205,6 +231,8 @@ JUMP_ARC = [0, -1, -2, -3, -3, -4, -4, -4, -5, -5, -5, -5, -4, -4, -4, -3, -3, -
 JUMP_T = len(JUMP_ARC) - 1
 LIVES = 3
 MAX_HUNG = 12           # ropes the cartridge can remember: a list of cells
+ROT_T = 30              # frames stood on a rotten patch before it gives way
+ROT_REACH = 11          # pixels from its stones within which a boot is on it
 BAT_UP = 11             # pairs a bat flies above its floor: over a walker's head
 DRIP_TOP = 16           # where a drip hangs before it falls,
 DRIP_FALL = 17          # the frames it takes to fall, a pair a frame,
@@ -258,6 +286,7 @@ class Game:
     prevDist: int = 0       # cells to the ping's goal, when it last sounded
     snd0: int = 0           # channel 0's count
     snd1: int = 0           # and channel 1's
+    rot: int = 0            # frames he has stood on a rotten patch
     audc0: int = 0          # what the sound chip was last sent: not RAM
     audf0: int = 0
     vol0: int = 0
@@ -268,6 +297,7 @@ class Game:
     def build(s):
         s.scr = screen(s.top, s.shaft, s.hung, s.hard, s.taken, s.held)
         s.building = True
+        s.rot = 0
 
     @property
     def level(s):
@@ -308,12 +338,18 @@ def end(s, out):
     snd(s, SND_OUT if out else SND_LOST, 31)
 
 
+def hole_under(s, k):
+    """Has floor k the shaft's hole? A rotten patch that has given way is in the other half."""
+    return s.scr.ledge[k] & hole_ledge(s.shaft) != 0
+
+
 def supported(s):
-    """Is there floor under either boot? The boots are pixels 1 and 6 of the eight."""
-    if s.scr.ledge[s.lvl + 1] == 0:
-        return True
+    """Is there floor under either boot? The boots are pixels 1 and 6 of the
+    eight, and a hole is 16 wide, so he is over it for 11 places of x."""
     hx = s.scr.ropeX - 7
-    return not hx - 1 <= s.x <= hx + 9
+    if hole_under(s, s.lvl + 1) and hx - 1 <= s.x <= hx + 9:
+        return False
+    return not (s.scr.kind[s.lvl] == K_GONE and -5 <= s.x - s.scr.objX[s.lvl] <= 5)
 
 
 def bcd_inc(v):
@@ -416,7 +452,7 @@ def step(s, stick="", fire=False):
             if scr.kind[s.lvl + 1] == K_LADDER and abs(s.x - scr.objX[s.lvl + 1]) <= REACH_LADDER:
                 s.x, s.lvl, s.mode = scr.objX[s.lvl + 1], s.lvl + 1, ON_LADDER
                 return
-            if scr.ledge[s.lvl + 1] and abs(s.x - rope_x) <= REACH_ROPE:    # at the lip of a hole
+            if hole_under(s, s.lvl + 1) and abs(s.x - rope_x) <= REACH_ROPE:    # at the lip of a hole
                 if scr.info[s.lvl + 1] & 2:
                     s.x, s.mode = rope_x, ON_ROPE
                     return
@@ -430,6 +466,13 @@ def step(s, stick="", fire=False):
             s.lvl, s.mode, s.t = s.lvl + 1, FALL, 0
             return
         s.safeCell, s.safeX = s.level << 4 | s.shaft, s.x
+        if scr.kind[s.lvl] == K_ROTTEN and abs(s.x - scr.objX[s.lvl]) < ROT_REACH:
+            s.rot += 1                                  # a boot on a rotten patch
+            if s.rot == ROT_T:                          # it gives way: a hole until the screen is made again
+                scr.kind[s.lvl] = K_GONE
+                scr.ledge[s.lvl + 1] |= rot_ledge(s.shaft)
+            return
+        s.rot = 0
         if scr.kind[s.lvl] == K_COIL and abs(s.x - scr.objX[s.lvl]) < 8:
             s.ropes = min(9, s.ropes + 1)
             s.taken.add(coil_bit(s.level, s.shaft))
@@ -476,7 +519,7 @@ def step(s, stick="", fire=False):
                     s.mode = WALK
     elif s.mode == ON_ROPE:
         at_floor = s.g == FLOOR_G[s.lvl]
-        hole_here = at_floor and s.lvl < 4 and scr.ledge[s.lvl + 1] != 0
+        hole_here = at_floor and s.lvl < 4 and hole_under(s, s.lvl + 1)
         if at_floor and ("L" in stick or "R" in stick):     # step off at a floor
             hx = scr.ropeX - 7
             s.x = min(X_MAX, hx + 16) if "R" in stick else max(X_MIN, hx - 8)
@@ -499,7 +542,7 @@ def step(s, stick="", fire=False):
                 if at_floor:
                     s.lvl += 1
                 s.g += 1
-                if s.g == FLOOR_G[s.lvl] and s.lvl < 4 and scr.ledge[s.lvl + 1] == 0:
+                if s.g == FLOOR_G[s.lvl] and s.lvl < 4 and not hole_under(s, s.lvl + 1):
                     s.mode = WALK
     if s.g < 5 and s.top > 0:                           # through the top of the screen
         s.top, s.g, s.lvl = s.top - 4, s.g + 84, s.lvl + 4
