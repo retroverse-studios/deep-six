@@ -832,6 +832,19 @@ The author asked for more than one way to play: each game on its own, and the si
 4. **Checked.** `tools/prove_rows.py`, gate 7: every boulder is made resting on dirt, the end can be dug to, and a million frames of a random stick keep the rules: no row with two resting things, never more than two falling, and the digger always has a way to go away from the walls. Against a wall, one boulder beside him and one below can leave only the way he came, and this happened in 179 of the million frames. `tools/dig_route.py`: a careful digger breaks through in 7 minutes 5 seconds at B and at A with no life lost, a score of 1026 and a mark of 4.
 5. **What the author should judge,** with `shaft/dig.gif`: whether the creep is too slow, since the careful digger was never close to the roof; whether the mark's thresholds of 100, 250 and 500 are too easy for a score that counts rows; and the spec's open questions in section 14.
 
+## 53. Undercut's M2 to M4: the game in the cartridge
+
+**Status:** Built by the implementer, 2026-11-30, after the author looked at the model's pictures and said it felt okay and he would test it in Stella. The numbers are still decision 52's first guesses, for him to judge in play.
+
+1. **What is in:** the title as the first screen, fire or RESET to start, the generated shaft, digging in two bites, boulders that wobble, fall, land, shatter and turn into diamonds, gems, the grub, the creep and the roof, lives, the score, the breakthrough and the mark. Not yet: sound, the ping and a title logo, which are M5.
+2. **The digger is the series' figure,** the same ten rows as in Piton and Downclimb, in place of the spike's own.
+3. **Movers in the picture.** The two falling boulders and the grub are not stored in the rows. Before each picture they are put in their rows' thing bytes and taken out again after it, so the logic and gate 8 see only the resting things. A mover in a row with a resting thing shows on odd frames, the flicker the spec allows.
+4. **Time.** A new game's twelve rows take longer than overscan has, so a new game is made on a black frame, as Downclimb makes a screen. The creep, with the row shift and the new row it brings, runs in vertical blank, which had time to spare. The model's step runs the creep first to match. The grub comes out on frame 4 of every 256 rather than frame 0, which is also a boulders' frame, and a boulder's support looks at the dirt under it before anything slower. Overscan now keeps 575 cycles at the least, and vertical blank 916.
+5. **A fault gate 8 found.** The routine that says what is in a cell skipped an instruction with a `bit` opcode, which set the Z flag from memory. The grub then took a boulder's cell for an open one. One more instruction fixed it.
+6. **A falling boulder stays grey.** The spike's colour table drew it orange.
+7. **Checked.** Gates 1 to 5 at full length: 102,371 frames of 262 lines, every kernel write in its window, a stack of 12 of the 12 reserved. Gate 7 and the careful digger pass. Gate 8: 132,000 frames with every byte of the game's state the same in both, among them two digs to the breakthrough, 55 boulders falling, 31 diamonds made, 19 boulders shattered and 12 lives lost to the roof. A new player in gate 8 sets up a boulder over three open cells and takes the diamond. Changing the grub's step, the fall a diamond needs, the creep at A or the shaft's seed in the model alone each make gate 8 fail. The kernel's sweep of 200 grids and its three pictures pass with the new figure.
+8. **Cost.** ROM 1,538 bytes free of 4,064. RAM 110 of 128 and a stack of 12, so 6 free.
+
 ## Open
 
 1. **Licence.** Settled by decision 31: MIT for code, CC BY-NC 4.0 for text.

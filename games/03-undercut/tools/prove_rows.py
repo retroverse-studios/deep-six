@@ -70,18 +70,16 @@ def play(frames, seed):
         left -= 1
         lives, score, n_things = s.lives, s.score, sum(1 for t in s.thing if t)
         diam0 = sum(1 for t in s.thing if t >> 4 == m.DIAMOND)
-        fall0 = len(s.fallers)
+        fall0 = sum(1 for x in s.fallers if x)
         m.step(s, stick)
         deaths += s.lives < lives
-        diamonds += sum(1 for t in s.thing if t >> 4 == m.DIAMOND) > diam0 and len(s.fallers) < fall0
+        diamonds += sum(1 for t in s.thing if t >> 4 == m.DIAMOND) > diam0 and sum(1 for x in s.fallers if x) < fall0
         if s.gState != m.PLAY:
             deepest = max(deepest, s.abs_row(s.row))
             s = m.new_game(q.randrange(4), q.random() < 0.5)
             games += 1
             continue
         deepest = max(deepest, s.abs_row(s.row))
-        if len(s.fallers) > 2:
-            return f"frame {f}: {len(s.fallers)} boulders falling"
         if not (0 <= s.row < m.ROWS and 0 <= s.col < m.COLS):
             return f"frame {f}: the digger is out of the shaft at {s.row}, {s.col}"
         ways = [(s.row + 1, s.col), (s.row, s.col - 1), (s.row, s.col + 1), (s.row - 1, s.col)]

@@ -12,7 +12,8 @@ boulder, a gem or a diamond. Boulders that lose what is under them wobble
 and fall. A grub crawls down the tunnels the digger leaves. The view
 creeps upward all the time, and if it reaches the digger the roof has him.
 
-The rules, in the order step() runs them each frame:
+The rules, in the order step() runs them each frame. The creep comes first
+because the cartridge scrolls in vertical blank, before the logic:
   - the creep: a fraction of a line a frame, faster with depth, two lines a
     frame while the digger is below row 6. Every 14 lines the rows move up
     a slot and a new row is made at the bottom
@@ -49,7 +50,7 @@ BOULDER_EVERY = 7           # boulders act on frames where frameCnt & 7 == 0,
 WOBBLE_EVERY = 15           # and wobble a stage on frames where frameCnt & 15 == 0
 DIAMOND_FALL = 3            # rows a boulder must fall to become a diamond
 GRUB_STEP = 32              # frames between the grub's steps: slower than digging down, which is 26 a row
-GRUB_EVERY = 0xFF           # a grub comes, if there is none, when frameCnt & 255 == 0
+GRUB_FRAME = 4              # a grub comes, if there is none, when frameCnt is this: not a boulders' frame
 CATCH_UP = 6                # below this row the view scrolls two lines a frame
 CREEP = [20, 24, 28, 32, 36, 40, 46, 52]   # 256ths of a line a frame, by depth band
 CREEP_A = 12                # more with the left difficulty at A
@@ -87,7 +88,7 @@ class Grub:
 class Game:
     dirt: list = field(default_factory=lambda: [[3] * COLS for _ in range(ROWS)])
     thing: list = field(default_factory=lambda: [0] * ROWS)     # kind << 4 | column
-    fallers: list = field(default_factory=list)                 # at most two
+    fallers: list = field(default_factory=lambda: [None, None])  # two places for a falling boulder
     grub: Grub = None
     rand: int = SEED
     made: int = 0               # rows made so far, counting the open ones at the top
@@ -105,6 +106,7 @@ class Game:
     frameCnt: int = 0
     grace: int = 0
     gState: int = PLAY
+    firePrev: bool = True       # fire has to be let go before it counts
     broke: bool = False         # he broke through
     mark: int = 0
 
@@ -116,7 +118,7 @@ class Game:
         return s.kind(r) if s.thing[r] and s.thing[r] & 15 == c else NONE
 
     def faller_at(s, r, c):
-        return any(f.row == r and f.col == c for f in s.fallers)
+        return any(f and f.row == r and f.col == c for f in s.fallers)
 
     def abs_row(s, r):
         return s.made - ROWS + r
@@ -132,6 +134,17 @@ def bcd_add(a, b):
     return 0x9999 if carry else out
 
 
+def dirt_bytes(cells):
+    """A row's cells as the cartridge keeps them: dirtA to dirtD. A cell's
+    value has bit 1 for its left half and bit 0 for its right."""
+    out = [0, 0, 0, 0]
+    for c, v in enumerate(cells):
+        k, j = c >> 2, c & 3
+        left, right = (7 - 2 * j, 6 - 2 * j) if k in (0, 2) else (2 * j, 2 * j + 1)
+        out[k] |= (v >> 1 & 1) << left | (v & 1) << right
+    return out
+
+
 # ---- the shaft --------------------------------------------------------------
 def make_row(s, above):
     """The next row at the bottom: from the LFSR, or open and empty past the
@@ -140,7 +153,7 @@ def make_row(s, above):
     s.made += 1
     if n < START_OPEN or n >= END_ROW:
         return [0] * COLS, 0
-    band = min(7, (n - START_OPEN) >> 7)
+    band = n >> 7                                       # rows are never made past 1,023
     cells = [3] * COLS
     under = above & 15 if above else -1                 # nothing may be made under the thing above
     a = rand16(s)
@@ -178,7 +191,7 @@ def whole_shaft():
 
 
 def new_game(variation=0, hard=False, state=PLAY):
-    s = Game(variation=variation, hard=hard, lives=LIVES + variation, gState=state)
+    s = Game(variation=variation, hard=hard, lives=LIVES + variation, gState=state, rand=SEED)
     above = 0
     for r in range(ROWS):
         s.dirt[r], s.thing[r] = make_row(s, above)
@@ -193,10 +206,11 @@ def shift(s):
     s.dirt[ROWS - 1], s.thing[ROWS - 1] = make_row(s, s.thing[ROWS - 2])
     s.row -= 1
     s.deepest -= 1
-    for f in list(s.fallers):
-        f.row -= 1
-        if f.row < 0:
-            s.fallers.remove(f)
+    for i, f in enumerate(s.fallers):
+        if f:
+            f.row -= 1
+            if f.row < 0:
+                s.fallers[i] = None
     if s.grub:
         s.grub.row -= 1
         if s.grub.row < 0:
@@ -216,8 +230,7 @@ def creep(s):
     if s.row > CATCH_UP:
         lines = 2
     else:
-        band = min(7, max(0, s.abs_row(s.row) - START_OPEN) >> 7)
-        s.creep += CREEP[band] + (CREEP_A if s.hard else 0)
+        s.creep += CREEP[s.made >> 7] + (CREEP_A if s.hard else 0)
         lines, s.creep = s.creep >> 8, s.creep & 0xFF
     for _ in range(lines):
         s.scroll += 1
@@ -237,8 +250,12 @@ def die(s):
         end(s)
 
 
+END_WAIT = 60               # frames after the end before fire starts another game
+
+
 def end(s):
     s.gState = OVER
+    s.grace = END_WAIT
     s.mark = sum(s.score >= m for m in MARKS) + s.broke
 
 
@@ -288,16 +305,18 @@ def supported(s, r, c):
 def boulders(s):
     if s.frameCnt & BOULDER_EVERY:
         return
-    for f in list(s.fallers):                           # the falling ones first
+    for i, f in enumerate(s.fallers):                   # the falling ones first
+        if not f:
+            continue
         r, c = f.row + 1, f.col
         if r >= ROWS or s.dirt[r][c] or s.thing_at(r, c) or s.faller_at(r, c):
-            s.fallers.remove(f)                         # it lands
+            s.fallers[i] = None                         # it lands
             if not s.thing[f.row]:                      # in a row with a thing already it shatters
                 s.thing[f.row] = (DIAMOND if f.dist >= DIAMOND_FALL else BOULDER) << 4 | c
             continue
         f.row, f.dist = r, f.dist + 1
         if (s.row, s.col) == (r, c):
-            s.fallers.remove(f)
+            s.fallers[i] = None
             die(s)
             if s.gState != PLAY:
                 return
@@ -314,9 +333,9 @@ def boulders(s):
         elif wobble:
             if k < WOBBLE3:
                 s.thing[r] += 0x10
-            elif len(s.fallers) < 2:
+            elif None in s.fallers:
                 s.thing[r] = 0
-                s.fallers.append(Faller(r, c))
+                s.fallers[s.fallers.index(None)] = Faller(r, c)
 
 
 # ---- the grub -------------------------------------------------------------------
@@ -327,7 +346,7 @@ def open_cell(s, r, c):
 def grub(s):
     g = s.grub
     if g is None:
-        if s.frameCnt & GRUB_EVERY == 0:                # one comes out of the tunnel at the top
+        if s.frameCnt == GRUB_FRAME:                    # one comes out of the tunnel at the top
             for c in range(COLS):
                 if open_cell(s, 0, c) and (s.row, s.col) != (0, c):
                     s.grub = Grub(0, c)
@@ -351,12 +370,17 @@ def grub(s):
 
 # ---- a frame --------------------------------------------------------------------
 def step(s, stick="", fire=False):
+    """One frame of overscan. Returns True when fire starts a game: the
+    caller makes it with new_game(), as it does for RESET."""
+    if s.gState == PLAY:                                # the cartridge does this in vertical blank,
+        creep(s)                                        # before the frame's input is read
     s.frameCnt = (s.frameCnt + 1) & 0xFF
+    pressed = fire and not s.firePrev
+    s.firePrev = fire
     if s.gState != PLAY:
-        return
-    creep(s)
-    if s.gState != PLAY:
-        return
+        if s.grace:
+            s.grace -= 1
+        return pressed and (s.gState == WAIT or s.grace == 0)
     dig(s, stick)
     if s.gState != PLAY:
         return

@@ -68,7 +68,7 @@ def frame(s):
     """One frame as the kernel would draw it, 160 by 176."""
     tall = Image.new("RGB", (160, 16 * m.ROWS), (0, 0, 0))
     px = tall.load()
-    movers = [(f.row, f.col, m.FALLING) for f in s.fallers] + ([(s.grub.row, s.grub.col, s.grub.kind)] if s.grub else [])
+    movers = [(f.row, f.col, m.FALLING) for f in s.fallers if f] + ([(s.grub.row, s.grub.col, s.grub.kind)] if s.grub else [])
     for r in range(m.ROWS):
         things = []
         if s.thing[r]:

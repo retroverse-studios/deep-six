@@ -10,6 +10,7 @@ C puts a player at x = 3C - 63 (shared/pos.inc lands at 23 for x = 6), so
 count n gives x = 15n - 6, and HMOVE on the next line moves it the rest:
 the high four bits, where a positive number moves left.
 """
+import os
 import sys
 
 STROBE0 = 19                    # the strobe's landing cycle with a count of 0
@@ -29,6 +30,40 @@ def main():
     lines.append("        .byte " + ", ".join(f"${pos_byte(c):02X}" for c in range(8)))
     lines.append("        .byte " + ", ".join(f"${pos_byte(c):02X}" for c in range(8, 16)))
     open(sys.argv[1], "w").write("\n".join(lines) + "\n")
+    rules(os.path.join(os.path.dirname(sys.argv[1]), "rules.inc"))
+
+
+def masks(col):
+    """A cell's two playfield bits: (left half, right half). dirtA and dirtC
+    run left to right from bit 7, dirtB and dirtD from bit 0."""
+    k, j = col >> 2, col & 3
+    if k in (0, 2):
+        return 1 << (7 - 2 * j), 1 << (6 - 2 * j)
+    return 1 << (2 * j), 1 << (2 * j + 1)
+
+
+def rules(path):
+    """The game's numbers and tables, from tools/undercut_model.py, so that
+    the cartridge cannot drift from the model. The logic alone reads them."""
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import undercut_model as m
+    out = [";;; made by tools/make_tables.py from tools/undercut_model.py: do not edit", ""]
+    for name in ("SEED", "START_OPEN", "END_ROW", "SCROLL_LINES", "POCKET_SHARE", "STEP_MOVE", "STEP_DIG",
+                 "BOULDER_EVERY", "WOBBLE_EVERY", "DIAMOND_FALL", "GRUB_STEP", "GRUB_FRAME", "CATCH_UP", "CREEP_A", "GRACE",
+                 "END_WAIT", "SCORE_GEM", "SCORE_DIAMOND", "SCORE_GRUB", "LIVES"):
+        out.append(f"{name:<15} = {getattr(m, name)}")
+
+    def row(name, note, values):
+        out.append(f"{name:<15} ; {note}")
+        out.append("        .byte " + ", ".join(f"${v:02X}" for v in values))
+    row("ColOff", "a column's byte: dirtA + this + the row", [(c >> 2) * m.ROWS for c in range(16)])
+    row("LeftBit", "a cell's left half", [masks(c)[0] for c in range(16)])
+    row("RightBit", "and its right half", [masks(c)[1] for c in range(16)])
+    row("Both", "both", [masks(c)[0] | masks(c)[1] for c in range(16)])
+    row("CreepTab", "256ths of a line a frame, by depth band", m.CREEP)
+    row("BoulderShare", "a new row's boulder, out of 256, by depth band", m.BOULDER_SHARE)
+    row("ThingShare", "and a boulder or a gem", [b + g for b, g in zip(m.BOULDER_SHARE, m.GEM_SHARE)])
+    open(path, "w").write("\n".join(out) + "\n")
 
 
 if __name__ == "__main__":

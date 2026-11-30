@@ -50,7 +50,7 @@ KERNELS = {
     "status strip": ("Text48", "Text48End", TEXT48),
 }
 
-STACK_RESERVED = 6          # two calls deep: Random or World, NewRow, Rand16 is three: 6 bytes
+STACK_RESERVED = 12         # six calls deep: Creep, Shift, MakeRow, ClearCell, Cell, and one more for Supported's OpenCell
 
 WALK = [
     (120, {}),
@@ -64,7 +64,8 @@ WALK = [
 
 
 def check_walk(run, say):
-    """The digger's cell, the scroll and the row shift."""
+    """The game from power-on: the title, a game started by fire, digging, the
+    creep, SELECT and RESET."""
     sym = run.sym
 
     def ram(name, k=0):
@@ -73,26 +74,27 @@ def check_walk(run, say):
     r = run
     for _ in range(3):
         r.frame()
-    say("the digger starts at row 5, column 7", (ram("digRow"), ram("digCol")) == (5, 7),
-        f"row {ram('digRow')} column {ram('digCol')}")
-    s0 = ram("scroll")
-    r.frame()
-    say("the picture scrolls a line a frame", ram("scroll") == (s0 + 1) % 14, f"{s0} then {ram('scroll')}")
-    while ram("scroll") != 13:
-        r.frame()
-    below = [ram(n, 1) for n in ("dirtA", "dirtB", "dirtC", "dirtD", "rowThing")]
-    row = ram("digRow")
-    r.frame()
-    say("after 14 lines the rows move up a slot",
-        ram("scroll") == 0 and [ram(n) for n in ("dirtA", "dirtB", "dirtC", "dirtD", "rowThing")] == below)
-    say("and the digger goes up with his row", ram("digRow") == (row - 1) % 12, f"row {row} then {ram('digRow')}")
-    col = ram("digCol")
-    for _ in range(8):
-        r.frame(stick="R")
-    say("the stick moves the digger a cell", ram("digCol") == (col + 1) & 15, f"column {col} then {ram('digCol')}")
-    seen = set()
-    for _ in range(600):
+    say("power-on waits on the first screen, the title", ram("gState") == 1, f"state {ram('gState')}")
+    for _ in range(2):
         r.frame(fire=True)
-        seen.add((ram("scroll"), ram("digCol"), ram("rowThing") & 15, ram("rowThing", 11) & 15))
-    say("fire makes every scroll, 0 to 13", {s for s, _, _, _ in seen} == set(range(14)))
-    say("and things and the digger at every column", all({v[k] for v in seen} == set(range(16)) for k in (1, 2, 3)))
+    r.frame()
+    say("fire starts a game, the digger on the ledge in row 2, column 8",
+        (ram("gState"), ram("digRow"), ram("digCol"), ram("lives")) == (0, 2, 8, 3),
+        f"state {ram('gState')}, row {ram('digRow')} column {ram('digCol')}, lives {ram('lives')}")
+    s0, made0 = ram("scroll"), ram("madeLo")
+    for _ in range(200):
+        r.frame()
+    say("the view creeps up", ram("scroll") != s0 or ram("madeLo") != made0, f"scroll {s0} then {ram('scroll')}")
+    row0 = ram("digRow")
+    for _ in range(40):
+        r.frame(stick="D")
+    say("down digs two bites and steps into the cell", ram("digRow") >= row0 + 1, f"row {row0} then {ram('digRow')}")
+    r.frame(select=True)
+    r.frame()
+    r.frame()
+    say("SELECT picks game 2, with a life more, and waits", (ram("variation"), ram("lives"), ram("gState")) == (1, 4, 1),
+        f"game {ram('variation') + 1}, lives {ram('lives')}, state {ram('gState')}")
+    r.frame(reset=True)
+    r.frame()
+    r.frame()
+    say("RESET starts it", ram("gState") == 0, f"state {ram('gState')}")
