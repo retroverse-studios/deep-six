@@ -102,6 +102,24 @@ STEP FRAME
 STEP FRAME
 STEP FRAME
 
+# Things in the cave: levels 12 to 15 of shaft 10. A bat over level 12,
+# stones on level 13's rotten floor, a coil of rope on level 14. The climber
+# is on level 15 carrying the shovel home: the pip after the level in the strip
+[g-things]
+BREAK FR 20
+RUN
+POKE {gState} $00
+POKE {top} $0C
+POKE {shaft} $0A
+POKE {lvl} $03
+POKE {climbX} $28
+POKE {climbG} $53
+POKE {flags} $80
+POKE {building} $01
+STEP FRAME
+STEP FRAME
+STEP FRAME
+
 # The end of a game: out of the hatch with the shovel in 5 minutes 41
 # seconds with no life lost, a mark of 4. The rock is grey, and the strip
 # shows the time and the mark

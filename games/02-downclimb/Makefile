@@ -75,10 +75,15 @@ gate8: $(ROM)
 cave: $(SWEEP)
 	$(PY) tools/cave_pictures.py $(SWEEP) build/sweep.sym cave
 
+# The manual's pictures (manual/pictures): gate 6's approved frames and the
+# cave's map.
+manual: cave
+	$(PY) tools/manual_pictures.py manual/pictures
+
 run: $(ROM)
 	@echo "Stella keys: left and right walk. Space jumps. Up and down climb a ladder or a rope."
 	@echo "Down at the edge of a hole hangs a rope. F1 picks the game, F2 restarts"
 	@echo "(Fn held on a Mac laptop)."
 	stella $(ROM)
 
-.PHONY: all gates quick pictures sweep proof walk gate8 cave run
+.PHONY: all gates quick pictures sweep proof walk gate8 cave manual run

@@ -804,6 +804,15 @@ The author asked for more than one way to play: each game on its own, and the si
    - Its own spec is to be written once all six games are finished.
 4. **The manuals link the games.** Undercut's manual says the digger found the shovel in Downclimb, and a player who starts there can go back and play it. The other manuals do the same where the story hands over.
 
+## 51. Downclimb's manual and box
+
+**Status:** Made by the implementer, 2026-11-30, as Soundings' were in decisions 41 and 42. The story is a draft for the author to rewrite, and the box painting is his to accept or replace.
+
+1. **The manual,** `games/02-downclimb/MANUAL.md`, follows Soundings' booklet: the story, where the cartridge fits, the controls, the screen and strip, ropes, the ping, what is in the shaft, the shovel and the way out, lives, the clock and mark, the switches, tips, how it was made, and the map past a warning.
+2. **Where it fits** says Undercut begins at the top of the shaft with the shovel, as decision 49 asked.
+3. **Its pictures** are gate 6's frames, scaled by `tools/manual_pictures.py`, and the map is `cave/map.png` from the model. One new scene, g-things, shows a bat, a rotten floor, a coil and the shovel's **+** in the strip.
+4. **The box** is painting A, seed 19 of the second prompt: the climber on a rope against the rock. `art/README.md` has both prompts and why the first was not used. The tag line is "Go down for the shovel, then climb back out".
+
 ## Open
 
 1. **Licence.** Settled by decision 31: MIT for code, CC BY-NC 4.0 for text.
