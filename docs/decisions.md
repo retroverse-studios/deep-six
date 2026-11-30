@@ -814,6 +814,24 @@ The author asked for more than one way to play: each game on its own, and the si
 4. **The box** is painting A, seed 19 of the second prompt: the climber on a rope against the rock. `art/README.md` has both prompts and why the first was not used. The tag line is "Go down for the shovel, then climb back out".
 5. **The page,** `hub/downclimb/`, follows Soundings' page, with the browser player, four of the manual's frames, the download and where it fits. The series page now shows Downclimb as out and lights it on the trip's map, and Soundings' and Piton's pages link to it.
 
+## 52. Undercut's M1: the model
+
+**Status:** Built by the implementer, 2026-11-30, after the author said to go on to the next game. M1 is for the author to review before the rules go into the cartridge. Every number is a first guess.
+
+1. **The model,** `games/03-undercut/tools/undercut_model.py`, plays the spec's rules a frame at a time: the shaft made a row at a time from the series' LFSR, digging in two bites, boulders that wobble and fall, diamonds from long falls, shattering, the grub, the creeping roof, lives, score and mark. Sound, the title and the ping are M5's.
+2. **Where the spec left a rule open, the model chose:**
+   - **The bite** takes the half of the cell nearer the digger, or the left half going up or down.
+   - **A boulder** is held up by dirt, by a thing or by a falling boulder under it. The digger and the grub do not hold one up. It wobbles three stages of 16 frames, about 0.8 seconds, then falls a cell every 8 frames. Two can fall at once and a third waits, wobbling.
+   - **A thing sits in an open cell.** The generator clears the cell it puts a thing in.
+   - **The grub** comes out of an open cell in the top row every 4 seconds or so while there is none, and steps toward the digger every 32 frames through open cells. The spec had 10. At 10 it caught a digger going straight down every few seconds, because digging a row takes 26 frames. At 32 it follows and catches only a digger who stops.
+   - **A lost life** removes what took it: the grub, or the boulder, which shatters. The creep stops for 2 seconds. When the roof takes a life the digger is put back in the top row with his cell opened.
+   - **Lives** are 3 in game 1 and one more for each game after, as in the spec. **The score** is one for each new row reached, 5 for a gem, 20 for a diamond and 10 for a grub crushed.
+   - **The creep** starts at a row every 12 seconds and speeds up with depth to a row every 4.8, with more at A. While the digger is below row 6 the view scrolls two lines a frame.
+   - **The last row** of dirt, row 1,002, has no thing in it, so no boulder falls into the Hollow.
+3. **The shaft,** seed $2BA7: 1,005 rows with 417 boulders, 80 gems and about 192 pockets. `shaft/chart.png` shows all of it.
+4. **Checked.** `tools/prove_rows.py`, gate 7: every boulder is made resting on dirt, the end can be dug to, and a million frames of a random stick keep the rules: no row with two resting things, never more than two falling, and the digger always has a way to go away from the walls. Against a wall, one boulder beside him and one below can leave only the way he came, and this happened in 179 of the million frames. `tools/dig_route.py`: a careful digger breaks through in 7 minutes 5 seconds at B and at A with no life lost, a score of 1026 and a mark of 4.
+5. **What the author should judge,** with `shaft/dig.gif`: whether the creep is too slow, since the careful digger was never close to the roof; whether the mark's thresholds of 100, 250 and 500 are too easy for a score that counts rows; and the spec's open questions in section 14.
+
 ## Open
 
 1. **Licence.** Settled by decision 31: MIT for code, CC BY-NC 4.0 for text.
