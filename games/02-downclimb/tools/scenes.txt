@@ -3,8 +3,9 @@
 # moves the climber sets `building` too: the cartridge then makes the
 # screen again on a black frame, and the frame after is the picture.
 
-# Power-on: the first screen. The hatch in the ceiling and the diggers' rope
-# down to the first floor, the climber at its foot. Level 00, 3 ropes, 3 lives
+# Power-on: the first screen, the title. The hatch in the ceiling and the
+# diggers' rope down to the first floor, the climber at its foot, and the
+# shovel beside him: what the game is for. Level 00, 3 ropes, 3 lives
 [g-start]
 BREAK FR 20
 RUN
@@ -15,10 +16,11 @@ RUN
 [g-shovel]
 BREAK FR 20
 RUN
+POKE {gState} $00
 POKE {top} $08
 POKE {shaft} $0C
 POKE {lvl} $01
-POKE {climbX} $64
+POKE {climbX} $5A
 POKE {climbG} $29
 POKE {building} $01
 STEP FRAME
@@ -30,6 +32,7 @@ STEP FRAME
 [g-rope]
 BREAK FR 20
 RUN
+POKE {gState} $00
 POKE {top} $00
 POKE {shaft} $0C
 POKE {lvl} $03
@@ -105,6 +108,10 @@ STEP FRAME
 [g-over]
 BREAK FR 20
 RUN
+POKE {gState} $00
+POKE {building} $01
+STEP FRAME
+STEP FRAME
 POKE {gState} $80
 POKE {clockM} $05
 POKE {clockS} $41

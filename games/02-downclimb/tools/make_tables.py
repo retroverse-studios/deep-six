@@ -64,7 +64,7 @@ def main():
     out = [";;; made by tools/make_tables.py from tools/downclimb_model.py: do not edit", ""]
     for name, v in (("START_SHAFT", m.START_SHAFT), ("START_X", m.hole_x(m.START_SHAFT) + 4), ("ROPES", m.ROPES),
                     ("LIVES", m.LIVES), ("MAX_HUNG", m.MAX_HUNG), ("JUMP_T", m.JUMP_T), ("FALL_DEAD", m.FALL_DEAD),
-                    ("HATCH_G", m.HATCH_G), ("ROT_T", m.ROT_T), ("ROT_REACH", m.ROT_REACH), ("REACH_LADDER", m.REACH_LADDER), ("REACH_ROPE", m.REACH_ROPE),
+                    ("HATCH_G", m.HATCH_G), ("ROT_T", m.ROT_T), ("ROT_REACH", m.ROT_REACH), ("TITLE_X", m.TITLE_X), ("REACH_LADDER", m.REACH_LADDER), ("REACH_ROPE", m.REACH_ROPE),
                     ("BAT_UP", m.BAT_UP), ("DRIP_TOP", m.DRIP_TOP), ("DRIP_FALL", m.DRIP_FALL),
                     ("DRIP_EVERY", m.DRIP_EVERY), ("SND_JUMP", m.SND_JUMP), ("SND_LAND", m.SND_LAND),
                     ("SND_HANG", m.SND_HANG), ("SND_COIL", m.SND_COIL), ("SND_SHOVEL", m.SND_SHOVEL),

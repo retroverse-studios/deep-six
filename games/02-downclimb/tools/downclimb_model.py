@@ -187,10 +187,11 @@ class Screen:
     ropeX: int = 16
 
 
-def screen(top, shaft, hung=(), hard=False, taken=(), held=False):
+def screen(top, shaft, hung=(), hard=False, taken=(), held=False, title=False):
     """The four cells from level `top` down, as the kernel's bytes. `hung`
     is the cells whose holes have ropes; the hatch's is always there.
-    `taken` is the coil bits already picked up, and `held` the shovel."""
+    `taken` is the coil bits already picked up, and `held` the shovel. On
+    the title the shovel stands beside the climber: what the game is for."""
     s = Screen(ropeX=hole_x(shaft) + 7)
     lips = set(lv for lv, sh in hung if sh == shaft) | ({-1} if shaft == START_SHAFT else set())
     roped = False                                       # a rope from the screen above, through the holes
@@ -215,6 +216,8 @@ def screen(top, shaft, hung=(), hard=False, taken=(), held=False):
         s.kind[k], s.objX[k] = kind, x
     if floor(top + 3, shaft) == LADDER:                 # a ladder down through the bottom floor shows in it
         s.kind[4], s.objX[4] = K_LADDER, thing(top + 4, shaft, hard)[1]
+    if title:
+        s.kind[0], s.objX[0] = K_SHOVEL, TITLE_X
     return s
 
 
@@ -233,6 +236,7 @@ LIVES = 3
 MAX_HUNG = 12           # ropes the cartridge can remember: a list of cells
 ROT_T = 30              # frames stood on a rotten patch before it gives way
 ROT_REACH = 11          # pixels from its stones within which a boot is on it
+TITLE_X = hole_x(START_SHAFT) + 22      # the shovel on the title, a little right of the climber
 BAT_UP = 11             # pairs a bat flies above its floor: over a walker's head
 DRIP_TOP = 16           # where a drip hangs before it falls,
 DRIP_FALL = 17          # the frames it takes to fall, a pair a frame,
@@ -295,7 +299,7 @@ class Game:
     vol1: int = 0
 
     def build(s):
-        s.scr = screen(s.top, s.shaft, s.hung, s.hard, s.taken, s.held)
+        s.scr = screen(s.top, s.shaft, s.hung, s.hard, s.taken, s.held, s.gState == WAIT)
         s.building = True
         s.rot = 0
 
@@ -329,6 +333,13 @@ def ping(s):
     s.audc1, s.audf1 = PING_TONE, min(31, PING_NEAR + dist)
     s.snd1 = 31 if dist < s.prevDist else 15
     s.prevDist = dist
+
+
+def up_level(s):
+    """A level climbed. With the shovel the ping sounds on every one: nearer
+    the hatch, so two notes, and the player learns that up is the way."""
+    if s.held:
+        ping(s)
 
 
 def end(s, out):
@@ -510,6 +521,7 @@ def step(s, stick="", fire=False):
                 s.g -= 1
             if s.g == FLOOR_G[s.lvl] - 21:              # the floor above, or still on it
                 s.lvl, s.mode = s.lvl - 1, WALK
+                up_level(s)
         elif even and "D" in stick:
             if s.g == FLOOR_G[s.lvl]:
                 s.mode = WALK
@@ -535,6 +547,7 @@ def step(s, stick="", fire=False):
                 s.g -= 1
                 if s.g == FLOOR_G[s.lvl] - 21:
                     s.lvl -= 1
+                    up_level(s)
         elif even and "D" in stick:
             if at_floor and not hole_here:
                 s.mode = WALK                           # the foot

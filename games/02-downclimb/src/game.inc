@@ -740,6 +740,16 @@ SndX
 ToSwitch
         jmp Switch
 
+; UpLevel: a level climbed, on a ladder or a rope. With the shovel the ping
+; sounds on every one: nearer the hatch, so two notes. Ends with N clear.
+UpLevel
+        dec lvl
+        bit flags
+        bpl .noPing
+        jmp Ping
+.noPing
+        rts
+
 ; ---- on a ladder -----------------------------------------------------------
 ; His cell is the one the ladder stands in. Its top is the floor above.
         SUBROUTINE
@@ -759,7 +769,7 @@ Ladder
         cmp climbG
         bne Switch
 .top
-        dec lvl                 ; onto the floor above
+        jsr UpLevel             ; onto the floor above. N is clear after it
         bpl .walk
 .notU
         lda SWCHA
@@ -883,7 +893,7 @@ Rope
         sbc #21
         cmp climbG
         bne .switch
-        dec lvl                 ; level with the floor above
+        jsr UpLevel             ; level with the floor above
 .switch
         jmp Switch
 .notU
@@ -1280,4 +1290,12 @@ BuildScreen
         clc
         adc #7
         sta ropeX
+        lda gState              ; the title: the shovel beside him, what the game is for
+        lsr
+        bcc .notTitle           ; WAIT is the only state with bit 0
+        lda #K_SHOVEL
+        sta kind
+        lda #TITLE_X
+        sta objX
+.notTitle
         rts

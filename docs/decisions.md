@@ -773,6 +773,16 @@ The spike is a test cartridge with no game in it: `games/03-undercut`. It had to
 6. **Checked.** Gates 1 to 5, gate 7 and the walk of both routes pass, unchanged: neither route stands on a patch. Gate 8 over 106,600 frames: patches gave way 5 times and he fell through 3, the faller now also being put on patches and at their edges. Changing the 30 to 31, or the reach of a boot from 11 to 10, each made gate 8 fail. Gate 6 has a new picture, g-rotten, of a patch given way with the climber falling through it, and g-rope changed because its screen has stones on level 1. The sweep of 300 rooms now draws all eight kinds.
 7. **Cost.** 113 bytes, where decision 47 guessed 40: the two kinds of hole have to be told apart in four places. ROM 507 bytes free of 4,064. RAM 99 of 128 and a stack of 8.
 
+## 49. Downclimb: the game says what it is for
+
+**Status:** Asked for by the author, 2026-11-30, and built the same day. He worried that a player could climb down and never find the shovel, or find it and not know it has to come back up.
+
+1. **The title shows the shovel.** On the first screen, while the game waits, the shovel stands on the first floor a little right of the climber. When the game starts it is gone, and the ping leads to where it really is.
+2. **With the shovel, the ping sounds on every level climbed,** on a ladder or a rope, and not only on a new screen. Each level up is nearer the hatch, so it is two notes: the sound that already means nearer. Going up then sounds right at once.
+3. **The manuals say it too.** Downclimb's says the shovel has to be carried out. Undercut's will say the digger found it in Downclimb, so a player who starts with Undercut can go back and play that.
+4. **Checked.** All the gates pass. Gate 8 over 106,600 frames now hears 324 two-note pings where it heard 270. Moving the title's shovel a pixel in the model alone fails gate 8 on the first frame. The pictures g-start, g-shovel and g-rope changed and were approved again: the scenes now start a game before they move the climber, so the title's shovel stays on the title.
+5. **Cost.** 25 bytes. ROM 482 free of 4,064.
+
 ## Open
 
 1. **Licence.** Settled by decision 31: MIT for code, CC BY-NC 4.0 for text.

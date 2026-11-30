@@ -72,8 +72,8 @@ The handoff brief gives each later spec one pass before its game starts, to fold
 - **A bat** flies at one height, 11 pairs above its floor, and knocks him off a rope he climbs past it. It does nothing on a ladder: a cell has a ladder or a bat, not both.
 - **A drip** falls every two seconds, 17 frames from ceiling to floor. All the drips on a screen fall together.
 - **A rotten floor** is a patch one hole wide, in the half of the floor without the shaft's hole, at the same place across. Light stones lie on it. Standing on it for half a second, 30 frames, makes it give way, and he drops one level. It is whole again when the screen is next made. Walking straight across is safe. A cell in the bottom level, or with a ladder down through its floor, has none, which leaves 16 (decision 48).
-- **The title** is the first screen, waiting, with the ping. Fire or RESET starts.
-- **The ping** sounds on each new screen. Its pitch is cells to the goal, across and down; two notes mean nearer than last time.
+- **The title** is the first screen, waiting, with the ping, and the shovel standing beside the climber. Fire or RESET starts, and the shovel is then where the ping leads (decision 49).
+- **The ping** sounds on each new screen, and with the shovel on every level climbed. Its pitch is cells to the goal, across and down; two notes mean nearer than last time.
 - **The clock and the mark** show when the game is over, in place of the level, ropes and lives.
 
 ## 1. Why this one, and what to stay clear of

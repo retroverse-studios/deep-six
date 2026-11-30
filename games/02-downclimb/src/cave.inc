@@ -10,6 +10,7 @@ FALL_DEAD       = 42
 HATCH_G         = 10
 ROT_T           = 30
 ROT_REACH       = 11
+TITLE_X         = 66
 REACH_LADDER    = 4
 REACH_ROPE      = 8
 BAT_UP          = 11
