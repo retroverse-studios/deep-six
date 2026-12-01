@@ -951,6 +951,37 @@ The author asked whether the end of each game could hand the player the thing th
 3. **Cost and headroom.** 3 bytes free. Overscan's least headroom went from 2.9 lines to 2.4: the tightest frame is now a piton holding in mid-air. All gates pass; m5-wait was approved again and m5-won, the new ending, was approved.
 4. **Kept.** On the won ending the climber hangs just beside the rail end and covers part of the lantern. The author looked on 2026-12-02 and kept it: it reads as the hero holding the lantern, which suits the hand-over to Rail Ghost better than a lantern on its own. A rock frozen mid-fall at the moment of winning would show in the lantern's orange, which should be rare.
 
+## 63. Rail Ghost's spec revision pass
+
+**Status:** Made on 2026-12-02, after the author said to go on to Rail Ghost. The spec's new section 0 has it. The author accepted every proposal the same day: one life, a dead lantern that blinds and does not end the run, a junction taught by the line itself, 400 segments for now, and a pale blue ghost that the dark does not hide.
+
+1. **Bytes.** Every game so far used 1.8 to 2.0 times its spec's estimate. At that rate Rail Ghost fills its cartridge, so stretch items 2 to 5 are taken as not fitting. The ghost is protected: nothing from the stretch list goes in before it.
+2. **The ghost is player 0.** It is always level with the cart, so it needs no reposition. Sharing player 1 would have made gaps and beams flicker, against decision 13.
+3. **The trip.** The family title card with the canopy. The first screen is Piton's last, the lantern at the rail end. The last is Cloudbase's first, the canopy at the mine mouth.
+4. **Decision 13's rules, applied for the first time to an older spec.** A teaching opening, presses that count a few frames early, colour by distance, no flicker to forgive.
+5. **Lessons from the four games.** The strip at the bottom, warnings that say where, fire that starts a run, a crash you can see, a sweep for the kernel, and gate 8 runs that make the costly events meet.
+6. **A replay ghost on the 2600.** Two more searches on 2026-12-02 found none. AtariAge's game lists were not read, so "none found" is still all it can say.
+
+## 64. Rail Ghost's M1: the lane kernel
+
+**Status:** Built by the implementer, 2026-12-02, after the revision pass in decision 63. Points 4, 9 and 10 are things a player would see, and wait on the author. Section 0 of the spec has the kernel as built.
+
+1. **A lane is 28 pairs:** the reposition pair, 4 of rock, 17 of tunnel, a rail, sleepers and 4 more of rock. The spec had the reposition pair at the top of the tunnel and 8 pairs under the rail. As built the rock between two lanes is 18 lines with the reposition pair in its middle, and the place where one lane's light meets the next is inside the rock. The three lanes are lines 46 to 213, with rock above and below and the strip at the bottom.
+2. **One loop draws every pair.** Line A writes the playfield's colour, the object's row and the playfield, all before pixel 16, and reads the cart's row. Line B writes the cart's row and works out the next pair's colour from a table by pair and the lane's mask. Only the reposition pair and the lane's last line have code of their own. HMOVE is strobed on every line.
+3. **The edges are black.** Rock, rail and sleepers are playfield from x 16 to 143, and the background is black everywhere. A gap is black, so it can be anywhere and hide only rail and rock. It scrolls a pixel at a time across the whole width and in and out at both edges.
+4. **A coloured object shows in the black edges.** Past x 143 it is drawn in the right edge, and past 159 it wraps into the left one. The game has to keep beams, lanterns and the rest inside the rails, or bring them in and out at the edges in a way the author likes. The `m1-edges` picture shows a beam at x 140.
+5. **Player 1 reaches every x.** RESP1 lands at cycle 13 plus 5 a count, and counts 3 to 12 reach x 14 to 164, which wraps to 4. For x 5 to 13 the strobe lands at cycle 23, inside the blank HMOVE leaves, and the player is drawn 5 pixels later than the sum says. The packing allows for it. Gopher2600 and 6502.ts agree on all 160 places. No real console has tried them, so gate 9 should look at an object at the left edge early.
+   - The first sweep passed with this wrong. The sweep's random lanes took an object's x and its kind from consecutive steps of the LFSR, and a small x always came with kind 0, so no object at x 0 to 13 was ever drawn. The sweep now steps each x and the cart's height by a number with no factor in common with their ranges, and counts an x only when the object there could be seen.
+6. **Light is a mask, as the spec says.** Every colour written in a lane, the playfield's and the object's, is ANDed with the lane's mask, which is loaded on the last line of the lane above. The rock's colour is a byte of RAM, so it can warm toward the mouth. The cart and the ghost are not masked.
+7. **The cart is at any height through two pointers a lane,** its picture and its colours, set in vertical blank. A lane the cart does not reach gets a blank picture, or on a ghost frame in the ghost's lane the cart's riding picture at the riding height, in pale blue. So the ghost is hidden in any lane the cart reaches into. While the cart slides between lanes that is both of them.
+8. **Collisions are the TIA's latches,** read once a frame under the lanes into one byte, as in Downclimb. On a ghost frame player 0 is the ghost as well, so the game reads the cart's touches on the frames between.
+9. **Colours.** Gopher2600 draws `$EE` and `$FE` in the rider's yellow, so the rails are `$8E`, a steel blue, with sleepers `$F4` and rock `$06`, the Hollow's grey. The beam is `$3E`, a pale timber, the lantern `$1E`, the gem `$CE`, the barricade `$4E` and a cross of planks. The ghost is `$9E`. Rails and ghost are both blue, of different shades. The author should look at `m1-lights` and `m1-dark`.
+10. **The cart is 16 pixels wide at x 32,** so it sees 96 pixels ahead, three segments. It is drawn a pixel right of its place, as every wide player is. Its rows are 2 lines, so it jumps and slides in steps of 2 lines.
+11. **A double gap cannot be NUSIZ copies.** A player four times wide has no copies. Copies work for single-width objects such as lanterns or gems. A wider gap needs its own picture.
+12. **Checked.** Gates 1 to 5 at full length, on the ROM and on the SWEEP build: 101,142 frames of 262 lines and 95,579,190 kernel writes in their windows in each. Gate 6 has seven pictures. `tools/lane_sweep.py` has Gopher2600 draw 300 random screens and compares all 28,800 pixels of each with what the RAM says: an object that can be seen at every x from 0 to 159, every kind and copy setting, all five masks, the cart at all 93 heights in both poses, the ghost in each lane and hidden, and the collision latches agreeing with the picture's pixels in every one. Four kernels broken on purpose each fail it: the object's colour unmasked, RESP1 a cycle early, the cart a pair low, and the rail's colour unmasked. 6502.ts draws 330 frames of the SWEEP build with no pixel different from what the RAM says. No shared file changed.
+13. **Cost.** ROM 2,696 bytes free of 4,064, with the test's logic, 218 bytes, still in. The kernel is 143 bytes and its footer 95, 238 in all, where the spec allowed 340, or 440 with its margin. Its set-up in vertical blank is 187 and its tables 70. The cart's pictures are 132 and the objects' 178, where the spec allowed 80 for every sprite, mostly blank rows. RAM 53 of 128 with a stack of 4. Vertical blank keeps 28.1 lines spare and overscan 21.1.
+14. **Next: M2, on the model first.** The generator, its rules and the track proof, with the jump's length and the duck's time from the game's own tables.
+
 ## Open
 
 1. **Licence.** Settled by decision 31: MIT for code, CC BY-NC 4.0 for text.
@@ -962,6 +993,6 @@ The author asked whether the end of each game could hand the player the thing th
 7. Each game spec ends with its own open questions.
 8. **Updraft's title.** Settled by decision 16: Cloudbase.
 9. **Endings for Undercut and Rail Ghost.** Settled by decision 17. The two lengths still need tuning.
-10. **The rules in decision 13.** Proposed, and not yet applied to the five older specs.
+10. **The rules in decision 13.** Proposed. Cloudbase's spec was written with them, and decision 63 applied them to Rail Ghost's.
 11. **The collection.** Settled by decision 50: a page first, a 32K cartridge with passwords later.
 12. **The relics' print files.** Decision 57. Who models them, and their licence. CC BY-NC 4.0 would match the text.

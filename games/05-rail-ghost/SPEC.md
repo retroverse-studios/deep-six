@@ -6,6 +6,82 @@ A mine cart that will not stop, three rail lanes stacked one above another, and 
 
 Read `docs/03-engine-spec.md` and `docs/04-verification-spec.md` first.
 
+## 0. Revised before building
+
+The handoff brief gives each later spec one pass before its game starts, to fold in what the games before it taught. This is that pass, made on 2026-12-02 (decision 63). Where a section below disagrees with this one, this one is right. The brief had Cloudbase before Rail Ghost. The author chose Rail Ghost next, since it follows Piton in the trip.
+
+**Plan for a full cartridge.**
+
+- A game has 4,064 bytes, not 4,096. Nothing may sit in the last 26 before the vectors (decision 27).
+- Every game so far used 1.8 to 2.0 times its spec's estimate, before the 30 percent margin.
+
+| Game | Spec's estimate | Used | Times |
+|---|---|---|---|
+| Soundings | 1,980 | 3,648 | 1.8 |
+| Downclimb | 1,965 | 3,862 | 2.0 |
+| Undercut | 2,122 | 3,825 | 1.8 |
+| Piton | 2,180 | 4,061 | 1.9 |
+
+- At those rates section 8's 2,050 comes to 3,700 to 4,100 bytes, before the family title card and the canopy ending, which no older spec counted. Take section 10's stretch items 2 to 5 as not fitting.
+- The ghost is not a stretch item. It is the title, the claim and the mark's third pip, so nothing from the stretch list goes in before it, and its bytes are kept for it from M1.
+- RAM came out 6 to 30 bytes over each map, and the stack used 8 to 12 where the maps had 6. Section 7 leaves 53 free, which covers that.
+
+**The screen.**
+
+- The status strip goes at the bottom, as in all four games (decision 20). Section 3 has it at the top. At the bottom its 14 bytes stay live through the picture, so they are not the kernel's scratch, unless the cart's and the objects' pictures share the font's page, as Downclimb's do (decision 44, point 6).
+- HMOVE on every line, as in the other games, for an even bar down the left edge.
+- The cart can be at any height, drawn through a mask as in Piton and Downclimb, because it jumps and slides from lane to lane across the rock between them. Player 0's x never changes, so it needs no reposition in any lane.
+- Every kernel gets a sweep: random states drawn by Gopher2600 and compared pixel by pixel with what the RAM says (decision 35).
+
+**The ghost is player 0, and nothing else flickers.** Section 4 has the ghost share player 1 and take turns with the lane's object. Then a gap or a beam flickers, and decision 13 asks for no flicker the player has to forgive. The ghost is always level with you, at the cart's x, so it can be player 0 in its own lane on alternate frames, with no reposition. When it is in your lane it is behind your cart and is not drawn. Player 1 then draws only the lane's object, which never flickers. The ghost is pale blue and the lantern does not dim it, so it can be seen in the dark.
+
+**One series, one trip.**
+
+- The rider is the series' figure in its yellow, `$1C`, with the full helmet and dark visor (decision 58).
+- The title is the family card, `shared/title.inc` (decisions 60 and 61), with the rider beside the canopy, the relic this game ends on.
+- The first screen is Piton's last: the rail end at the hole in the roof of the Hollow, with the lantern hanging from it, lit (decision 62). The cart waits under it. A run starts with the lantern taken, which is why it starts full.
+- The last screen is Cloudbase's first: the mine mouth in daylight, with the canopy folded beside the rail (decision 57). A run that reaches daylight ends there, with the mark. A run that crashes ends where it crashed, with the mark.
+- Colour follows distance (decision 13). The rock between the lanes starts in the Hollow's colours and warms toward the mouth. Only the rock changes. The rails and hazards keep their `$xE` colours, which the masks need.
+- The game gets a manual, a page with the play panel, a painted box and a section saying where it sits among the six (decisions 31, 32, 34 and 59).
+
+**Fair play.**
+
+- Nothing may cost the player that they could not see or hear coming (decision 28). In the dark the warnings are what keep that true, so the play-by-ear test in section 9 is part of gate 8, as Soundings' `by_ear.py` is (decision 42).
+- A warning has to say where (decision 42). A listener in Soundings who heard that something was near, and not which side, did not get far. So a junction's warning is high for a junction up and low for one down.
+- A press a few frames early still counts (decision 13). Fire is remembered for a few frames before a junction, and up pressed just before a gap jumps at its edge. The model sets how many frames.
+- The first part of the line teaches (decision 13). Segments 0 to 7 are plain rail. Gaps come alone from 8, beams join at 24, junctions at 40 and barricades at 56. Lanterns and gems come from the start. The generator caps each segment's code by distance, and the proof uses the same cap.
+- With no run on, fire starts one, once the sound that ended the last run is over (decisions 28 and 42). Fire also takes junctions, so the press that starts a run has to be let go before it takes one.
+- A crash has to be seen. The lane flashes and the buzz sounds. Undercut's first play showed what happens without it: the author could not tell what had cost him a life (decision 54).
+- The card and the manual say what the game is for (decision 49): ride out to daylight.
+
+**Time.** In Piton and in Soundings two things in one frame ran past overscan, and only gate 8 found it (decisions 28 and 40). Here a new segment, the ghost's record and a crash can land in one frame. Spread the work, and give gate 8 runs that make them meet.
+
+**Section 13's questions, answered.** The author accepted all five proposals on 2026-12-02, and the pale blue ghost that the lantern does not dim.
+
+1. **One life.** A run is 70 to 80 seconds, and the ghost is there to show the last try. The game number already gives spare wicks.
+2. **The last run.** Decision 11 settled it. Two ghosts stay on the stretch list.
+3. **The junction is taught.** The first junction comes alone, at segment 40, with its own warning, and the manual says that fire takes it.
+4. **A dead lantern blinds you and does not end the run.** The warnings keep it fair and a wick relights it.
+5. **400 segments,** tuned on the model, as Undercut's length was.
+
+**M1 as built** (`src/kernel.inc`, decision 64), where it differs from sections 3, 4 and 7:
+
+- **The screen.** Six lines of rock, then the three lanes of 56 lines from line 46 to 213, then four lines of rock and two black ones, then the strip from line 220.
+- **A lane is 28 pairs:** the reposition pair, 4 of rock, 17 of tunnel, 1 of rail, 1 of sleepers and 4 of rock. Section 3 had the reposition pair at the top of the tunnel, a rail of 2 pairs and 8 pairs under it. As built the rock between two lanes is 18 lines with the reposition pair in its middle, so the place where one lane's light meets the next is inside the rock. The rock is 16 lines above the lanes and 14 under them.
+- **The cart's wheels ride on pair 6,** the row over the rail. A standing rider's helmet is on pairs 14 and 15, where a beam hangs. Ducking, his crown is on 13.
+- **Rock, rail and sleepers are playfield, from x 16 to 143.** Both edges are black and so is the background everywhere. A black gap can then be anywhere and hide only rail and rock, so it scrolls a pixel at a time across the whole width and in and out at both edges.
+- **A coloured object shows in the black edges.** Past x 143 it is drawn in the right edge, and past 159 it wraps into the left one. The game keeps beams, lanterns and the rest between x 16 and 143, or decides how they come and go at the edges.
+- **Player 1 reaches every x from 0 to 159.** RESP1 lands at cycle 13 plus 5 a count. Counts 3 to 12 reach x 14 to 164, and 160 to 164 wrap to 0 to 4. For x 5 to 13 the strobe lands at cycle 23, inside the blank HMOVE leaves, and the player is drawn 5 pixels later than the sum says. Gopher2600 and 6502.ts agree on all 160 places. No real console has tried them.
+- **A double gap cannot be NUSIZ copies.** A player four times wide has no copies. Copies work for objects of single width, such as lanterns or gems in twos and threes. A wider gap needs a picture of its own.
+- **Every colour written in a lane is ANDed with its mask:** the playfield's on every pair and the object's once. The mask is loaded on the last line of the lane above, and the reposition pair keeps that lane's light. The cart and the ghost are not masked.
+- **The rock's colour is a byte of RAM,** so it can warm toward the mouth. The rail's and the sleepers' come from a table by pair.
+- **The cart is drawn through two pointers a lane, set in vertical blank:** its picture and its colours, with 27 blank rows on each side of the picture. A lane the cart does not reach gets a blank picture, or on a ghost frame in the ghost's lane the riding picture at the riding height in pale blue, `$9E`. So the ghost is hidden in any lane the cart reaches into, and while the cart slides from one lane to another that is both.
+- **Player 0 is twice as wide, 16 pixels, at x 32.** A wide player is drawn a pixel right of its place, so the cart covers x 33 to 48. Its rows are wheels `$04`, cart `$08` and rider `$1C`. The helmet's dark visor is the gap at its front.
+- **Colours.** Rails `$8E`, a steel blue. Gopher2600 draws `$EE` and `$FE` in the rider's yellow. Sleepers `$F4`, rock `$06`. Beam `$3E`, junctions as the rails, lantern `$1E`, gem `$CE`, barricade `$4E`, gap `$00`. The author looked at the M1 pictures on 2026-12-02 and kept these: steel blue suits the rails, and green would hide the gem.
+- **Collisions are the TIA's latches,** read once a frame under the lanes into `hit`: bit 7 player 0 against the playfield, bit 6 player 0 against an object. A riding cart touches the rail. On a ghost frame player 0 is the ghost as well, so the game reads the cart's touches on the frames between.
+- **RAM.** The lanes take 18 bytes, section 7's 12 and the cart's two pointers for each lane. The kernel's scratch is six of Text48's bytes, so section 7's 10 are not needed.
+- **Cost.** The kernel is 143 bytes and the footer under it 95, 238 in all, where section 8 allowed 340, or 440 with its margin. Its set-up in vertical blank is 187 bytes and its tables 70. The cart's pictures and colours are 132 bytes and the objects' 178, where section 8 allowed 80 for every sprite. The blank rows are most of it.
+
 ## 1. Why this one, and what to stay clear of
 
 No mine-cart game, no three-lane runner with junctions, and no game that dims its picture as a light runs down was found on the 2600. Single-lane runners exist in 4K. Keystone Kapers has stacked floors. Haunted House and H.E.R.O. have darkness.
@@ -261,6 +337,9 @@ Test for the claim in section 1. The harness plays a run with the lantern forced
 | A track with no end | 400 segments, ending in daylight | The series is one trip, and this cart has to come out of the mine |
 
 ## 13. Open questions for the author
+
+Section 0 has the author's answers, given on 2026-12-02.
+
 
 1. One life, or three?
 2. Should the ghost be the last run or the best run, if there is only room for one?

@@ -1,0 +1,31 @@
+# Gate 6 scenes for Rail Ghost's M1, the ROM driven as a player would. See
+# shared/tools/scenes.py. The ghost shows on odd frames.
+
+# Power-on, a frame without the ghost: the cart riding in lane 1 with the
+# lantern full, a gap ahead of it, a beam in lane 0 and a lantern in lane 2.
+# Lanes 0 and 2 are a level darker than lane 1
+[m1-start]
+BREAK FR 20
+RUN
+
+# The next frame: the ghost in lane 0, under the beam's level
+[m1-start-ghost]
+BREAK FR 21
+RUN
+
+# Fire held: the rider ducks
+[m1-duck]
+STICK LEFT FIRE
+BREAK FR 40
+RUN
+
+# The lantern turned down to level 1, then the cart raised 6 pairs as if
+# jumping: its own lane in hue only, the other two black but for the cart.
+# The stick takes one direction a command, and keeps each until told
+[m1-dark]
+STICK LEFT LEFT
+BREAK FR 54
+RUN
+STICK LEFT UP
+BREAK FR 60
+RUN

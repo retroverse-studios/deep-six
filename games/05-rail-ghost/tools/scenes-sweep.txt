@@ -1,0 +1,80 @@
+# Gate 6 scenes for Rail Ghost's kernel test, the ROM built with SWEEP. See
+# shared/tools/scenes.py. {label} names a RAM address from the symbol file,
+# for POKE, and {label+2} the second byte after it. Gopher2600 stops for a
+# new frame part of the way through vertical blank, so a scene holds
+# SELECT, which keeps the test still, the frame count too, sets RAM, and
+# steps two frames for a picture drawn wholly from it. An odd frame count
+# shows the ghost.
+
+# Three lanes in three lights: lane 0 at level 2 with a barricade, lane 1
+# full with the cart in mid-jump over a gap, lane 2 at level 3 with a gem
+# and the ghost
+[m1-lights]
+BREAK FR 20
+RUN
+PANEL HOLD SELECT
+STEP FRAME
+POKE {frameCnt} $01
+POKE {cartG} $2B
+POKE {pose} $00
+POKE {ghostLane} $02
+POKE {rockCol} $06
+POKE {objX} $64
+POKE {objX+1} $1C
+POKE {objX+2} $5A
+POKE {laneK} $3D
+POKE {laneK+1} $0F
+POKE {laneK+2} $30
+POKE {mask} $F3
+POKE {mask+1} $FF
+POKE {mask+2} $F7
+STEP FRAME
+STEP FRAME
+
+# The edges: a gap leaving at x 2 in lane 0, a beam coming in at x 140 in
+# lane 1, three lanterns from x 8 in lane 2; the cart crossing the rock
+# between lanes 1 and 2, ducking; no ghost
+[m1-edges]
+BREAK FR 20
+RUN
+PANEL HOLD SELECT
+STEP FRAME
+POKE {frameCnt} $00
+POKE {cartG} $3C
+POKE {pose} $01
+POKE {rockCol} $06
+POKE {objX} $02
+POKE {objX+1} $8C
+POKE {objX+2} $08
+POKE {laneK} $0F
+POKE {laneK+1} $17
+POKE {laneK+2} $2E
+POKE {mask} $FF
+POKE {mask+1} $FF
+POKE {mask+2} $FF
+STEP FRAME
+STEP FRAME
+
+# The dark: the lantern out in every lane, a junction up in lane 1 that
+# cannot be seen, and the ghost in lane 0, which the dark does not hide
+[m1-ghost-dark]
+BREAK FR 20
+RUN
+PANEL HOLD SELECT
+STEP FRAME
+POKE {frameCnt} $01
+POKE {cartG} $31
+POKE {pose} $00
+POKE {ghostLane} $00
+POKE {rockCol} $06
+POKE {objX} $50
+POKE {objX+1} $50
+POKE {objX+2} $50
+POKE {laneK} $17
+POKE {laneK+1} $1F
+POKE {laneK+2} $0F
+POKE {mask} $00
+POKE {mask+1} $00
+POKE {mask+2} $00
+STEP FRAME
+STEP FRAME
