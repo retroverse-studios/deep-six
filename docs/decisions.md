@@ -934,6 +934,14 @@ The author asked whether the end of each game could hand the player the thing th
    - Soundings' ping at power-on now plays under the card, so its light along the wall is not seen. The sound is the same.
 5. **Next:** Piton's lantern, in the 40 bytes left. Rail Ghost and Cloudbase take the card from their specs.
 
+## 61. The title card, livelier: figure, relic and a rolling rainbow
+
+**Status:** The author's, 2026-12-01. He found the first card "consistent, strong but a little bland", and asked for all four ideas offered: a rolling rainbow, thicker stripes, the name in yellow, and the figure, with each game's relic beside him instead of the figure alone.
+
+1. **The card now.** Each band is five colours two lines deep, and the colours roll a step every 8 frames from a counter the game names. Grey is left out. The name is in the figure's yellow, $1C. A game that names a figure and a relic has them stand on the top band at double width, three lines a row: the hero and the thing that game is about. Soundings shows the hatch, Downclimb the shovel and Undercut a piton through a coil of rope, the relic it hands to Piton. Piton's lantern waits for its own room.
+2. **Cost.** The card's code is 180 bytes where it was 75, most of it placing and drawing the two figures. Bytes free: Soundings 416, Downclimb 202, Undercut 239, Piton 7. Piton has the rainbow and the yellow name but no figures: it needs another shrinking pass first, then the lantern, for its ending and its card.
+3. **Checked.** All gates pass in all four games. Each title picture was looked at and approved again.
+
 ## Open
 
 1. **Licence.** Settled by decision 31: MIT for code, CC BY-NC 4.0 for text.

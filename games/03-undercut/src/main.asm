@@ -364,6 +364,23 @@ BarR
         include "pos.inc"
         include "switches.inc"
         include "rand.inc"
+; The title card's relic: the piton he catches at the bottom, driven through
+; a coil of its rope. Ten rows, the bottom first.
+TitlePiton
+        .byte %00111100
+        .byte %01000010
+        .byte %10011001
+        .byte %10100101
+        .byte %10011001
+        .byte %01000010
+        .byte %00111100
+        .byte %01000000
+        .byte %10000000
+        .byte %00000000
+TITLE_HERO      = Digger+2      ; the figure's ten rows, from the boots
+TITLE_RELIC     = TitlePiton
+TITLE_RELIC_COL = $2A
+TITLE_COUNT     = frameCnt
         include "title.inc"     ; the series' title card
 
 CodeEnd

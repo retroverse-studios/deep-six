@@ -86,8 +86,9 @@ the **left joystick controller**.
 
 <img src="manual/pictures/title.png" width="400" alt="The title screen: the digger standing on an open ledge at the top of the shaft, rows of brown dirt below him with grey boulders and a red gem in them, a full green bar under the shaft and 0000 in the strip">
 
-*The title. The game's name between two rainbows takes turns, every two
-seconds, with this first screen. You stand on the ledge at the top of the
+*The title. The game's name between two rolling rainbows, with you and
+the piton and its rope on the top one, takes turns every two seconds with
+this first screen. You stand on the ledge at the top of the
 shaft. The
 dirt below is the same every game, so the rows you learn stay learned.*
 

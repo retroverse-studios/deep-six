@@ -624,6 +624,24 @@ RowOf
         include "pos.inc"
         include "switches.inc"
         include "rand.inc"
+
+; The title card's figure and relic: the series' figure, as in Downclimb and
+; Piton, ten rows with the boots first, and the hatch from the trench floor.
+Figure
+        .byte %01100110         ; boots
+        .byte %00100100         ; legs
+        .byte %00100100
+        .byte %00011000         ; body
+        .byte %00011000
+        .byte %00111100         ; shoulders
+        .byte %00011000         ; head
+        .byte %00100100         ; arms
+        .byte %00100100
+        .byte %00011000         ; hands
+TITLE_HERO      = Figure
+TITLE_RELIC     = SHatch        ; and the four blank rows after it
+TITLE_RELIC_COL = $0E
+TITLE_COUNT     = frameCnt
         include "title.inc"     ; the series' title card
 
 ; Touch: what the submarine touched in the trench, from the collision

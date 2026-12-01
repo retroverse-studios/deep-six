@@ -841,6 +841,7 @@ SceneInit                       ; roofPF0[4] roofPF1[4] roofPF2[4], floor PF0-2,
         ENDIF
         ENDIF
         IFNCONST ROPETEST
+TITLE_COUNT     = cardCnt       ; the title card's rainbow rolls with its own count
         include "title.inc"     ; the series' title card
         ENDIF
         include "tables.inc"    ; made from the model: constants and tables, last,

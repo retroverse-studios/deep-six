@@ -81,8 +81,9 @@ the **left joystick controller**.
 
 <img src="manual/pictures/title.png" width="400" alt="The first screen of a dive: a small yellow submarine in black water under a green bar, a blue band down the right-hand wall, and 0000 1 in the strip">
 
-*The title. The game's name between two rainbows takes turns, every two
-seconds, with the first screen of the dive, shown here. You hear the ping
+*The title. The game's name between two rolling rainbows, with you and
+the hatch standing on the top one, takes turns every two seconds
+with the first screen of the dive, shown here. You hear the ping
 as the cartridge starts. The strip shows the depth and the spare tanks of
 the game you have chosen.*
 

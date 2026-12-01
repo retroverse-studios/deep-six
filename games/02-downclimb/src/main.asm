@@ -414,6 +414,10 @@ KernelSetup
         include "switches.inc"
         include "rand.inc"
         IFNCONST SWEEP
+TITLE_HERO      = Climber       ; the title card's figure and relic: the climber, and
+TITLE_RELIC     = PicShovel     ; the diggers' shovel, white as in the shaft
+TITLE_RELIC_COL = $0E
+TITLE_COUNT     = frameCnt
         include "title.inc"     ; the series' title card
         ENDIF
 CodeEnd
