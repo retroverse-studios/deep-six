@@ -55,7 +55,7 @@ over.
 
 Follow the echo. Somewhere round the ring there is a hole in the roof, and
 out of it hangs the end of a steel rail. It was not laid by anyone from
-your side of the world.
+your side of the world, and someone has hung a lantern on it.
 
 ---
 
@@ -168,7 +168,9 @@ Each time you enter a chamber, you hear the ping.
 - The ping climbs higher as you get nearer. It changes every four chambers.
 
 The echo is in the chamber with the rail end hanging from the roof. Touch
-it to finish the run.
+it to finish the run. When you do, a lantern is hanging from it, still
+lit. Somebody on the far side left it there. Take it with you: it is the
+light you will need in RAIL GHOST.
 
 <img src="manual/pictures/echo.png" width="400" alt="A chamber with a white rail end hanging from the roof over a wide pit">
 

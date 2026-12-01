@@ -46,7 +46,6 @@ RailEnd                         ; rows 9 and 8 are the relic's 1 and 0
         .byte %00011000
         .byte %00011000
         .byte %00011000         ; 0
-
 RoofRowTab                      ; Y 72-88 -> roof row. Y 72 is the first cave pair
         .byte 3
         .byte 3, 3, 3, 3, 2, 2, 2, 2, 1, 1, 1, 1, 0, 0, 0, 0
@@ -77,6 +76,18 @@ ClimberStride                   ; walking: this and Climber in turn, legs togeth
         .byte %00100100         ; 2  arms
         .byte %00100100         ; 1
         .byte %00011000         ; 0  hands
+
+RailLantern                     ; a run won: the lantern hangs from the rail
+        .byte %00111100         ; 9  its base
+        .byte %01111110
+        .byte %01011010         ; 7  its panes
+        .byte %01011010
+        .byte %01111110
+        .byte %00100100         ; 4  its bail, on
+        .byte %01100110         ; 3  the end, splayed: RailEnd's rows 6 to 3,
+        .byte %00111100         ;    drawn three pairs lower so that they stay
+        .byte %00011000         ;    where they were
+        .byte %00011000         ; 0
 
 GfxPageEnd
         IF (MaskStart / 256) != ((GfxPageEnd - 1) / 256)

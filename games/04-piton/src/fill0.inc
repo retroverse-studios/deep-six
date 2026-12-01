@@ -11,6 +11,14 @@ Add16
         sta 1,x
         rts
 
+; Abs16: the 16 bits at X made positive, with their old high byte in t2:
+; its bit 7 is their sign. NegIf: Neg16 if bit 7 of t2 is set.
+Abs16
+        lda 1,x
+        sta t2
+NegIf
+        bit t2
+        bpl NegRts16
 ; Neg16: the 16 bits at X = minus themselves.
 Neg16
         lda #0
@@ -20,23 +28,5 @@ Neg16
         lda #0
         sbc 1,x
         sta 1,x
-        rts
-
-; StepPose: Y = the climber's top row: ClimberStride's while walking on the
-; second half of every 8 pixels, a two-pose walk from x and no RAM.
-        SUBROUTINE
-StepPose
-        ldy #<(Climber+9)
-        lda pMode               ; standing, free or tied on
-        beq .ground
-        cmp #TIED
-        bne .rts
-.ground
-        lda vxHi                ; and walking this frame
-        beq .rts
-        lda cxHi
-        and #4
-        beq .rts
-        ldy #<(ClimberStride+9)
-.rts
+NegRts16
         rts

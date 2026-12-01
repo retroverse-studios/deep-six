@@ -436,7 +436,7 @@ RopeMode
         bcc .tryD
         dec ropeL               ; L -= 1, w += asr(w, 4)
         jsr AsrW
-        jmp .reel
+        bmi .reel               ; AsrW leaves N set
 .tryD
         lda stick
         and #STICK_D
@@ -446,18 +446,12 @@ RopeMode
         bcs .gravity
         inc ropeL               ; L += 1, w -= asr(w, 4)
         jsr AsrW
-        jsr NegAY
+        jsr NegAY               ; keeps X
 .reel
-        ldx #wLo
-        jsr Add16
+        jsr Add16               ; X = wLo, from AsrW
 .gravity                        ; g = KTAB[L >> 2] * |sin| >> 7, with the sine
-        lda ropeL               ; PlaceOnRope kept: the angle has not changed
-        lsr                     ; since. w -= g, or += g left of the anchor
-        lsr
-        tax
-        lda KTab,x
-        ldx sinM
-        jsr Mul8
+        ldx sinM                ; PlaceOnRope kept: the angle has not changed
+        jsr KMul                ; since. w -= g, or += g left of the anchor
         asl mulLo
         lda mulHi
         rol
@@ -577,9 +571,7 @@ ToRope
         lda AtanTab,x
         ldx t2
         beq .pos
-        eor #$FF
-        clc
-        adc #1
+        jsr NegA
 .pos
         sta angHi
         lda #0
@@ -593,11 +585,7 @@ ToRope
 ; sinM for the next frame's gravity.
         SUBROUTINE
 PlaceOnRope
-        jsr AbsU
-        sta t3
-        lsr
-        tax
-        lda SinTab,x
+        jsr SinMag
         sta sinM
         ldx ropeL
         jsr Mul8
@@ -619,12 +607,7 @@ PlaceOnRope
         clc
         adc ancX
         sta cxHi
-        lda #64                 ; cos = SinTab[(64 - |u|) / 2]
-        sec
-        sbc t3
-        lsr
-        tax
-        lda SinTab,x
+        jsr CosMag
         ldx ropeL
         jsr Mul8
         asl mulLo
@@ -643,8 +626,8 @@ PlaceOnRope
 AbsU
         lda angHi
         bpl .p
-        eor #$FF
-        clc
+        eor #$FF                ; inline, not NegA: SinMag and CosMag call this
+        clc                     ; from PlaceOnRope, and the stack has no more room
         adc #1
 .p
         cmp #65
@@ -673,31 +656,23 @@ CosMag
 ; face the way you fly. Uses up w.
         SUBROUTINE
 Release
-        lda wHi
-        sta t1                  ; the sign of w
-        bpl .pos
         ldx #wLo
-        jsr Neg16
-.pos
-        ldx #3
-.sh
-        lsr wHi
-        ror wLo
-        dex
-        bne .sh
+        jsr Abs16               ; |w|, its sign in t2
+        ldy #3
+        jsr Shr16               ; |w| >> 3
+        tax
         lda ropeL
         asl
         adc ropeL               ; 3 L: C is clear, L is at most 64
-        ldx wLo
         jsr Mul8
         lda mulHi
         sta t0                  ; m, at most 168
         jsr CosMag
-        ldx t1
+        ldx t2
         jsr .part
         sta vxLo
         sty vxHi
-        lda t1                  ; down: minus the signs of w and the angle
+        lda t2                  ; down: minus the signs of w and the angle
         eor angHi
         eor #$80
         tax
@@ -715,32 +690,30 @@ Release
         sta pMode
         rts
 .part                           ; Y:A = m * A >> 3, negative if X bit 7
-        stx t2
+        stx t3
         ldx t0
         jsr Mul8
-        ldx #3
-.s
-        lsr mulHi
-        ror mulLo
-        dex
-        bne .s
-        lda mulLo
-        ldy mulHi
-        bit t2
+        ldx #mulLo
+        ldy #3
+        jsr Shr16
+        bit t3
         bpl NegRts
                                 ; fall into NegAY
 
-; NegAY: Y:A = -Y:A.
+; NegAY: Y:A = -Y:A. NegA: A = -A, and Y one more if A is 0, which
+; carries into a high byte in Y.
 NegAY
-        eor #$FF
-        clc
-        adc #1
         pha
         tya
         eor #$FF
-        adc #0
         tay
         pla
+NegA
+        eor #$FF
+        clc
+        adc #1
+        bne NegRts
+        iny
 NegRts
         rts
 
@@ -749,51 +722,39 @@ NegRts
 ; sign of vx. Uses up vx.
         SUBROUTINE
 WFromVx
-        lda vxHi
-        sta t2                  ; the sign of vx
-        bpl .pos
         ldx #vxLo
-        jsr Neg16
-.pos
-        lsr vxHi
-        ror vxLo
-        lsr vxHi
-        ror vxLo
-        lda vxHi
+        jsr Abs16               ; |vx|, its sign in t2
+        ldy #2
+        jsr Shr16               ; Z: the high byte is 0
         beq .byte
         lda #255
         sta vxLo
 .byte
-        lda ropeL
-        lsr
-        lsr
-        tax
-        lda KTab,x
         ldx vxLo
-        jsr Mul8
-        ldx #4
-.s
-        lsr mulHi
-        ror mulLo
-        dex
-        bne .s
-        lda mulLo
+        jsr KMul
+        ldx #mulLo
+        ldy #4
+        jsr Shr16
         sta wLo
-        ldy mulHi
         sty wHi                 ; m >> 4
-        lsr mulHi
-        ror mulLo
-        lda mulLo
-        ldy mulHi
+        ldy #1
+        jsr Shr16
         ldx #wLo
         jsr Add16               ; + m >> 5
-        bit t2
-        bpl .rts
-        jmp Neg16               ; X is still wLo
-.rts
+        jmp NegIf               ; the sign of vx. X is still wLo
+
+; Shr16: the 16 bits at X shifted right Y times, Y at least 1. Returns
+; them in A, the low byte, and Y, the high, with Z set if that is 0.
+Shr16
+        lsr 1,x
+        ror 0,x
+        dey
+        bne Shr16
+        lda 0,x
+        ldy 1,x
         rts
 
-; AsrW: Y:A = asr(w, 4).
+; AsrW: Y:A = asr(w, 4), and X = wLo, which sets N.
         SUBROUTINE
 AsrW
         lda wLo
@@ -808,6 +769,7 @@ AsrW
         bne .s
         tay
         lda t0
+        ldx #wLo                ; for Add16, and N set: wLo is past $7F
         rts
 
 ; Clamp16: the signed 16 bits at X held to -A.0 to +A.0, A 1 to 127. C set
@@ -864,7 +826,7 @@ RopeTo
         cmp t0
         bcc .swap
         ldx t0                  ; A is the larger
-        jmp .sum
+        bcs .sum                ; C is set
 .swap
         tax
         lda t0
@@ -950,6 +912,28 @@ RoofTest
         and t1
         rts
 
+; Walk: left or right one pixel, facing and vx saying which.
+        SUBROUTINE
+Walk
+        lda #0
+        sta vxLo
+        sta vxHi
+        bit stick               ; V: left
+        bvc .notL
+        dec cxHi
+        lda #$FF
+        bne .set
+.notL
+        bit stick
+        bpl .rts
+        inc cxHi
+        lda #1
+.set
+        sta facing
+        sta vxHi
+.rts
+        rts
+
 ; ---------------------------------------------------------------------
 ; BuildRoom: the room from roomSeed, as room_bytes() in the model. The
 ; roof is a random walk over 20 columns of 4 pixels, each 0 to 4 rows
@@ -965,11 +949,12 @@ BuildRoom
         lda #1
 .seeded
         sta t0                  ; the walk's LFSR
-        lda #0
-        sta roofPF0
-        sta roofPF0+1
-        sta roofPF0+2
-        sta roofPF0+3
+        lda #0                  ; PF0's low bits, which the walk does not
+        ldx #3                  ; reach, clear
+.z
+        sta roofPF0,x
+        dex
+        bpl .z
         ldy #2                  ; the height starts at 2
         ldx #0                  ; PF0: four columns
         lda #4
@@ -1224,28 +1209,6 @@ Touch
         adc #1
 .y
         cmp #TOUCH_P+1
-.rts
-        rts
-
-; Walk: left or right one pixel, facing and vx saying which.
-        SUBROUTINE
-Walk
-        lda #0
-        sta vxLo
-        sta vxHi
-        bit stick               ; V: left
-        bvc .notL
-        dec cxHi
-        lda #$FF
-        bne .set
-.notL
-        bit stick
-        bpl .rts
-        inc cxHi
-        lda #1
-.set
-        sta facing
-        sta vxHi
 .rts
         rts
 

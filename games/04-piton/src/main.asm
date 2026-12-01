@@ -31,6 +31,7 @@ OVERSCAN_TIM    = 34            ; the strip ends overscan's first line at about 
 COL_TEXT        = $0E           ; white
 COL_CLIMBER     = $1C           ; yellow
 COL_CREATURE    = $0A           ; grey
+COL_LANTERN     = $2C           ; the lantern, lit: on the title card and at the rail end
 MB_ADJ          = 1             ; missiles and ball: one pixel right of a player's x. See pos.inc
 
 ; ---------------------------------------------------------------------
@@ -213,6 +214,7 @@ PosMBEnd                        ; fall into PosObject
         IFNCONST ROPETEST
         include "fill0.inc"     ; the smallest helpers fill the gaps
         ENDIF
+        include "switches.inc"
         PAGE_FITS $F100
 
         ALIGN 256
@@ -469,11 +471,8 @@ FrameSetup
         sta climbX
         lda cyHi
         sta climbP
-        ldx pMode
-        cpx #ROPE
-        beq .rope
-        cpx #TIED
-        beq .rope
+        jsr RopeHeld            ; keeps A
+        bcc .rope
 .noRope
         lda ancY                ; no rope: no span
 .rope
@@ -525,16 +524,15 @@ PlaceObjects
         sta CTRLPF              ; 19
         lda #COL_CLIMBER        ; 21
         sta COLUP0              ; 24
+        IFCONST ROPETEST
         lda #COL_CREATURE       ; 26
-        sta COLUP1              ; 29
-        sta HMCLR               ; 32  24 cycles after HMOVE
+        sta COLUP1              ; 29  in the game, Creature sets it
+        ENDIF
+        sta HMCLR               ; 27, 32 in M1's test: 24 cycles after HMOVE
 
-        lda #0                  ; the screen starts black
-        sta COLUBK
-        sta PF0
-        sta PF1
-        sta PF2
-        ldy #88                 ; the first pair's climber and rope, ahead of time
+        ldy #88                 ; the first pair's climber and rope, ahead of
+                                ; time. The screen starts black: line 219 and
+                                ; the title card leave COLUBK and PF0-2 at 0                 ; the first pair's climber and rope, ahead of time
         lda (gfx0),y
         and (mask0),y
         sta GRP0
@@ -698,11 +696,8 @@ SetPointers
         lda pyHi                ; a piton in flight is never above pair 0
         bpl .m0
 .noFlight
-        ldx pMode
-        cpx #ROPE
-        beq .anchor
-        cpx #TIED
-        bne .noPiton
+        jsr RopeHeld
+        bcs .noPiton
 .anchor
         lda ancX
         sta m0x
@@ -712,8 +707,7 @@ SetPointers
         bcs .noPiton            ; clear
         eor #$FF
         adc #89
-        sta m0y
-        rts
+        .byte $2C               ; bit abs: steps over the lda
 .noPiton
         lda #$FF
         sta m0y
@@ -737,17 +731,66 @@ SetPointers
         rts
 
         IFNCONST ROPETEST
+; RopeHeld: C clear if the rope is held: on it, or standing tied on.
+; Uses Y.
+        SUBROUTINE
+        IF ROPE != 2 || TIED != 3
+            ECHO "RopeHeld assumes ROPE is 2 and TIED 3"
+            ERR
+        ENDIF
+RopeHeld
+        ldy pMode               ; ROPE 2 and TIED 3 less 2 are under 2
+        dey
+        dey
+        cpy #2
+        rts
+
+; StepPose: Y = the climber's top row: ClimberStride's while walking on the
+; second half of every 8 pixels, a two-pose walk from x and no RAM.
+        SUBROUTINE
+StepPose
+        ldy #<(Climber+9)
+        lda pMode               ; standing, free or tied on
+        beq .ground
+        cmp #TIED
+        bne .rts
+.ground
+        lda vxHi                ; and walking this frame
+        beq .rts
+        lda cxHi
+        and #4
+        beq .rts
+        ldy #<(ClimberStride+9)
+.rts
+        rts
+
 ; Creature: player 1. A = its top pair, Y = its sprite's top row: the rail
 ; end in the echo's room, a relic not yet collected, a bat, or nothing
-; (pair 89). Sets creatX.
+; (pair 89). Sets creatX, and its colour, COLUP1, which PlaceObjects
+; leaves alone.
         SUBROUTINE
 Creature
+        lda #COL_CREATURE
+        sta COLUP1
         lda #RELIC_X-CLIMBER_HANDS      ; the relic and the rail end hang here
         sta creatX
         lda roomIndex
         cmp echoIndex
         bne .relic
-        ldy #<(RailEnd+9)
+        ldy #<(RailEnd+9)       ; a run over with lives and time left was won
+        bit gState              ; here, at the rail end: the lantern hangs from
+        bpl .rail               ; it. The clock ends a run at 0:00 and the last
+        lda lives               ; life with no lives left
+        beq .rail
+        lda secLo
+        ora secHi
+        beq .rail
+        lda #COL_LANTERN        ; lit
+        sta COLUP1
+        ldy #<(RailLantern+9)
+        lda #RAIL_P+3           ; three pairs lower: RailLantern
+        .byte $2C               ; bit abs: steps over the lda
+.rail
         lda #RAIL_P
         rts
 .relic
@@ -830,8 +873,22 @@ SceneInit                       ; roofPF0[4] roofPF1[4] roofPF2[4], floor PF0-2,
 
 ; ---------------------------------------------------------------------
         include "rope.inc"
+        IFNCONST ROPETEST
+; KMul: X * KTab[L / 4] -> mulHi:mulLo, falling into Mul8. Uses Y.
+KMul
+        lda ropeL
+        lsr
+        lsr
+        tay
+        lda KTab,y
+        ENDIF
         include "math.inc"      ; Mul8, then Div16
-        include "switches.inc"
+        IFNCONST ROPETEST
+        IF Mul8 != KMul + 8
+            ECHO "KMul must fall into Mul8"
+            ERR
+        ENDIF
+        ENDIF
         IFNCONST ROPETEST
         include "physics.inc"
         include "rand.inc"
@@ -842,7 +899,25 @@ SceneInit                       ; roofPF0[4] roofPF1[4] roofPF2[4], floor PF0-2,
         ENDIF
         IFNCONST ROPETEST
 TITLE_COUNT     = cardCnt       ; the title card's rainbow rolls with its own count
+TITLE_HERO      = Climber       ; the figure, from the boots
+TITLE_RELIC     = Lantern       ; the lantern, Piton's relic for Rail Ghost
+TITLE_RELIC_COL = COL_LANTERN
         include "title.inc"     ; the series' title card
+        ENDIF
+        IFNCONST ROPETEST
+; Lantern: the title card's relic, Piton's for Rail Ghost. Ten rows, the
+; bottom first: a ring, a bail, a hood, three panes and a base, and two
+; blank rows on top, so it stands on the band beside the figure.
+Lantern
+        .byte %00111100
+        .byte %01111110
+        .byte %01011010
+        .byte %01011010
+        .byte %01011010
+        .byte %01111110
+        .byte %00100100
+        .byte %00011000
+        .byte 0, 0
         ENDIF
         include "tables.inc"    ; made from the model: constants and tables, last,
                                 ; so that changing them moves no code

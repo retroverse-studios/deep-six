@@ -942,6 +942,15 @@ The author asked whether the end of each game could hand the player the thing th
 2. **Cost.** The card's code is 180 bytes where it was 75, most of it placing and drawing the two figures. Bytes free: Soundings 416, Downclimb 202, Undercut 239, Piton 7. Piton has the rainbow and the yellow name but no figures: it needs another shrinking pass first, then the lantern, for its ending and its card.
 3. **Checked.** All gates pass in all four games. Each title picture was looked at and approved again.
 
+## 62. Piton: a second shrinking pass, and the lantern
+
+**Status:** Done 2026-12-01 and 2026-12-02, after the author said go. The squeeze changes nothing a player can see, hear or do. The lantern is decisions 57 and 61.
+
+1. **The squeeze.** 80 more bytes with play, sound and picture unchanged: the multiply as a loop, shared 16-bit shift and sign helpers, and smaller tidyings. The new ROM was run beside the old one frame by frame, as in decision 60. Rope frames got slower, and the room-build frame stayed the costliest.
+2. **The lantern.** The title card shows the climber and the lantern, as the other three show their relics. A won run ends with the lantern hanging from the rail end, lit, so the last screen hands it to Rail Ghost. A win is a run over with lives and time left, so nothing new is stored and the model did not change. To pay for it: zero writes to registers that were already zero, the rope's sine and cosine from the shared tables, and small helpers.
+3. **Cost and headroom.** 3 bytes free. Overscan's least headroom went from 2.9 lines to 2.4: the tightest frame is now a piton holding in mid-air. All gates pass; m5-wait was approved again and m5-won, the new ending, was approved.
+4. **Kept.** On the won ending the climber hangs just beside the rail end and covers part of the lantern. The author looked on 2026-12-02 and kept it: it reads as the hero holding the lantern, which suits the hand-over to Rail Ghost better than a lantern on its own. A rock frozen mid-fall at the moment of winning would show in the lantern's orange, which should be rare.
+
 ## Open
 
 1. **Licence.** Settled by decision 31: MIT for code, CC BY-NC 4.0 for text.

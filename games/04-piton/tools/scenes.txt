@@ -163,6 +163,30 @@ POKE {roomChange} $01
 BREAK FR 60
 RUN
 
+# The lantern: game 1's echo room, as m5-echo, with the run won there:
+# the hands just under the rail end and a little right of it, where gate
+# 7's winning runs reach it, and the run over: the lantern hangs from it
+[m5-won]
+BREAK FR 30
+RUN
+PANEL HOLD RESET
+STEP FRAME
+PANEL RELEASE RESET
+BREAK FR 40
+RUN
+POKE {roomSeed} $FE
+POKE {echoIndex} $01
+POKE {roomChange} $01
+BREAK FR 60
+RUN
+POKE {cxHi} $50
+POKE {cyHi} $19
+POKE {pMode} $01
+POKE {mark} $02
+POKE {gState} $80
+BREAK FR 64
+RUN
+
 # M5: a run over with a mark of 3: game 1, blank, three pips and a blank
 [m5-over]
 BREAK FR 30

@@ -48,8 +48,7 @@ RopeSetup
         tax
         inx
         stx ropeSpan            ; pairs from top to bottom, both included
-        lda #88
-        sec
+        lda #88                 ; C is set: bcs .some
         sbc ropeBotP
         sta ropeBot             ; Y of the bottom pair
 
@@ -124,14 +123,13 @@ RopeSetup
         sta ropeOffLo
         lda ropeOffHi
         adc ropeWhole
-        sta ropeOffHi           ; at most 9 * 7 = 63 pixels
-        lda #128
-        sec
+        tay                     ; at most 9 * 7 = 63 pixels: C is clear
+        lda #129                ; less the carry's 1
         sbc ropeOffLo
         sta ropeAcc             ; (128 - (p+1)*frac) mod 256
         lda ropeOffLo           ; C = the fraction + 127 carries
         cmp #129
-        lda ropeOffHi
+        tya
         adc #0
         sta ropeOffLo           ; the offset, rounded: floor((p+1)*slope + 127/256)
 

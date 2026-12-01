@@ -4,7 +4,8 @@
 ; mulHi as its dividend, so the two share bytes:
 ;   divLo = mulLo, divHi = mulHi.
 ;
-; Mul8: A * X -> mulHi:mulLo. About 100 cycles, unrolled. Uses A and X.
+; Mul8: A * X -> mulHi:mulLo. About 140 cycles, a loop of eight. Uses A
+;   and X.
 ;
 ; Div16: mulHi:mulLo / divisor -> quotient in mulLo, remainder in A and
 ;   mulHi. mulHi must be less than divisor, so the quotient fits a byte.
@@ -23,12 +24,15 @@ Mul8
         stx mulTmp              ; the multiplicand less one: each add comes
         lda #0                  ; with the carry set, so it adds the whole
         lsr mulLo
-        REPEAT 8
-        bcc *+4
+        ldx #8
+.bit
+        bcc .skip
         adc mulTmp
+.skip
         ror
         ror mulLo
-        REPEND
+        dex
+        bne .bit
         sta mulHi
         rts
 .zero

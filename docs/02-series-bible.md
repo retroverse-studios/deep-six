@@ -71,7 +71,7 @@ Each game ends on the thing the next one needs. The relic is on the ending scree
 | Soundings | The hatch | In the trench floor at 6,000 fathoms | Downclimb | Built: the submarine rests on it |
 | Downclimb | The shovel | Beside the diggers' beacon at the bottom of their shaft | Undercut | Built: you carry it out of the hatch |
 | Undercut | A rope tied to a piton | Driven into the side of the hole, where the floor gives way. You catch the rope as you fall | Piton | Built: he hangs from its rope |
-| Piton | A lantern | Hanging from the end of the rail, at the hole in the roof | Rail Ghost | To build, if 26 bytes can hold it |
+| Piton | A lantern | Hanging from the end of the rail, at the hole in the roof | Rail Ghost | Built: he holds it at the rail end |
 | Rail Ghost | The canopy | Folded at the mine mouth | Cloudbase | Part of Rail Ghost's spec |
 | Cloudbase | A sounding lead | A weight on a line, let down through the cloud by whoever is sounding. You answer by pulling the line | Soundings | Part of Cloudbase's spec |
 
