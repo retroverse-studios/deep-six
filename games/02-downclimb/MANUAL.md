@@ -80,8 +80,9 @@ the **left joystick controller**.
 
 <img src="manual/pictures/title.png" width="400" alt="The title screen: the top of the shaft, the hatch in the roof with a rope down to the first ledge, the yellow climber at its foot and a white shovel standing beside him">
 
-*The title screen. You stand under the hatch, at the foot of the diggers'
-rope. The shovel beside you is what you have come for. When the game
+*The title. The game's name between two rainbows takes turns, every two
+seconds, with this first screen. You stand under the hatch, at the foot of
+the diggers' rope. The shovel beside you is what you have come for. When the game
 starts it is gone, deep in the shaft, and the ping will lead you to it.*
 
 Press the **red controller button** to start. RESET also starts a new game,

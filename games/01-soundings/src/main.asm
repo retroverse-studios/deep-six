@@ -239,8 +239,24 @@ MainLoop
         jsr KernelSetup         ; the bands' places, the top row, the players, the gauge
         jsr Strip               ; the strip's six characters
         jsr T48Prep
+        IFNCONST SWEEP
+        lda gState              ; waiting, with the frame count's top bit clear:
+        lsr                     ; the title card, and Strip has put the name in
+        bcc .play               ; Text48's pointers
+        bit frameCnt
+        bpl .title
+.play
+        ENDIF
         VBLANK_END              ; line 40, A = 0
         jmp BandKernel          ; lines 40 to 231
+        IFNCONST SWEEP
+.title
+        VBLANK_END
+        jsr TitleCard           ; lines 40 to 230, and early in 231
+        sta WSYNC               ; line 232
+        jsr Touch               ; 30: what the footer reads, so that hit is the same
+                                ; on every frame. Overscan starts where the strip's does
+        ENDIF
 KernelDone
         OVERSCAN_START          ; line 232
         jsr Logic
@@ -608,6 +624,20 @@ RowOf
         include "pos.inc"
         include "switches.inc"
         include "rand.inc"
+        include "title.inc"     ; the series' title card
+
+; Touch: what the submarine touched in the trench, from the collision
+; latches: bit 7 the band's thing, bit 6 the wall. Read by the kernel's
+; last line, and by the title card's, so that hit is the same either way.
+        SUBROUTINE
+Touch
+        lda CXPPMM
+        asl
+        lda CXP0FB
+        ror
+        and #$C0
+        sta hit
+        rts
 
 CodeEnd
 

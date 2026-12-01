@@ -24,7 +24,7 @@ sys.path.insert(0, HERE)
 import piton_model as pm  # noqa: E402
 
 SCREENS = {                     # manual name: gate 6 scene
-    "waiting": "m5-wait",
+    "waiting": "m5-room",
     "throw": "m4-throw",
     "tied": "m4-tied",
     "swing": "m4-swing",

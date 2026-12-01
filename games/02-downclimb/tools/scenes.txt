@@ -10,6 +10,12 @@
 BREAK FR 20
 RUN
 
+# The first screen of the game, waiting: the card and it take turns every
+# 128 frames, so this is after the first card
+[g-wait]
+BREAK FR 150
+RUN
+
 # The shovel's screen at left difficulty B: levels 8 to 11 of shaft 12. The
 # climber on level 9 beside the shovel, and the shaft's holes in line down
 # the left

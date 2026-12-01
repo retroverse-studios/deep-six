@@ -1,46 +1,28 @@
-; fill2.inc: helpers with no page rule, in the space Text48's page leaves.
-; main.asm checks that they fit.
+; fill2.inc: helpers with no page rule, in the space Text48's page leaves
+; after the font and the title's name. main.asm checks that they fit.
 
-; Walk: left or right one pixel, facing and vx saying which.
+; RelicHere: C set if this room holds a relic not yet collected: room bits
+; 5-7 are 101 and bits 0-4 number it. X = its byte of relicBits, A = its bit.
         SUBROUTINE
-Walk
-        lda #0
-        sta vxLo
-        sta vxHi
-        bit stick               ; V: left
-        bvc .notL
-        dec cxHi
-        lda #$FF
-        bne .set
-.notL
-        bit stick
-        bpl .rts
-        inc cxHi
-        lda #1
-.set
-        sta facing
-        sta vxHi
-.rts
-        rts
-
-; AbsU: A = min(|angle unit|, 64). SinMag: A = 127 |sin|, and the table
-; index in Y. CosMag, in physics.inc, is its partner.
-        SUBROUTINE
-AbsU
-        lda angHi
-        bpl .p
-        eor #$FF
-        clc
-        adc #1
-.p
-        cmp #65
-        bcc .r
-        lda #64
-.r
-        rts
-SinMag
-        jsr AbsU
+RelicHere
+        lda roomSeed            ; bits 3-4: the byte
         lsr
+        lsr
+        lsr
+        and #3
+        tax
+        lda roomSeed
+        and #7
         tay
-        lda SinTab,y
+        lda roomSeed
+        and #%11100000
+        cmp #%10100000
+        bne .no
+        lda Bits,y
+        and relicBits,x
+        bne .no
+        lda Bits,y              ; C is set: bits 5-7 were 101
+        rts
+.no
+        clc
         rts

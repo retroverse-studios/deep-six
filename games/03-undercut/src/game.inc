@@ -41,6 +41,9 @@ lines           = T48Ptr+8      ; Creep: lines to scroll this frame
 dr              = T48Ptr+9      ; Dig: the way the stick points
 dc              = T48Ptr+10
 cost            = T48Line       ; Tire: what he loses. T48Line is free outside the strip
+cardLate        = saved         ; $80 after a game made on a black frame, 0 from power-on:
+                                ; see TitleFrame. No mover is out while the game waits,
+                                ; so saved's first byte is free then
 
 ; ---------------------------------------------------------------------
 Reset
@@ -70,6 +73,13 @@ MainLoop
         lda #>PickGlyph
         sta T48Ptr+9
 .noPick
+        lda gState              ; waiting, with the frame count's top bit clear, or
+        lsr                     ; set after SELECT: the title card
+        bcc .shaft
+        lda frameCnt
+        eor cardLate
+        bpl TitleFrame
+.shaft
         VBLANK_END              ; line 40, A = 0
         jmp GridKernel          ; lines 40 to 231
 KernelDone
@@ -90,6 +100,8 @@ BlankFrame
         ldx pending
         dex
         jsr NewGame
+        lda #$80                ; from SELECT, the waiting screen shows before the card
+        sta cardLate
         lda gState              ; and this frame's creep, as on any frame
         bne .wait
         jsr Creep
@@ -100,12 +112,35 @@ BlankFrame
             ECHO "the black frame's wait crosses a page"
             ERR
         ENDIF
+Late
         sta WSYNC               ; line 232
         ldx #6                  ; overscan's timer is set for a start at about cycle 35,
 .late                           ; which is where the strip leaves a frame with a picture
         dex
         bne .late
-        jmp KernelDone
+        jmp KernelDone          ; 34
+
+; TitleFrame: the series' title card in place of the shaft. While the game
+; waits, the card and the waiting screen take turns every 128 frames by the
+; frame count's top bit, the card first from power-on and the waiting
+; screen first after SELECT. Vertical blank has run as for the shaft, so
+; Show, Pose and KernelSetup leave RAM as they do on any frame, and the
+; kernel changes none that the rules read. Only the strip's pointers
+; differ: T48Prep has set their high bytes to the font's page, and the
+; name is in it.
+TitleFrame
+        ldx #10
+        lda #<(Name+25)
+.name
+        sta T48Ptr,x
+        sec
+        sbc #5
+        dex
+        dex
+        bpl .name
+        VBLANK_END              ; line 40, A = 0
+        jsr TitleCard           ; lines 40 to 230, and early in 231
+        jmp Late                ; overscan from cycle 34 of line 232, 2 after the strip's
 
 ; Show: each mover into its row's thing byte, keeping what was there. In a
 ; row with a resting thing a mover shows on odd frames.

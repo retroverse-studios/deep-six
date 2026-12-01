@@ -112,6 +112,7 @@ def main():
     print("# game into the cartridge's RAM and lets it draw the frames after.\n")
     print("# Power-on: the title. The top of the shaft, the digger on the ledge he came")
     print("# down to, the stamina bar full and the score at 0000\n[g-start]\nBREAK FR 20\nRUN\n")
+    print("# The first screen, waiting: the title card and it take turns every 128\n# frames, so this is after the first card\n[g-wait]\nBREAK FR 150\nRUN\n")
     found = {}
     s, f = play(found, WANT)
     if not s.broke:

@@ -76,5 +76,16 @@ ClimberStride                   ; walking: this and Climber in turn
         .byte %00100100
         .byte %00100100
         .byte %00011000
+
+; The title card's name, DOWNCLIMB, as six more glyphs in the font's page.
+; Letters 4 pixels wide as in Soundings' name, with the same D, O, N and I;
+; W and M 5, L 3, I 1. Rows bottom first, as the font's.
+Logo
+        .byte $1C,$12,$12,$12,$1C
+        .byte $64,$96,$95,$94,$64
+        .byte $52,$D2,$56,$5A,$52
+        .byte $77,$84,$84,$84,$74
+        .byte $51,$51,$55,$5B,$51
+        .byte $70,$48,$70,$48,$70
 GfxPageEnd
         SAME_PAGE Font, GfxPageEnd-1

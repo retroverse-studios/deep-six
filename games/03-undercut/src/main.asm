@@ -53,7 +53,9 @@ gtim            ds 1            ; frames to the grub's next step, with bit 7 set
 snd0            ds 1            ; channel 0's count: its low four bits are the volume
 snd1            ds 1            ; and channel 1's, the rumble
 ClearEnd
-saved           ds 4            ; what each mover hid in its row for the picture
+saved           ds 4            ; what each mover hid in its row for the picture. No
+                                ; mover is out while the game waits, so there the
+                                ; first byte is cardLate (game.inc)
 pending         ds 1            ; not 0: a new game, in state pending - 1, to be made in vertical blank
         ENDIF
 dirtA           ds ROWS         ; the dirt: four bytes a row. See kernel.inc
@@ -82,6 +84,18 @@ RamEnd
         include "font.inc"
 PickGlyph                       ; the pick in the strip, rows bottom first. Read
         .byte $30,$30,$30,$30,$FC       ; as Text48's glyphs are, in the font's page
+; The title, UNDERCUT, as six more glyphs, for the title card. Letters 4
+; pixels wide and the T 3, with the U, N and D of Soundings' title. Rows
+; bottom first, as the font's. Its pointers are set straight, not by code.
+Name
+        .byte $03,$04,$04,$04,$04
+        .byte $25,$A5,$AD,$B5,$A5
+        .byte $CF,$28,$2E,$28,$CF
+        .byte $49,$52,$72,$4A,$71
+        .byte $CC,$12,$12,$12,$D2
+        .byte $40,$40,$40,$40,$E0
+NameEnd
+        SAME_PAGE Font, NameEnd-1
 
         ALIGN 256
 ; Everything the kernel reads, in one page, so (gfx),y never crosses one.
@@ -350,6 +364,7 @@ BarR
         include "pos.inc"
         include "switches.inc"
         include "rand.inc"
+        include "title.inc"     ; the series' title card
 
 CodeEnd
 

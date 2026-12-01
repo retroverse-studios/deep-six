@@ -9,6 +9,12 @@
 BREAK FR 60
 RUN
 
+# The first chamber, waiting: the card and it take turns every 128 frames,
+# so this is after the first card
+[m5-room]
+BREAK FR 150
+RUN
+
 # M4: the first room, standing, game 1, both difficulties at B
 [m4-start]
 BREAK FR 30

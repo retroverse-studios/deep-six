@@ -79,11 +79,12 @@ shaft. Downclimb begins on its first ledge.
 Insert the cartridge with the power OFF, then switch the console ON. Use
 the **left joystick controller**.
 
-<img src="manual/pictures/title.png" width="400" alt="The title screen: a small yellow submarine in black water under a green bar, a band of light running down the right-hand wall, and SOUNDINGS in the strip below">
+<img src="manual/pictures/title.png" width="400" alt="The first screen of a dive: a small yellow submarine in black water under a green bar, a blue band down the right-hand wall, and 0000 1 in the strip">
 
-*The title screen. You hear the ping, and its light runs out along the
-wall. The strip shows the name, then the depth and the spare tanks of the
-game you have chosen.*
+*The title. The game's name between two rainbows takes turns, every two
+seconds, with the first screen of the dive, shown here. You hear the ping
+as the cartridge starts. The strip shows the depth and the spare tanks of
+the game you have chosen.*
 
 Press the **red controller button** to dive. RESET also starts a dive, at
 any time.

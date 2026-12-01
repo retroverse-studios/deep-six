@@ -22,7 +22,7 @@ from PIL import Image
 HERE = os.path.dirname(os.path.abspath(__file__))
 
 SCREENS = {                     # manual name: gate 6 scene
-    "title": "g-start",
+    "title": "g-wait",
     "things": "g-things",
     "rope": "g-rope",
     "rotten": "g-rotten",

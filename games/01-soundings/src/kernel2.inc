@@ -140,13 +140,8 @@ Footer
         sta PF1
         sta PF2
         sta CTRLPF
-        lda CXPPMM              ; what the submarine touched in the trench, before
-        asl                     ; the strip puts the players side by side:
-        lda CXP0FB              ; bit 7 the band's thing, bit 6 the wall
-        ror
-        and #$C0
-        sta hit
-        sta WSYNC
+        jsr Touch               ; what the submarine touched, before the strip puts
+        sta WSYNC               ; the players side by side
         bit $80                 ; 3
         lda #COL_TEXT           ; 5
         jsr Text48              ; 11  lines 220-231

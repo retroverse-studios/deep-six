@@ -637,8 +637,27 @@ PlaceOnRope
         sta cyHi
         rts
 
-; CosMag: A = 127 cos, and the table index in Y. See AbsU, in fill2.inc.
+; AbsU: A = min(|angle unit|, 64). SinMag: A = 127 |sin|, and the table
+; index in Y. CosMag: A = 127 cos, and the table index in Y.
         SUBROUTINE
+AbsU
+        lda angHi
+        bpl .p
+        eor #$FF
+        clc
+        adc #1
+.p
+        cmp #65
+        bcc .r
+        lda #64
+.r
+        rts
+SinMag
+        jsr AbsU
+        lsr
+        tay
+        lda SinTab,y
+        rts
 CosMag
         jsr AbsU
         eor #$FF
@@ -1208,30 +1227,26 @@ Touch
 .rts
         rts
 
-; RelicHere: C set if this room holds a relic not yet collected: room bits
-; 5-7 are 101 and bits 0-4 number it. X = its byte of relicBits, A = its bit.
+; Walk: left or right one pixel, facing and vx saying which.
         SUBROUTINE
-RelicHere
-        lda roomSeed            ; bits 3-4: the byte
-        lsr
-        lsr
-        lsr
-        and #3
-        tax
-        lda roomSeed
-        and #7
-        tay
-        lda roomSeed
-        and #%11100000
-        cmp #%10100000
-        bne .no
-        lda Bits,y
-        and relicBits,x
-        bne .no
-        lda Bits,y              ; C is set: bits 5-7 were 101
-        rts
-.no
-        clc
+Walk
+        lda #0
+        sta vxLo
+        sta vxHi
+        bit stick               ; V: left
+        bvc .notL
+        dec cxHi
+        lda #$FF
+        bne .set
+.notL
+        bit stick
+        bpl .rts
+        inc cxHi
+        lda #1
+.set
+        sta facing
+        sta vxHi
+.rts
         rts
 
 ; ApplyChange: a side was crossed last frame: the next or last room, built.

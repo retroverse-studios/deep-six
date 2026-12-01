@@ -56,7 +56,8 @@ lives           ds 1
 ropes           ds 1            ; coils he is carrying
 firePrev        ds 1            ; last frame's fire: $80 held
 press           ds 1            ; bit 7: fire was pressed this frame
-flags           ds 1            ; bit 6: the left difficulty was at A when the game began. Bit 7: he has the shovel
+flags           ds 1            ; bit 6: the left difficulty was at A when the game began. Bit 7: he has the shovel.
+                                ; Bit 0: SELECT made this wait, so the title card comes second
 building        ds 1            ; not 0: the screen is to be made again, on a black frame
 top             ds 1            ; the level at the top of the screen: 0, 4, 8 or 12
 shaft           ds 1
@@ -132,7 +133,8 @@ cB              = hit           ; a cell's byte
 ; The layout. Four blocks must each lie inside one page: Text48's loops, the
 ; kernel's tables, the font's page with the pictures, and the climber's mask.
 ; They are packed after the kernel with no more padding than one ALIGN, and
-; each is checked.
+; each is checked. Touch fills the end of the font's page, and the mask
+; starts the next.
         include "kernel.inc"    ; $F000: the cave, two and a bit pages
 
         IF (. / 256) != ((. + 110) / 256)
@@ -162,8 +164,27 @@ TablePageEnd
         SAME_PAGE LedL1, LedEnd-1
 
         ALIGN 256
-        include "gfx.inc"       ; the font, the objects, the climber
-        include "cave.inc"      ; the cave's numbers, from the model: read by the logic alone
+        include "gfx.inc"       ; the font, the objects, the climber, the title's name
+
+; Touch: what the climber touched, from the collision latches: bit 7 rock,
+; bit 6 the rope, bit 5 a level's object. Read in the footer's first line,
+; before the strip puts the players side by side, and after the title card.
+        SUBROUTINE
+Touch
+        lda CXPPMM
+        and #$80
+        lsr
+        lsr
+        sta hit
+        lda CXP0FB
+        and #$C0
+        ora hit
+        sta hit
+        rts
+
+        IF (. / 256) != ((. + 200) / 256)
+        ALIGN 256               ; the mask is 201 bytes
+        ENDIF
 
 ; The climber's mask: at any height in any band his pointer plus Y is inside
 ; it. His boots can be on any pair from 0, with only his boots on the screen,
@@ -177,6 +198,7 @@ MaskOnes
         ds 87, 0
 MaskPageEnd
         SAME_PAGE MaskPage, MaskPageEnd-1
+        include "cave.inc"      ; the cave's numbers, from the model: read by the logic alone
 
 ; ---------------------------------------------------------------------
         IFCONST SWEEP
@@ -202,6 +224,15 @@ MainLoop
         IFNCONST SWEEP
         lda building
         bne BlankFrame
+        lda gState              ; waiting: the title card while the frame count's top
+        lsr                     ; bit is clear, or while it is set if SELECT made the
+        bcc .cave               ; wait. Card and first screen take turns, 128 frames each
+        lda flags
+        ror
+        ror                     ; flags' bit 0 in bit 7
+        eor frameCnt
+        bpl .card
+.cave
         ENDIF
         jsr KernelSetup
         VBLANK_END              ; line 40, A = 0
@@ -211,6 +242,23 @@ MainLoop
         and #$0F
         tax
         jmp CaveKernel          ; lines 41 to 231
+        IFNCONST SWEEP
+.card                           ; no KernelSetup: nothing of the cave is drawn
+        ldx #10                 ; the name in Text48's six pointers
+        lda #<(Logo+25)
+.name
+        sta T48Ptr,x
+        sec
+        sbc #5
+        dex
+        dex
+        bpl .name
+        sta CXCLR               ; nothing is drawn yet: the card's collisions start
+        VBLANK_END              ; from nothing too
+        jsr TitleCard           ; lines 40 to 230, and early in 231
+        sta WSYNC               ; line 232
+        jsr Touch               ; 35: what the footer reads, so that hit is made on
+        ENDIF                   ; every frame. Overscan starts 3 cycles after the strip's
 KernelDone
         OVERSCAN_START          ; line 232
         jsr Logic
@@ -365,6 +413,9 @@ KernelSetup
         include "pos.inc"
         include "switches.inc"
         include "rand.inc"
+        IFNCONST SWEEP
+        include "title.inc"     ; the series' title card
+        ENDIF
 CodeEnd
 
         ECHO "ROM bytes free:", [$FFE0 - CodeEnd]d, "below $FFE0"

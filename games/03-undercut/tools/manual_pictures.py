@@ -24,7 +24,7 @@ sys.path.insert(0, HERE)
 import undercut_model as m  # noqa: E402
 
 SCREENS = {                     # manual name: gate 6 scene
-    "title": "g-start",
+    "title": "g-wait",
     "dig": "g-dig",
     "fall": "g-fall",
     "grub": "g-grub",

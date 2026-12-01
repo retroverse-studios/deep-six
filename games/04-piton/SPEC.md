@@ -87,7 +87,7 @@ The mark: one pip for reaching the echo. One more for two minutes or more left o
 
 Six characters: two digits of relics, a blank, then minutes and two digits of seconds. Between lives, the lives show as pips in place of the relics. Waiting for fire or RESET, the strip is the same with the clock to come, which is how SELECT shows the game: 6:00 to 9:00. After a run it shows the mark as pips. (Decision 26.)
 
-**The end of a run.** When a run ends, by the rail end, the clock or the last life, the picture stops where it is and the cave's blue turns grey. The strip shows the mark. Fire or RESET starts the next run and the blue comes back. There is no separate ending screen and no title screen: the first chamber, waiting, is the title. (Decision 30.)
+**The end of a run.** When a run ends, by the rail end, the clock or the last life, the picture stops where it is and the cave's blue turns grey. The strip shows the mark. Fire or RESET starts the next run and the blue comes back. There is no separate ending screen and no title screen: the first chamber, waiting, is the title. (Decision 30.) Since decision 60 it takes turns, every 128 frames, with the series' title card: the name between rainbow stripes.
 
 ## 3. Screen
 
@@ -299,7 +299,7 @@ Not built, for want of room: a sound for letting go, and the slow drip pattern b
 ## 10. Stretch list, in order
 
 1. Two walking frames and separate poses for swinging and falling. The walking frames are in, since M3 (43 bytes); the poses are not.
-2. A 48-pixel title logo and the series ping on the title screen. The ping is in: it sounds at power-on, when the first room is built. The logo does not fit: 26 bytes are free after decision 30.
+2. A 48-pixel title logo and the series ping on the title screen. The ping is in: it sounds at power-on, when the first room is built. The logo did not fit with 26 bytes free after decision 30. Decision 60 freed room and added the series' title card instead: the name between rainbow stripes.
 3. A second creature that drops from the roof when you swing under it.
 4. Rising-air chambers, where falling is slower and one long glide can cross the room.
 5. Tinted chambers every 32 rooms, so the player can tell how far round the ring they are.

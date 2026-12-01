@@ -289,16 +289,8 @@ Footer                          ; line 217, cycle 11
         sta PF2                 ; 28
         sta GRP1
         sta GRP0                ; and player 1's delayed copy, which Text48 will show
-        sta CTRLPF
-        lda CXPPMM              ; what the climber touched: bit 7 rock, bit 6 the
-        and #$80                ; rope, bit 5 a level's object
-        lsr
-        lsr
-        sta hit
-        lda CXP0FB
-        and #$C0
-        ora hit
-        sta hit
+        sta CTRLPF              ; 37
+        jsr Touch               ; 72  what the climber touched
         sta WSYNC               ; line 218: the low bytes of Text48's six pointers,
         IFCONST SWEEP           ; now that the cave has no more use for them
         ldy digs

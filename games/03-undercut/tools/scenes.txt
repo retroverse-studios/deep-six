@@ -8,6 +8,12 @@
 BREAK FR 20
 RUN
 
+# The first screen, waiting: the title card and it take turns every 128
+# frames, so this is after the first card
+[g-wait]
+BREAK FR 150
+RUN
+
 # A bite of dirt, with boulders and a gem in view. Frame 1397 of the careful digger, row 55 of the shaft, stamina 223, score 0063
 [g-dig]
 BREAK FR 20

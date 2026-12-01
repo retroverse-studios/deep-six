@@ -28,7 +28,7 @@ import prove_trench as pt  # noqa: E402
 from vcs import symbols  # noqa: E402
 
 SCREENS = {                     # manual name: gate 6 scene
-    "title": "g-title",
+    "title": "g-wait",
     "dive": "g-dive",
     "things": "g-things",
     "dark": "g-dark",

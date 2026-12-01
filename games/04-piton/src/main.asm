@@ -15,6 +15,10 @@
 ;   character 1   a pip while the left difficulty switch is at A
 ;   characters 2 to 5   seconds since RESET, in decimal
 ;
+; While waiting for a run, before one starts, the series' title card
+; (shared/title.inc) takes turns with the waiting screen, about two seconds
+; each: the card first at power-on, the waiting screen first after SELECT.
+;
 ; RESET clears every byte of RAM except `variation`. See decision 19.
 ;
 ; Build with `make` in games/04-piton.
@@ -163,6 +167,7 @@ entry           ds 1            ; 1 or -1: this room was entered going right or 
 hazard          ds 1            ; bit 7 a bat, bit 6 a drip; 0 in a quiet room
 snd0            ds 1            ; sound: each channel's count. Its low four bits
 snd1            ds 1            ; are the volume
+cardCnt         ds 1            ; frames spent waiting: the title card while bit 7 is clear
         ENDIF
 RamEnd
         IFNCONST ROPETEST
@@ -221,6 +226,17 @@ PosMBEnd                        ; fall into PosObject
         include "text48.inc"    ; $F200: Text48's loops and the font
         include "font.inc"
         IFNCONST ROPETEST
+; The title card's name, PITON, as four more glyphs straight after the
+; font: codes 12 to 15, with a blank either side. Soundings' letters: 4
+; pixels wide, the I one and the T five, a pixel apart. Rows bottom first.
+GLYPH_LOGO      = 12
+Logo
+        .byte $04,$04,$07,$04,$07   ; P
+        .byte $22,$22,$22,$A2,$2F   ; P, I, T
+        .byte $19,$25,$25,$25,$99   ; T, O, N
+        .byte $20,$20,$60,$A0,$20   ; N
+LogoEnd
+        SAME_PAGE Font, LogoEnd-1
         include "fill2.inc"
         ENDIF
         PAGE_FITS $F300
@@ -309,11 +325,44 @@ MainLoop
         jsr T48Bcd
         ELSE
         jsr Strip               ; the six characters, last: their bytes are the
-        ENDIF                   ; rope set-up's until PlaceObjects is done
+                                ; rope set-up's until PlaceObjects is done. Strip
+                                ; leaves Y at 3 or more
+        lda gState              ; waiting, with the count's top bit clear: the
+        lsr                     ; title card. The name goes in Text48's
+        bcc .noCard             ; pointers, and Y = 0 says so after VBLANK_END
+        inc cardCnt             ; it counts only while waiting
+        bmi .noCard
+        ldy #10
+        lda #GLYPH_BLANK
+        sta T48Ptr
+.name
+        sta T48Ptr,y            ; character 5 blank, then 4 to 1 the name's
+                                ; glyphs, GLYPH_LOGO+3 down to GLYPH_LOGO
+        tya
+        lsr
+        adc #GLYPH_LOGO-2       ; C is clear: Y is even
+        dey
+        dey
+        bne .name
+.noCard
+        ENDIF
         jsr T48Prep
 
         VBLANK_END              ; line 40, A = 0
+        IFNCONST ROPETEST
+        dey
+        bmi .title
+        ENDIF
         jmp Kernel              ; lines 40 to 231
+        IFNCONST ROPETEST
+.title
+        jsr TitleCard           ; lines 40 to 230, and early in 231
+        sta WSYNC               ; line 232
+        ldx #6                  ; 31: overscan starts where the strip's does,
+.late                           ; at 32. Nothing the kernel changes in RAM
+        dex                     ; outlives the frame: PlaceObjects and RopeSetup
+        bne .late               ; set bg and ropeAcc afresh
+        ENDIF
 KernelDone
         OVERSCAN_START          ; line 232
 
@@ -352,8 +401,10 @@ KernelDone
         jsr NewScene
         lsr swNew               ; RESET, or fire below: the run starts
         beq .frameDone
-        lda #WAIT               ; SELECT: it waits for RESET or fire
+        lda #WAIT               ; SELECT: it waits for RESET or fire,
         sta gState
+        lsr                     ; with the count at $80, so that the waiting
+        ror cardCnt             ; screen shows first, with the game number
         bne .frameDone
         ENDIF
 .noReset
@@ -788,6 +839,9 @@ SceneInit                       ; roofPF0[4] roofPF1[4] roofPF2[4], floor PF0-2,
             ECHO "ChangeRoom must fall into NextRoom"
             ERR
         ENDIF
+        ENDIF
+        IFNCONST ROPETEST
+        include "title.inc"     ; the series' title card
         ENDIF
         include "tables.inc"    ; made from the model: constants and tables, last,
                                 ; so that changing them moves no code

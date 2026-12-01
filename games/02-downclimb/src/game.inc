@@ -150,6 +150,9 @@ Logic
         and #3
         sta variation
         ldx #WAIT
+        jsr NewGame
+        inc flags               ; bit 0: the first screen shows before the title card,
+        rts                     ; with the game's ropes in the strip
 .new
         jmp NewGame
 .noSwitch
