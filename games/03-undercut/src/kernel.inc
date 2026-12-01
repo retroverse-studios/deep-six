@@ -136,20 +136,20 @@ Seam2
         lda #<Blank             ; 33
         cpx digRow              ; 36
         bne .noDigger           ; 39, or 38
-        lda #<Digger            ; 40
+        lda digPic              ; 41  his shape in this frame
 .noDigger
-        sta gfx0                ; 43
-        ldy #15                 ; 45
-        lda (gfx1),y            ; 50
-        sta GRP1                ; 53  the row's first line, behind the delay
-        dey                     ; 55
-        cpx #11                 ; 57
-        beq .bottom             ; 59
-        jmp BodyW               ; 62, and WSYNC by 65
-.bottom                         ; 60: the bottom row stops where Y is topY
-        cpy topY                ; 63
-        bne BotW                ; 66, and WSYNC by 69
-        jmp Footer              ; 68: none of its body shows. WSYNC by 71
+        sta gfx0                ; 44, or 42
+        ldy #15                 ; 46
+        lda (gfx1),y            ; 51
+        sta GRP1                ; 54  the row's first line, behind the delay
+        dey                     ; 56
+        cpx #11                 ; 58
+        beq .bottom             ; 60
+        jmp BodyW               ; 63, and WSYNC by 66
+.bottom                         ; 61: the bottom row stops where Y is topY
+        cpy topY                ; 64
+        bne BotW                ; 67, and WSYNC by 70
+        jmp Footer              ; 69: none of its body shows. WSYNC by 72
 
 ; ---- the bottom row's body line: the same, to topY ---------------------
 BotW
@@ -186,19 +186,46 @@ GridPageEnd
 Footer
         sta WSYNC
         lda #0                  ; line 217
-        sta COLUPF
-        sta PF0
-        sta PF1
-        sta PF2
-        sta GRP0
-        sta GRP1
-        sta GRP0                ; and through the delay
-        sta VDELP1
-        sta CTRLPF
+        sta COLUPF              ; 5
+        sta COLUBK              ; 8   the flash, if there was one, ends with the shaft
+        sta PF0                 ; 11
+        sta PF1                 ; 14
+        sta PF2                 ; 17
+        sta GRP0                ; 20
+        sta GRP1                ; 23
+        sta GRP0                ; 26  and through the delay
+        sta VDELP1              ; 29
+        IFCONST SWEEP
+        ldy #0                  ; no bar
+        ELSE
+        lda stam                ; the stamina bar's length, 0 to 15: it is drawn
+        lsr                     ; from the middle out, in the reflected playfield
+        lsr
+        lsr
+        lsr
+        tay
+        lda stam
+        cmp #TIRED
+        lda #COL_BAR
+        bcs .barFresh
+        lda #COL_TIRED
+.barFresh
+        ENDIF
+        ldx BarL,y
         sta WSYNC               ; line 218
-        sta WSYNC               ; line 219
+        sta COLUPF              ; 3
+        stx PF1                 ; 6
+        lda BarR,y              ; 11
+        sta PF2                 ; 14
+        sta WSYNC               ; line 219: the same again
+        ldx #11                 ; 2
+.barWait
+        dex
+        bne .barWait            ; 56
+        lda #0                  ; 58
+        sta PF2                 ; 61  after the right half's copy of it, by 76
         sta WSYNC
-        bit $80                 ; 3
+        sta PF1                 ; 3   line 220: in the blank before the strip
         lda #COL_TEXT           ; 5
         jsr Text48              ; 11  lines 220-231
         jmp KernelDone          ; early in line 232: overscan starts there

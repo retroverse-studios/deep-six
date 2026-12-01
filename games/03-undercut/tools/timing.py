@@ -37,7 +37,7 @@ SEAM = {
     "HMOVE": [(3, 3)], "COLUP1": ANY, "GRP1": ANY,
 }
 FOOT = {
-    "WSYNC": ANY, "COLUPF": [(1, 22)], "PF0": [(1, 22)], "PF1": [(1, 27)], "PF2": [(1, 37)],
+    "WSYNC": ANY, "COLUPF": [(1, 22)], "COLUBK": [(1, 22)], "PF0": [(1, 22)], "PF1": [(1, 27)], "PF2": [(1, 37), (60, 76)],
     "GRP0": [(1, 27)], "GRP1": [(1, 27)], "VDELP1": ANY, "CTRLPF": ANY,
 }
 
@@ -79,8 +79,8 @@ def check_walk(run, say):
         r.frame(fire=True)
     r.frame()
     say("fire starts a game, the digger on the ledge in row 2, column 8",
-        (ram("gState"), ram("digRow"), ram("digCol"), ram("lives")) == (0, 2, 8, 3),
-        f"state {ram('gState')}, row {ram('digRow')} column {ram('digCol')}, lives {ram('lives')}")
+        (ram("gState"), ram("digRow"), ram("digCol"), ram("stam")) == (0, 2, 8, 255),
+        f"state {ram('gState')}, row {ram('digRow')} column {ram('digCol')}, stamina {ram('stam')}")
     s0, made0 = ram("scroll"), ram("madeLo")
     for _ in range(200):
         r.frame()
@@ -92,8 +92,8 @@ def check_walk(run, say):
     r.frame(select=True)
     r.frame()
     r.frame()
-    say("SELECT picks game 2, with a life more, and waits", (ram("variation"), ram("lives"), ram("gState")) == (1, 4, 1),
-        f"game {ram('variation') + 1}, lives {ram('lives')}, state {ram('gState')}")
+    say("SELECT picks game 2, with full stamina, and waits", (ram("variation"), ram("stam"), ram("gState")) == (1, 255, 1),
+        f"game {ram('variation') + 1}, stamina {ram('stam')}, state {ram('gState')}")
     r.frame(reset=True)
     r.frame()
     r.frame()

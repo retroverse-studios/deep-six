@@ -29,22 +29,29 @@ The dirt ends at row 1,000. Below it there is nothing, and the rows that scroll 
 | Input | Action |
 |---|---|
 | Left, right, up, down | Move one cell. If the cell is dirt, dig it first |
-| Fire | Nothing in version 1. On the stretch list it pushes a boulder sideways |
+| Fire | Held, with left or right into a boulder: push it a cell along its row, if the cell beyond is open. He steps where it was. Decision 54 |
 
 Movement is by whole cells, as in the games this one descends from. Digging a cell takes two bites and each bite removes half of it.
 
 ### Rules
 
 - The shaft is 16 cells wide between two rock walls. You see about 11 rows of it.
-- A cell is dirt or open. Each row can also hold one thing: a boulder, a gem or a diamond.
+- A cell is dirt or open. Each row can also hold one thing: a boulder, a gem, a diamond, a rock or the pick.
+- A rock cannot be dug or pushed until he has the pick. The pick lies in the cavern at row 317. With it a rock goes in one bite and every bite is quicker. Decision 55.
+- Every 64 rows from row 124, three rows are a cavern: open, but for pillars of dirt under whatever is above, so every boulder still starts on dirt.
 - A boulder stays put while the cell under it is dirt or holds another thing. Take that away and the boulder wobbles for about a second, then falls.
-- A falling boulder drops a cell at a time until it lands on dirt or on another thing. It kills the digger or a grub if it falls into their cell.
+- A falling boulder drops a cell at a time until it lands on dirt or on another thing. It hurts the digger, or crushes a grub or a worm, if it falls into their cell.
 - **One thing per row.** A boulder that lands in a row which already holds a thing shatters.
 - **Pressure makes diamonds.** A boulder that falls three rows or more and lands in an empty row becomes a diamond.
-- Grubs crawl down the tunnels you leave. They cannot dig. Touching one costs a life.
+- Grubs crawl down the tunnels you leave. They cannot dig. Touching one costs stamina.
+- Worms come out of either wall, two rows below the digger, and eat a straight tunnel across the row until a thing stops them. They can undermine boulders. Touching one costs stamina.
 - Nothing pulls the digger down. You can stand in a shaft.
 
 The one-thing-per-row rule comes from the hardware, which has one spare sprite per row. The game is designed around it instead of hiding it. It also guarantees the digger can never be boxed in, because a row can never hold a boulder on both sides of you.
+
+### Stamina
+
+Decision 55. He has stamina, not lives, shown as a bar under the shaft that shrinks to its middle. It starts at 255. Every cell he digs out costs 1, and a rock dug with the pick costs 2. A gem gives back 24, and 8 more for each game number after the first. A diamond gives 64 and a crushed grub or worm 16. A falling boulder takes 64, the roof 48, the grub 24 and a worm 16. Under 64 the bar turns red and every bite takes 6 frames longer. At 0 the game is over. A digger who takes no gems wears out at about row 220.
 
 ### Scoring and the mark
 
@@ -52,7 +59,7 @@ Depth in rows is the score, shown as four digits. A gem adds 5 rows' worth, a di
 
 The mark: one pip at a score of 100, two at 250, three at 500. The fourth is for breaking through, whatever the score. The numbers are for the author to tune.
 
-The game number sets lives to two plus the game number. Left difficulty switch at A makes the creep faster.
+The game number sets what a gem gives back. Left difficulty switch at A makes the creep faster.
 
 ## 3. Screen
 
@@ -161,8 +168,8 @@ Positions are a row, 0 to 11, and a column, 0 to 15. There is no fixed point any
 |---|---|---|
 | Digger | 6 frames while the stick is held, 10 when digging | One bite or one cell |
 | Boulders | 6 frames | Support test for every resident boulder, bottom row first. Fallers move one cell |
-| Grub | 10 frames | One cell toward the digger, through open cells only |
-| Creep | A table by depth | One scanline of scroll |
+| Grub | 24 frames | One cell toward the digger, through open cells only. A little faster than digging down, so it catches a digger who stops |
+| Creep | A table by depth | One scanline of scroll. A row in about 81 frames at the top and 41 at the deepest. Decision 54 |
 
 **Cell addressing.** A cell is two playfield bits. One routine turns a row and column into a RAM offset and a two-bit mask, using a 16-byte mask table. PF1 runs left to right from its top bit and PF2 from its bottom bit, and the table hides that.
 
@@ -236,13 +243,17 @@ ROM is not the problem here. Cycles and RAM are.
 | Channel | Use |
 |---|---|
 | 0 | Dig bite, boulder wobble, boulder landing, shatter, gem, diamond, life lost |
-| 1 | A low rumble whose tempo follows the creep speed |
+| 1 | A low rumble whose tempo follows the creep speed: a knock each time the rows move up |
 
 The wobble has to be audible. It is the warning that makes the game fair when the boulder is off to one side of where the player is looking.
 
+As built, decision 54: a short hiss for each bite, a scrape for a push, a rattle for each stage of a wobble, a knock when a boulder lands, a longer hiss when it shatters, a clean note twice when a fall makes a diamond, a high note for a gem and the same twice for a diamond, a buzz twice for a life lost and a note twice for the breakthrough.
+
+When he is hit the shaft flashes red behind him and he blinks while the creep waits. Each bite shows him raising the shovel and then with its blade in the dirt.
+
 ## 10. Stretch list, in order
 
-1. Push a boulder sideways with fire and the stick, when the cell beyond is open.
+1. ~~Push a boulder sideways with fire and the stick, when the cell beyond is open.~~ Built, decision 54.
 2. A second grub.
 3. Hard rock cells that cannot be dug, drawn as a third shade.
 4. A two-frame slide when the digger moves, so cell steps look smooth.

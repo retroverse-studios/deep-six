@@ -62,6 +62,27 @@ The far side was sounding too. Each side heard the other and started digging. Th
 - Undercut and Rail Ghost each have a finish. Undercut's dirt ends 1,000 rows down, where the floor gives way into the Hollow. Rail Ghost's line is 400 segments long and ends in daylight at the mine mouth. Decision 17 logs both.
 - Three sounds carry the story inside the cartridges: the second echo near the floor of Soundings, the beacon in Downclimb, and the answered ping at the end of Cloudbase. They cost about 20 bytes each.
 
+### The relics
+
+Each game ends on the thing the next one needs. The relic is on the ending screen and in the manual, and the next game starts with it. Nothing is saved or carried between cartridges, so each game still stands alone and can be played in any order. Cloudbase hands back to Soundings, so the six make a circle. Decision 57 logs it.
+
+| Game | Ends on | Where it lies | Next game | On the ending screen |
+|---|---|---|---|---|
+| Soundings | The hatch | In the trench floor at 6,000 fathoms | Downclimb | Built: the submarine rests on it |
+| Downclimb | The shovel | Beside the diggers' beacon at the bottom of their shaft | Undercut | Built: you carry it out of the hatch |
+| Undercut | A rope tied to a piton | Driven into the underside of the last row, where the floor gives way. You catch the rope as you fall | Piton | To build |
+| Piton | A lantern | Hanging from the end of the rail, at the hole in the roof | Rail Ghost | To build, if 26 bytes can hold it |
+| Rail Ghost | The canopy | Folded at the mine mouth | Cloudbase | Part of Rail Ghost's spec |
+| Cloudbase | A sounding lead | A weight on a line, let down through the cloud by whoever is sounding. You answer by pulling the line | Soundings | Part of Cloudbase's spec |
+
+The relics for Piton and Cloudbase are proposals. A sounding lead is the weight sailors dropped on a line to measure the depth. It closes the circle: the series starts with a sounding, and the far side was sounding too.
+
+**Someone was here first.** The pick in Undercut's cavern, the piton at its floor, and the cut stones in Piton say that somebody came this way before you. The story never says who. A player who notices gets a question the series does not answer, the way it never says what is above the cloud.
+
+**The book.** The author plans a book on the series. Lore, backstories and myths go there: who came first, who the diggers were, the far side. The manuals keep to one page of story each and hint, and the cartridges show only what is played. The book can answer what the games leave open, or keep it open.
+
+**Printed relics.** The author plans a 3D-print file for each relic, and for the pick, to download from each game's page. He will also print them for anyone at cost and postage.
+
 ## 4. Rules that hold across all six
 
 - **You are never named or shown in detail.** The same small figure appears in every cart: in a hatch, on a ladder, with a shovel, on a rope, in a cart, under a canopy.

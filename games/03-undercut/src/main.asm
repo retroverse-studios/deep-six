@@ -36,9 +36,9 @@ scroll          ds 1            ; body lines of row 0 scrolled away, 0 to 13
 digRow          ds 1            ; the digger's cell
 digCol          ds 1
 gState          ds 1            ; PLAY 0, WAIT 1, OVER $80
-lives           ds 1
+stam            ds 1            ; stamina, 0 to 255: 1 a cell dug out
 firePrev        ds 1            ; $80: fire was held last frame
-flags           ds 1            ; bit 6: the left difficulty was at A when the game began. Bit 7: he broke through
+flags           ds 1            ; bit 0: his last act was a bite. Bit 1: the worm goes right. Bit 2: he has the pick. Bit 6: the left difficulty was at A when the game began. Bit 7: he broke through
 madeLo          ds 1            ; rows made, counting the open ones at the top
 madeHi          ds 1
 creep           ds 1            ; the creep's fraction of a line
@@ -47,11 +47,13 @@ deepest         ds 1            ; the deepest row he has stood in, on this scree
 scoreLo         ds 1            ; BCD
 scoreHi         ds 1
 grace           ds 1            ; frames the creep waits after a life, or fire after the end
-mpos            ds 3            ; the movers, two falling boulders and the grub: row << 4 | column, $FF for none
+mpos            ds 4            ; the movers, two falling boulders, the grub and the worm: row << 4 | column, $FF for none
 fdist           ds 2            ; the rows each falling boulder has fallen
 gtim            ds 1            ; frames to the grub's next step, with bit 7 set facing right
+snd0            ds 1            ; channel 0's count: its low four bits are the volume
+snd1            ds 1            ; and channel 1's, the rumble
 ClearEnd
-saved           ds 3            ; what each mover hid in its row for the picture
+saved           ds 4            ; what each mover hid in its row for the picture
 pending         ds 1            ; not 0: a new game, in state pending - 1, to be made in vertical blank
         ENDIF
 dirtA           ds ROWS         ; the dirt: four bytes a row. See kernel.inc
@@ -60,6 +62,7 @@ dirtC           ds ROWS
 dirtD           ds ROWS
 rowThing        ds ROWS         ; kind << 4 | column
 ; the kernel's scratch
+digPic          ds 1            ; the digger's shape in this frame: standing, or a swing of the shovel
 gfx0            ds 2            ; the digger's shape, or Blank
 gfx1            ds 2            ; the row's thing's shape, less 1
 topY            ds 1            ; body lines of row 0 that show, 14 to 1
@@ -101,6 +104,31 @@ Digger                          ; Y = 0 is never read. The series' figure, as in
         .byte %00000000
         .byte %00000000
         .byte %00000000         ; 14
+DigUp                           ; a bite's first frames: the shovel raised
+        .byte 0, 0
+        .byte %01100110         ; 2
+        .byte %00100100
+        .byte %00100100
+        .byte %00011000
+        .byte %00011000
+        .byte %00111100
+        .byte %00011000
+        .byte %00100100
+        .byte %00100100
+        .byte %00011000         ; 11 hands
+        .byte %00001000         ; the shaft
+        .byte %00000111         ; the blade
+        .byte %00000111         ; 14
+DigDown                         ; and the rest: the blade in the dirt, until he moves
+        .byte 0, 0
+        .byte %01100111         ; 2  boots, and the blade
+        .byte %00100111
+        .byte %00100101
+        .byte %00011010
+        .byte %00011110         ; his arm to the shaft
+        .byte %00111100
+        .byte %00011000         ; 8  head
+        .byte 0, 0, 0, 0, 0     ; 13
 Boulder
         .byte 0, 0
         .byte %00111100         ; 2
@@ -131,6 +159,61 @@ Gem
         .byte %00000000
         .byte %00000000         ; 13
         .byte %00000000         ; 14
+PicRock                         ; it cannot be dug without the pick
+        .byte 0, 0
+        .byte %01111110         ; 2
+        .byte %11111111
+        .byte %11101111
+        .byte %11111011
+        .byte %10111111
+        .byte %11111111
+        .byte %11110111
+        .byte %11011111
+        .byte %11111101
+        .byte %11111111
+        .byte %01111110         ; 12
+        .byte 0, 0              ; 14
+PicPick                         ; the pick, lying in its cavern
+        .byte 0, 0
+        .byte %00000000         ; 2
+        .byte %00010000
+        .byte %00010000
+        .byte %00010000
+        .byte %00010000
+        .byte %00010000
+        .byte %00010000
+        .byte %10010001
+        .byte %01111110
+        .byte %00111100         ; 11
+        .byte 0, 0, 0           ; 14
+PicWorm                         ; segments, eating along a row
+        .byte 0, 0
+        .byte %00000000         ; 2
+        .byte %00000000
+        .byte %00000000
+        .byte %00000000
+        .byte %01101101
+        .byte %11111111
+        .byte %11011011
+        .byte %00000000
+        .byte 0, 0, 0, 0, 0     ; 14
+PickGlyph                       ; the pick in the strip, rows bottom first
+        .byte $30,$30,$30,$30,$FC
+Diamond                         ; flat on top, so it is not taken for a gem
+        .byte 0, 0
+        .byte %00000000         ; 2
+        .byte %00000000
+        .byte %00000000
+        .byte %00000000
+        .byte %00011000         ; 6
+        .byte %00111100
+        .byte %01111110
+        .byte %11111111
+        .byte %11011011
+        .byte %01111110         ; 11
+        .byte %00000000
+        .byte %00000000
+        .byte %00000000         ; 14
 Grub
         .byte 0, 0
         .byte %00000000         ; 2
@@ -153,12 +236,12 @@ Shade                           ; COLUPF by body line: lighter at the top of a r
 
 ShapeLo                         ; by kind: 0 nothing, 1 boulder, 2-4 wobbling, 5 gem,
         .byte <(Blank-1), <(Boulder-1), <(Boulder-1), <(Boulder-1)      ; 6 diamond,
-        .byte <(Boulder-1), <(Gem-1), <(Gem-1), <(Boulder-1)            ; 7 falling,
-        .byte <(Grub-1), <(Grub-1), <(Blank-1), <(Blank-1)              ; 8, 9 grub
-        .byte <(Blank-1), <(Blank-1), <(Blank-1), <(Blank-1)
+        .byte <(Boulder-1), <(Gem-1), <(Diamond-1), <(Boulder-1)        ; 7 falling,
+        .byte <(Grub-1), <(Grub-1), <(PicRock-1), <(PicPick-1)                ; 8, 9 grub, 10 rock, 11 pick,
+        .byte <(PicWorm-1), <(Blank-1), <(Blank-1), <(Blank-1)          ; 12 worm
 ThingCol
-        .byte $00, $06, $08, $0A, $0C, $9A, $7E, $06    ; a falling boulder looks like any other
-        .byte $C8, $C8, $00, $00, $00, $00, $00, $00
+        .byte $00, $06, $08, $0A, $0C, $46, $AE, $06    ; a ruby gem, a pale diamond. A falling boulder looks like any other
+        .byte $C8, $C8, $92, $2C, $5A, $00, $00, $00    ; a slate rock, a tan pick, a pink worm
 
         include "tables.inc"    ; PosTab
 GfxPageEnd
@@ -185,11 +268,16 @@ KernelSetup
         sta gfx1
         lda ThingCol,y
         sta COLUP1
-        lda #<Blank
-        ldx digRow
-        bne .noDigger
+        IFCONST SWEEP
         lda #<Digger
-.noDigger
+        ELSE
+        jsr Pose                ; and his colour behind him: a flash when he is hit
+        ENDIF
+        sta digPic
+        ldx digRow
+        beq .digger
+        lda #<Blank
+.digger
         sta gfx0
         lda #>GfxPage
         sta gfx0+1
@@ -224,6 +312,9 @@ KernelSetup
         rts
 
         IFCONST SWEEP
+BarL                            ; no stamina bar in the kernel's test
+BarR
+        .byte 0
         include "test.inc"      ; the kernel spike's logic
         ELSE
         include "game.inc"      ; the game's

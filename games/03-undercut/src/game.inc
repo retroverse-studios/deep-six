@@ -4,7 +4,7 @@
 ; The screen's twelve rows are the game's world: four bytes of dirt and a
 ; thing byte each. A row that scrolls off the top is gone, and a new one is
 ; made at the bottom from the LFSR. The movers, two falling boulders and
-; the grub, live in mpos. Each frame Show puts them in their rows' thing
+; the grub and the worm, live in mpos. Each frame Show puts them in their rows' thing
 ; bytes for the kernel to draw, and Hide puts back what they covered
 ; before the logic runs. A mover that shares a row with a resting thing
 ; shows on odd frames.
@@ -18,6 +18,12 @@ K_GEM           = 5
 K_DIAMOND       = 6
 K_FALLING       = 7
 K_GRUB          = 8             ; 8 facing left, 9 right
+K_ROCK          = 10
+K_PICK          = 11
+K_WORM          = 12
+COL_BAR         = $C6           ; the stamina bar: green,
+COL_TIRED       = $46           ; and red while he is tired
+COL_FLASH       = $44           ; red, behind him for a moment when he is hit
 
         include "rules.inc"     ; the model's numbers and the cell tables
 
@@ -33,6 +39,7 @@ under           = T48Ptr+7      ; MakeRow: the column of the thing above, or $FF
 lines           = T48Ptr+8      ; Creep: lines to scroll this frame
 dr              = T48Ptr+9      ; Dig: the way the stick points
 dc              = T48Ptr+10
+cost            = T48Line       ; Tire: what he loses. T48Line is free outside the strip
 
 ; ---------------------------------------------------------------------
 Reset
@@ -54,6 +61,14 @@ MainLoop
         jsr KernelSetup
         jsr Strip
         jsr T48Prep
+        lda flags               ; the pick, once he has it, beside the score
+        and #F_PICK
+        beq .noPick
+        lda #<PickGlyph
+        sta T48Ptr+8
+        lda #>PickGlyph
+        sta T48Ptr+9
+.noPick
         VBLANK_END              ; line 40, A = 0
         jmp GridKernel          ; lines 40 to 231
 KernelDone
@@ -114,7 +129,10 @@ Show
 .put
         lda #K_FALLING << 4
         cpx #2
-        bne .kind
+        bcc .kind
+        lda #K_WORM << 4
+        cpx #3
+        beq .kind
         lda gtim                ; the grub: 8 facing left, 9 right
         and #$80
         lsr
@@ -129,14 +147,14 @@ Show
         sta rowThing,y
 .next
         inx
-        cpx #3
+        cpx #4
         bne .mover
         rts
 
 ; Hide: Show undone, the last mover first.
         SUBROUTINE
 Hide
-        ldx #2
+        ldx #3
 .mover
         lda mpos,x
         cmp #$FF
@@ -153,8 +171,8 @@ Hide
         bpl .mover
         rts
 
-; Strip: the score's four digits, a blank, and the lives, or when the game
-; is over the mark.
+; Strip: the score's four digits, a blank or the pick, and a blank, or
+; when the game is over the mark. The stamina bar is drawn by the footer.
         SUBROUTINE
 Strip
         lda scoreHi
@@ -163,13 +181,12 @@ Strip
         lda scoreLo
         ldx #4
         jsr T48Bcd
-        lda #GLYPH_BLANK
+        lda #GLYPH_BLANK        ; the pick goes here, after T48Prep
         sta T48Ptr+8
-        lda lives
         bit gState
-        bpl .lives
+        bpl .play
         lda mark
-.lives
+.play
         sta T48Ptr+10
         rts
 
@@ -187,10 +204,8 @@ NewGame
         stx gState
         lda #$80
         sta firePrev            ; fire has to be let go before it counts
-        lda variation
-        clc
-        adc #LIVES
-        sta lives
+        lda #STAM_START
+        sta stam
         lda SWCHB
         and #$40
         sta flags
@@ -202,6 +217,7 @@ NewGame
         sta mpos
         sta mpos+1
         sta mpos+2
+        sta mpos+3
         lda #START_OPEN-1
         sta digRow
         sta deepest
@@ -266,6 +282,31 @@ MakeRow
         lda t1
         rol
         sta t2
+        lda t0                  ; a cavern: rows 60 to 62 of every 64, from the second 64
+        and #63
+        cmp #CAVE_FROM
+        bcc .notCave
+        cmp #CAVE_FROM+3
+        bcs .notCave
+        lda t0
+        and #$C0
+        ora t1
+        beq .notCave
+        jsr Rand16              ; the pocket's number, not used
+        lda #0                  ; open,
+        sta dirtA,x
+        sta dirtB,x
+        sta dirtC,x
+        sta dirtD,x
+        lda under               ; but for a pillar under the thing above
+        bmi .noPocket
+        jsr Cell
+        lda Both,y
+        ora dirtA,x
+        sta dirtA,x
+        ldx cr
+        jmp .noPocket
+.notCave
         jsr Rand16              ; a pocket?
         cmp #POCKET_SHARE
         bcs .noPocket
@@ -312,12 +353,32 @@ MakeRow
         cmp BoulderShare,y
         bcc .boulder
         cmp ThingShare,y
-        bcs .rts
+        bcc .gem
+        cmp RockShare,y
+        bcs .none
+        lda #K_ROCK << 4
+        bne .kind
+.gem
         lda #K_GEM << 4
-        .byte $2C               ; bit abs: steps over the lda
+        bne .kind
+.none
+        lda #0
+        beq .kind
 .boulder
         lda #K_BOULDER << 4
+.kind
         sta t3
+        lda t0                  ; the pick, in its row
+        cmp #<PICK_ROW
+        bne .notPick
+        lda t1
+        cmp #>PICK_ROW
+        bne .notPick
+        lda #K_PICK << 4
+        sta t3
+.notPick
+        lda t3
+        beq .rts
         lda t0                  ; none in the last row, over the Hollow
         cmp #<(END_ROW-1)
         bne .thing
@@ -483,6 +544,18 @@ DigCell
 ; Logic: one frame. The model's step().
         SUBROUTINE
 Logic
+        ldy snd0                ; the driver: each channel's count runs down, and
+        beq .q0                 ; its low four bits are the volume
+        dey
+        sty snd0
+.q0
+        sty AUDV0
+        ldy snd1
+        beq .q1
+        dey
+        sty snd1
+.q1
+        sty AUDV1
         jsr ReadSwitches        ; RESET or SELECT, newly pressed: a new game
         beq .noSwitch
         ldx #PLAY               ; RESET starts one
@@ -531,7 +604,10 @@ Logic
         jsr Boulders
         lda gState
         bne .rts
-        jmp Crawl
+        jsr Crawl
+        lda gState
+        bne .rts
+        jmp Worm
 .rts
         rts
 
@@ -605,9 +681,14 @@ Shift
         cpx #ROWS-1
         bne .up
         jsr MakeRow             ; X = 11
+        lda #RUMBLE             ; the rumble: a knock each time the rows move up,
+        sta AUDC1               ; so it keeps the creep's time
+        sta AUDF1
+        lda #RUMBLE_N
+        sta snd1
         dec digRow
         dec deepest
-        ldx #2
+        ldx #3
 .mover
         lda mpos,x
         cmp #$FF
@@ -630,24 +711,38 @@ Shift
         sta cc
         jsr ClearCell
         jsr ThingAt
-        beq .die
+        beq .hurt
         lda #0
         sta rowThing
-.die
-        jmp Die
+.hurt
+        lda #HURT_ROOF
+        jmp Hurt
 .rts
         rts
 
-; Die: a life lost. What took it goes: the grub, or the boulder, by the
-; caller. The creep waits.
+; Hurt: he is hit, and loses A of his stamina. The creep waits and the grub
+; goes. What else hit him goes too, by the caller.
         SUBROUTINE
-Die
-        dec lives
+Hurt
+        tay
+        lda #SND_LOST
+        jsr SndL                ; keeps Y
         lda #GRACE
         sta grace
         lda #$FF
         sta mpos+2
-        lda lives
+        tya
+                                ; into Tire
+; Tire: A of his stamina gone. At 0 the game is over.
+Tire
+        sta cost
+        lda stam
+        sec
+        sbc cost
+        bcs .left
+        lda #0
+.left
+        sta stam
         bne .rts
                                 ; into End
 ; End: the game is over, and its mark: one each for 100, 250 and 500, and
@@ -675,9 +770,112 @@ End
         bit flags
         bpl .noBreak
         inx
+        stx mark
+        lda #SND_OUT            ; through into the Hollow
+        jmp SndL
 .noBreak
         stx mark
+        lda #SND_LOST           ; worn out
+        jmp SndL
 .rts
+        rts
+
+; Rest: A more stamina, up to 255.
+Rest
+        clc
+        adc stam
+        bcc .rest
+        lda #255
+.rest
+        sta stam
+        rts
+
+; Crushed: a grub or a worm under a falling boulder.
+Crushed
+        lda #SCORE_GRUB
+        jsr AddScore
+        lda #CRUSH_STAM
+        jsr Rest
+        lda #SND_GRUB
+        jmp Snd
+
+; Bite: a bite taken, which costs A. Its time depends on the pick and on
+; how tired he is.
+        SUBROUTINE
+Bite
+        tay
+        lda flags
+        and #F_PICK
+        beq .shovel
+        lda #STEP_PICK-1
+        bne .tired
+.shovel
+        lda #STEP_DIG-1
+.tired
+        ldx stam
+        cpx #TIRED
+        bcs .fresh
+        adc #TIRED_EXTRA        ; C is clear
+.fresh
+        sta timer
+        lda flags               ; he swings the shovel
+        ora #F_DUG
+        sta flags
+        lda #SND_BITE
+        ldx #BITE_N
+        jsr SndX                ; keeps Y
+        tya
+        beq .rts
+        jmp Tire
+.rts
+        rts
+
+; Snd: channel 0 plays A, whose low four bits are the tone and low five the
+; pitch, as one fading note. SndL: twice over. SndX: for X frames. Keeps Y.
+SndL
+        ldx #LONG
+        bne SndX
+Snd
+        ldx #15
+SndX
+        sta AUDC0
+        sta AUDF0
+        stx snd0
+        rts
+
+; Pose: A = the digger's shape for this frame, and the colour behind the
+; shaft. While the creep waits after he is hit he blinks, and for its first
+; frames the shaft flashes red behind him. After a bite he swings the shovel.
+        SUBROUTINE
+Pose
+        ldx #0
+        lda gState
+        bne .stand
+        lda grace
+        beq .act
+        and #4
+        beq .act
+        lda grace
+        cmp #GRACE-16
+        bcc .hide
+        ldx #COL_FLASH
+.hide
+        lda #<Blank
+        bne .set
+.act
+        lda flags
+        lsr                     ; C = F_DUG
+        bcc .stand
+        lda timer
+        cmp #STEP_MOVE
+        lda #<DigUp             ; the shovel raised, for a bite's first frames
+        bcs .set
+        lda #<DigDown           ; and then in the dirt
+        bne .set
+.stand
+        lda #<Digger
+.set
+        stx COLUBK
         rts
 
 ; ---- the digger --------------------------------------------------------------
@@ -738,9 +936,23 @@ Dig
         sec
         sbc #K_BOULDER
         cmp #K_WOBBLE3
-        bcc .rts                ; a boulder: in version 1 it cannot be pushed
+        bcs .notBoulder
+        jmp Push                ; a boulder: with fire, pushed
+.notBoulder
         jsr FallerAt
         bcs .rts
+        lda ck                  ; a rock: with the pick, gone in one bite
+        cmp #K_ROCK
+        bne .notRock
+        lda flags
+        and #F_PICK
+        beq .rts
+        ldx cr
+        lda #0
+        sta rowThing,x
+        lda #2
+        jmp Bite
+.notRock
         jsr Dirt
         beq .move
         lda dc                  ; a bite: the half nearer him, or the left
@@ -757,29 +969,59 @@ Dig
         eor #$FF
         and dirtA,x
         sta dirtA,x
-        lda #STEP_DIG-1
-        sta timer
-        rts
+        and Both,y              ; a cell dug out costs 1
+        beq .out
+        lda #0
+        jmp Bite
+.out
+        lda #1
+        jmp Bite
 .move
+        lda flags
+        and #~F_DUG & $FF
+        sta flags
         lda cr
         sta digRow
         lda cc
         sta digCol
         lda #STEP_MOVE-1
         sta timer
-        lda ck                  ; a gem or a diamond: taken
-        cmp #K_GEM
-        bcc .deeper
+        lda ck                  ; a gem, a diamond or the pick: taken
+        beq .deeper
         ldx cr
         ldy #0
         sty rowThing,x
-        ldy #SCORE_GEM
+        cmp #K_PICK
+        bne .gem
+        lda flags
+        ora #F_PICK
+        sta flags
+        lda #SND_OUT
+        jsr SndL
+        jmp .deeper
+.gem
+        ldy #SCORE_GEM          ; a gem: one note. A diamond: two
+        ldx #15
         cmp #K_GEM
         beq .add
         ldy #SCORE_DIAMOND
+        ldx #LONG
 .add
+        lda #SND_GEM
+        jsr SndX
         tya
         jsr AddScore
+        lda #DIAMOND_STAM       ; and stamina: a gem 24, and 8 more a game number
+        ldx ck
+        cpx #K_GEM
+        bne .rest
+        lda variation
+        asl
+        asl
+        asl
+        adc #GEM_STAM           ; C is clear
+.rest
+        jsr Rest
 .deeper
         lda deepest             ; a row deeper than he has been: a point
         bmi .point
@@ -793,8 +1035,16 @@ Dig
 .grub
         jsr DigCell
         cmp mpos+2
+        bne .worm
+        lda #HURT_GRUB
+        jmp Hurt
+.worm
+        cmp mpos+3
         bne .through
-        jmp Die
+        lda #$FF
+        sta mpos+3
+        lda #HURT_WORM
+        jmp Hurt
 .through
         lda cr                  ; made - 12 + row >= END_ROW: through into the Hollow
         clc
@@ -810,6 +1060,45 @@ Dig
         sta flags
         jmp End
 .done
+        rts
+
+; Push: the stick points left or right at a boulder in cr, cc. With fire
+; held, it moves a cell along its row if the cell beyond has no dirt, no
+; falling boulder and no grub, and he steps where it was.
+        SUBROUTINE
+Push
+        lda dc
+        beq .no                 ; up or down: no
+        bit firePrev
+        bpl .no                 ; fire is not held
+        clc
+        adc cc
+        cmp #16
+        bcs .no                 ; the wall
+        ldy cc
+        sty t1                  ; where it is
+        sta cc                  ; and the cell beyond
+        jsr FallerAt
+        bcs .no
+        cmp mpos+2
+        beq .no
+        jsr Dirt
+        bne .no
+        lda cc
+        ora #K_BOULDER << 4
+        ldx cr
+        sta rowThing,x
+        lda t1
+        sta digCol
+        lda #STEP_MOVE-1
+        sta timer
+        lda flags
+        and #~F_DUG & $FF
+        sta flags
+        lda #SND_PUSH
+        ldx #PUSH_N
+        jmp SndX
+.no
         rts
 
 ; ---- boulders ------------------------------------------------------------------
@@ -855,35 +1144,26 @@ Boulders
         bne .notDigger
         lda #$FF                ; onto the digger
         sta mpos,x
-        jsr Die
+        lda #HURT_BOULDER
+        jsr Hurt
         lda gState
         beq .restore
         rts
 .notDigger
         lda mpos,x
+        ldy #2
         cmp mpos+2
-        bne .restore
-        lda #$FF                ; onto the grub
-        sta mpos+2
-        lda #SCORE_GRUB
-        jsr AddScore
+        beq .crush              ; onto the grub
+        iny
+        cmp mpos+3
+        bne .restore            ; or the worm
+.crush
+        lda #$FF
+        sta mpos,y
+        jsr Crushed
         jmp .restore
 .land
-        ldx t1
-        lda #$FF
-        sta mpos,x
-        ldy t0
-        lda rowThing,y
-        bne .restore            ; a row with a thing already: it shatters
-        lda #K_BOULDER << 4
-        ldy fdist,x
-        cpy #DIAMOND_FALL
-        bcc .landed
-        lda #K_DIAMOND << 4     ; a long fall: a diamond
-.landed
-        ora cc
-        ldy t0
-        sta rowThing,y
+        jsr Land
 .restore
         ldx t1
 .nextFaller
@@ -923,11 +1203,14 @@ Boulders
         lda t0
         cmp #K_WOBBLE3
         bcs .fall
-        lda rowThing,x          ; a stage more
+        lda rowThing,x          ; a stage more, and a rattle: the warning
         clc
         adc #$10
         sta rowThing,x
-        bne .nextRow
+        lda #SND_WOBBLE
+        ldx #WOBBLE_N
+        jsr SndX
+        jmp .nextRow
 .fall
         ldy #0                  ; it falls, if one of the two places is free
         lda mpos
@@ -954,6 +1237,34 @@ Boulders
         bpl .resting
 .rts
         rts
+
+; Land: falling boulder t1 lands in row t0, column cc. In a row with a
+; thing already it shatters. After a fall of three rows or more it is a diamond.
+        SUBROUTINE
+Land
+        ldx t1
+        lda #$FF
+        sta mpos,x
+        ldy t0
+        lda rowThing,y
+        beq .lands
+        lda #SND_SHATTER
+        jmp Snd
+.lands
+        lda fdist,x
+        cmp #DIAMOND_FALL
+        bcs .diamond
+        lda #K_BOULDER << 4
+        ora cc
+        sta rowThing,y
+        lda #SND_LAND
+        jmp Snd
+.diamond
+        lda #K_DIAMOND << 4
+        ora cc
+        sta rowThing,y
+        lda #SND_DIAMOND
+        jmp SndL
 
 ; ---- the grub ------------------------------------------------------------------
 ; Crawl: the grub. When there is none, one comes out of the first open cell in the top
@@ -1075,10 +1386,93 @@ GrubTo
         jsr DigCell
         cmp t2
         bne .moved
-        jsr Die
+        lda #HURT_GRUB
+        jsr Hurt
 .moved
         sec
         rts
 .no
         clc
+        rts
+
+; ---- the worm ------------------------------------------------------------------
+; Worm: one comes out of a wall two rows below him on frame WORM_FRAME, if
+; there is none: the left wall when the rows made are even. Every 16 frames
+; it eats the next cell along its row, until a thing is in the way or it
+; reaches the other wall, and then it goes back into the dirt.
+        SUBROUTINE
+Worm
+        lda mpos+3
+        cmp #$FF
+        bne .live
+        lda frameCnt
+        cmp #WORM_FRAME
+        bne .rts
+        lda digRow
+        clc
+        adc #2
+        cmp #ROWS
+        bcs .rts
+        sta cr
+        lda madeLo
+        lsr                     ; C: odd, from the right
+        lda flags
+        and #~F_WORM_R & $FF
+        ldx #15
+        bcs .side
+        ora #F_WORM_R
+        ldx #0
+.side
+        sta t0                  ; the flags it will have
+        stx cc
+        jsr ThingAt
+        bne .rts
+        jsr FallerAt
+        bcs .rts                ; A = the cell
+        sta mpos+3
+        lda t0
+        sta flags
+        jmp ClearCell
+.rts
+        rts
+.live
+        lda frameCnt
+        and #15
+        cmp #WORM_PHASE
+        bne .rts
+        lda mpos+3
+        lsr
+        lsr
+        lsr
+        lsr
+        sta cr
+        lda mpos+3
+        and #$0F
+        tax
+        inx
+        lda flags
+        and #F_WORM_R
+        bne .on
+        dex
+        dex
+.on
+        cpx #16
+        bcs .gone               ; a wall: -1 is 255
+        stx cc
+        jsr ThingAt
+        bne .gone
+        jsr FallerAt
+        bcs .gone               ; A = the cell
+        sta mpos+3
+        jsr ClearCell
+        jsr DigCell
+        cmp mpos+3
+        bne .rts
+        lda #HURT_WORM          ; into him
+        ldx #$FF
+        stx mpos+3
+        jmp Hurt
+.gone
+        lda #$FF
+        sta mpos+3
         rts

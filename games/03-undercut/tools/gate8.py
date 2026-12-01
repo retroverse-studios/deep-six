@@ -6,8 +6,10 @@
 Plays the same input on the ROM, in shared/tools/vcs.py, and on
 tools/undercut_model.py, and after every frame compares every byte of the
 game's state: the twelve rows' dirt and things, the scroll and the creep,
-the digger, the two falling boulders and the grub, the score, the lives,
-the LFSR and the rows made. Any difference fails the gate, and the report
+the digger, the two falling boulders, the grub and the worm, the score,
+the stamina, the pick,
+the LFSR and the rows made, and the sound: both volumes always, and a
+channel's tone and pitch while it plays. Any difference fails the gate, and the report
 shows the frame, the input and both values.
 
 The things a mover covers in its row are put back before the logic runs,
@@ -25,7 +27,10 @@ Players:
   dropper  is given a boulder with three open cells under it, in the
            model and the ROM alike, stands beside the bottom one, and then
            steps into what lands there: a diamond, or nothing if the
-           boulder shattered on a gem put in that row
+           boulder shattered on a gem put in that row. Every other time it
+           is given a boulder beside it instead, with open cells beyond and
+           under them, and pushes it with fire held so that it falls, now
+           and then on a grub put under it
 
     --mutate NAME=VALUE   changes one of the model's numbers first. The
                           gate must then fail: a check of the checker.
@@ -45,6 +50,7 @@ from vcs import Run, Stop, symbols  # noqa: E402
 from timing import STACK_RESERVED  # noqa: E402
 
 STICKS = ["", "", "L", "R", "U", "D", "D", "D", "DL", "DR"]
+AUDC0, AUDC1, AUDF0, AUDF1, AUDV0, AUDV1 = 0x15, 0x16, 0x17, 0x18, 0x19, 0x1A
 
 
 def rom_state(run, sym):
@@ -53,28 +59,38 @@ def rom_state(run, sym):
     def at(name, n=1):
         a = sym[name] & 0x7F
         return ram[a] if n == 1 else list(ram[a:a + n])
-    st = {n: at(n) for n in ("frameCnt", "gState", "lives", "firePrev", "scroll", "digRow", "digCol", "creep",
+    st = {n: at(n) for n in ("frameCnt", "gState", "stam", "firePrev", "scroll", "digRow", "digCol", "creep",
                              "timer", "deepest", "grace", "variation", "mark")}
-    st["hard"], st["broke"] = bool(at("flags") & 0x40), bool(at("flags") & 0x80)
+    st["hard"], st["broke"], st["dug"] = bool(at("flags") & 0x40), bool(at("flags") & 0x80), bool(at("flags") & 1)
+    st["pick"] = bool(at("flags") & m.F_PICK)
+    st["snd0"], st["snd1"] = at("snd0"), at("snd1")
+    tia = run.m.tia
+    st["vol0"], st["vol1"] = tia[AUDV0] & 15, tia[AUDV1] & 15
+    st["tone0"] = (tia[AUDC0] & 15, tia[AUDF0] & 31) if st["snd0"] else None
+    st["tone1"] = (tia[AUDC1] & 15, tia[AUDF1] & 31) if st["snd1"] else None
     st["made"] = at("madeLo") | at("madeHi") << 8
     st["score"] = at("scoreLo") | at("scoreHi") << 8
     st["rand"] = at("randLo") | at("randHi") << 8
     st["rows"] = [[at("dirtA") if False else ram[(sym[k] & 0x7F) + r] for k in ("dirtA", "dirtB", "dirtC", "dirtD")]
                   for r in range(m.ROWS)]
     st["thing"] = at("rowThing", m.ROWS)
-    mpos, fdist, gtim = at("mpos", 3), at("fdist", 2), at("gtim")
+    mpos, fdist, gtim = at("mpos", 4), at("fdist", 2), at("gtim")
     st["fallers"] = [(p >> 4, p & 15, d) if p != 0xFF else None for p, d in zip(mpos[:2], fdist)]
     st["grub"] = (mpos[2] >> 4, mpos[2] & 15, gtim & 0x7F, bool(gtim & 0x80)) if mpos[2] != 0xFF else None
+    st["worm"] = (mpos[3] >> 4, mpos[3] & 15, bool(at("flags") & m.F_WORM_R)) if mpos[3] != 0xFF else None
     return st
 
 
 def model_state(s):
-    return dict(frameCnt=s.frameCnt, gState=s.gState, lives=s.lives, firePrev=0x80 if s.firePrev else 0,
+    return dict(frameCnt=s.frameCnt, gState=s.gState, stam=s.stam, pick=s.pick, firePrev=0x80 if s.firePrev else 0,
                 scroll=s.scroll, digRow=s.row, digCol=s.col, creep=s.creep, timer=s.timer, deepest=s.deepest & 0xFF,
                 grace=s.grace, variation=s.variation, mark=s.mark, hard=s.hard, broke=s.broke, made=s.made,
+                dug=s.dug, snd0=s.snd0, snd1=s.snd1, vol0=s.vol0, vol1=s.vol1,
+                tone0=(s.audc0, s.audf0) if s.snd0 else None, tone1=(s.audc1, s.audf1) if s.snd1 else None,
                 score=s.score, rand=s.rand, rows=[m.dirt_bytes(c) for c in s.dirt], thing=list(s.thing),
                 fallers=[(f.row, f.col, f.dist) if f else None for f in s.fallers],
-                grub=(s.grub.row, s.grub.col, s.grub.timer, s.grub.kind == m.GRUB_R) if s.grub else None)
+                grub=(s.grub.row, s.grub.col, s.grub.timer, s.grub.kind == m.GRUB_R) if s.grub else None,
+                worm=(s.worm.row, s.worm.col, s.worm.right) if s.worm else None)
 
 
 class Random:
@@ -99,10 +115,15 @@ class Random:
 
 
 class Pilot:
+    """The careful digger ignores the grub and the worms, so it plays game 4,
+    whose gems give the most stamina: SELECT three times first."""
     def __init__(self, seed, hard, wander=0.0):
         self.q, self.hard, self.wander, self.started, self.lost, self.rand = random.Random(seed), hard, wander, False, 0, {}
+        self.opening = [{"select": True}, {}] * 3
 
     def __call__(self, s):
+        if self.opening:
+            return dict(self.opening.pop(0), left_a=self.hard)
         if not self.started or s.gState == m.OVER:
             self.started = True
             return {"reset": True, "left_a": self.hard}
@@ -116,9 +137,10 @@ class Pilot:
 
 
 class Dropper:
-    """`place` is a scene for gate 8 to put in both: (column, gem column or None)."""
+    """`place` is a scene for gate 8 to put in both: (column, gem column or
+    None, push)."""
     def __init__(self, seed):
-        self.q, self.place, self.wait, self.started, self.col = random.Random(seed), None, 0, False, 0
+        self.q, self.place, self.wait, self.started, self.col, self.push = random.Random(seed), None, 0, False, 0, False
 
     def __call__(self, s):
         self.place = None
@@ -127,40 +149,54 @@ class Dropper:
             return {"reset": True}
         self.wait -= 1
         if self.wait < 0:
-            self.wait = 160
-            self.col = self.q.randint(1, 14)
+            self.wait, self.push = 160, not self.push
+            self.col = self.q.randint(1, 13)
             gem = self.q.choice([None, None, (self.col + self.q.choice([3, 5, 7])) % 16])
-            self.place = (self.col, gem if gem != self.col + 1 else None)
+            self.place = (self.col, gem if gem not in (self.col + 1, self.col + 2) else None, self.push)
             return {}
-        if self.wait == 40:
+        if self.push and 150 <= self.wait < 156:
+            return {"stick": "R", "fire": True}         # the boulder beside him, along a cell
+        if not self.push and self.wait == 40:
             return {"stick": "L"}                       # into the cell where it landed
         return {}
 
 
-def put(s, run, sym, col, gem):
+def put(s, run, sym, col, gem, push):
     """A boulder in row 2 at col, rows 3 to 5 open under it, dirt in row 6,
-    and the digger in row 5 beside it. In both."""
+    and the digger in row 5 beside it. Or to push: the digger in row 2 at
+    col, the boulder beside him, and the column beyond it open down to row
+    6. In both."""
     s.fallers, s.grub, s.timer, s.grace = [None, None], None, 0, 0
     for r in (2, 3, 4, 5):
         s.thing[r] = 0
-    s.thing[2] = m.BOULDER << 4 | col
+    b = col + 2 if push else col                        # the column it falls down
+    s.thing[2] = m.BOULDER << 4 | (col + 1 if push else col)
     for r in (2, 3, 4, 5):
-        s.dirt[r][col] = 0
-    s.dirt[6][col] = 3
-    s.dirt[5][col + 1] = 0
+        s.dirt[r][b] = 0
+    s.dirt[6][b] = 3
+    if push:
+        s.dirt[2][col] = s.dirt[2][col + 1] = 0
+        s.row, s.col = 2, col
+    else:
+        s.dirt[5][col + 1] = 0
+        s.row, s.col = 5, col + 1
     if gem is not None:
         s.thing[5] = m.GEM << 4 | gem
         s.dirt[5][gem] = 0
-    s.row, s.col = 5, col + 1
     ram, at = run.m.ram, lambda name: sym[name] & 0x7F
     for r in range(m.ROWS):
         for k, v in zip(("dirtA", "dirtB", "dirtC", "dirtD"), m.dirt_bytes(s.dirt[r])):
             ram[at(k) + r] = v
         ram[at("rowThing") + r] = s.thing[r]
-    for name, v in (("digRow", s.row), ("digCol", s.col), ("timer", 0), ("grace", 0)):
+    s.stam = 100                                        # so what a crushed grub gives back shows
+    for name, v in (("digRow", s.row), ("digCol", s.col), ("timer", 0), ("grace", 0), ("stam", s.stam)):
         ram[at(name)] = v
-    for k in range(3):
+    for k in range(4):
         ram[at("mpos") + k] = 0xFF
+    s.worm = None
+    if push and gem is None:                            # a grub under it, which climbs into its path
+        s.grub = m.Grub(5, b)
+        ram[at("mpos") + 2], ram[at("gtim")] = 5 << 4 | b, m.GRUB_STEP
 
 
 def play(args):
@@ -172,9 +208,10 @@ def play(args):
     s = m.new_game(state=m.WAIT)
     player = Random(seed) if kind == "random" else Dropper(seed) if kind == "dropper" else \
         Pilot(seed, kind.endswith("A"), 0.01 if kind.startswith("rambler") else 0)
-    ev = {k: 0 for k in ("frames", "bites", "steps", "rows shifted", "boulders wobbling", "boulders falling",
+    ev = {k: 0 for k in ("frames", "bites", "steps", "boulders pushed", "rows shifted", "boulders wobbling", "boulders falling",
                          "boulders landed", "diamonds made", "shattered", "gems taken", "diamonds taken",
-                         "grubs out", "grub steps", "grubs crushed", "lives lost", "lives lost to the roof",
+                         "grubs out", "grub steps", "grubs crushed", "worms out", "worm cells eaten", "worms crushed",
+                         "rocks dug", "the pick taken", "hits", "hits from the roof", "hits from a worm", "tired",
                          "games over", "broke through", "resets", "selects", "started by fire")}
     reset_prev = select_prev = False
     for f in range(frames):
@@ -214,6 +251,7 @@ def play(args):
         ev["frames"] += 1
         ev["bites"] += now["rows"] != was["rows"] and now["made"] == was["made"]
         ev["steps"] += (now["digRow"], now["digCol"]) != (was["digRow"], was["digCol"]) and now["made"] == was["made"]
+        ev["boulders pushed"] += now["snd0"] == m.PUSH_N - 1 and now["tone0"] == (m.SND_PUSH & 15, m.SND_PUSH & 31)
         ev["rows shifted"] += now["made"] != was["made"]
         ev["boulders wobbling"] += sum(1 for t in now["thing"] if t >> 4 == m.WOBBLE1) > sum(1 for t in was["thing"] if t >> 4 == m.WOBBLE1)
         nf, wf = sum(1 for x in now["fallers"] if x), sum(1 for x in was["fallers"] if x)
@@ -226,9 +264,17 @@ def play(args):
         ev["diamonds taken"] += sum(1 for t in now["thing"] if t >> 4 == m.DIAMOND) < sum(1 for t in was["thing"] if t >> 4 == m.DIAMOND) and now["made"] == was["made"]
         ev["grubs out"] += now["grub"] is not None and was["grub"] is None
         ev["grub steps"] += bool(now["grub"] and was["grub"] and now["grub"][:2] != was["grub"][:2])
-        ev["grubs crushed"] += now["score"] != was["score"] and was["grub"] is not None and now["grub"] is None and now["lives"] == was["lives"]
-        ev["lives lost"] += now["lives"] < was["lives"]
-        ev["lives lost to the roof"] += now["lives"] < was["lives"] and now["made"] != was["made"] and now["digRow"] == 0
+        ev["grubs crushed"] += now["score"] != was["score"] and was["grub"] is not None and now["grub"] is None and now["grace"] != m.GRACE
+        hit = now["grace"] == m.GRACE and was["grace"] != m.GRACE
+        ev["hits"] += hit
+        ev["hits from the roof"] += hit and now["made"] != was["made"] and now["digRow"] == 0
+        ev["hits from a worm"] += hit and was["worm"] is not None and now["worm"] is None
+        ev["worms out"] += now["worm"] is not None and was["worm"] is None
+        ev["worm cells eaten"] += bool(now["worm"] and was["worm"] and now["worm"][:2] != was["worm"][:2])
+        ev["worms crushed"] += was["worm"] is not None and now["worm"] is None and now["score"] != was["score"] and not hit
+        ev["rocks dug"] += sum(1 for x in now["thing"] if x >> 4 == m.ROCK) < sum(1 for x in was["thing"] if x >> 4 == m.ROCK) and now["made"] == was["made"]
+        ev["the pick taken"] += now["pick"] and not was["pick"]
+        ev["tired"] += now["stam"] < m.TIRED <= was["stam"]
         ev["games over"] += now["gState"] == m.OVER
         ev["broke through"] += now["broke"] and not was["broke"]
     mm = run.m
@@ -254,7 +300,7 @@ def main():
     rom, sym = os.path.abspath(args.rom), os.path.abspath(args.sym)
     jobs = [(rom, sym, kind, seed, args.frames, mutate) for kind in ("random", "rambler B", "rambler A")
             for seed in range(1, args.seeds + 1)]
-    jobs += [(rom, sym, "pilot B", 1, 26000, mutate), (rom, sym, "pilot A", 2, 26000, mutate),
+    jobs += [(rom, sym, "pilot B", 1, 28000, mutate), (rom, sym, "pilot A", 2, 28000, mutate),
              (rom, sym, "dropper", 1, args.frames, mutate), (rom, sym, "dropper", 2, args.frames, mutate)]
     with mp.Pool(min(len(jobs), os.cpu_count() or 1)) as pool:
         results = pool.map(play, jobs)

@@ -50,7 +50,12 @@ def rules(path):
     out = [";;; made by tools/make_tables.py from tools/undercut_model.py: do not edit", ""]
     for name in ("SEED", "START_OPEN", "END_ROW", "SCROLL_LINES", "POCKET_SHARE", "STEP_MOVE", "STEP_DIG",
                  "BOULDER_EVERY", "WOBBLE_EVERY", "DIAMOND_FALL", "GRUB_STEP", "GRUB_FRAME", "CATCH_UP", "CREEP_A", "GRACE",
-                 "END_WAIT", "SCORE_GEM", "SCORE_DIAMOND", "SCORE_GRUB", "LIVES"):
+                 "END_WAIT", "SCORE_GEM", "SCORE_DIAMOND", "SCORE_GRUB", "F_DUG", "F_WORM_R", "F_PICK",
+                 "CAVE_FROM", "PICK_ROW", "STEP_PICK", "TIRED_EXTRA", "STAM_START", "TIRED", "GEM_STAM",
+                 "DIAMOND_STAM", "CRUSH_STAM", "HURT_ROOF", "HURT_BOULDER", "HURT_GRUB", "HURT_WORM",
+                 "WORM_FRAME", "WORM_PHASE",
+                 "SND_BITE", "SND_PUSH", "SND_WOBBLE", "SND_LAND", "SND_SHATTER", "SND_DIAMOND", "SND_GEM",
+                 "SND_GRUB", "SND_LOST", "SND_OUT", "RUMBLE", "RUMBLE_N", "BITE_N", "PUSH_N", "WOBBLE_N", "LONG"):
         out.append(f"{name:<15} = {getattr(m, name)}")
 
     def row(name, note, values):
@@ -63,6 +68,12 @@ def rules(path):
     row("CreepTab", "256ths of a line a frame, by depth band", m.CREEP)
     row("BoulderShare", "a new row's boulder, out of 256, by depth band", m.BOULDER_SHARE)
     row("ThingShare", "and a boulder or a gem", [b + g for b, g in zip(m.BOULDER_SHARE, m.GEM_SHARE)])
+    row("RockShare", "and a boulder, a gem or a rock",
+        [b + g + r for b, g, r in zip(m.BOULDER_SHARE, m.GEM_SHARE, m.ROCK_SHARE)])
+    bar = [min(n, 8) for n in range(16)], [max(0, n - 8) for n in range(16)]
+    row("BarL", "the stamina bar's PF1, by its length: the low bits, by the middle",
+        [(1 << k) - 1 for k in bar[1]])
+    row("BarR", "and its PF2: the high bits", [(0xFF << (8 - k)) & 0xFF for k in bar[0]])
     open(path, "w").write("\n".join(out) + "\n")
 
 

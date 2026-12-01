@@ -5,9 +5,9 @@
 
 The shaft. Every row from the top to the breakthrough, made by the model's
 generator, tools/undercut_model.py. It checks that no row has more than one
-thing, that every boulder is made resting on dirt, and that a digger who
-can dig any dirt and cannot pass a boulder can get from the start to the
-row past the dirt.
+thing, that every boulder is made resting on dirt, caverns included, and
+that a digger who can dig any dirt and cannot pass a boulder or a rock can
+get from the start to the row past the dirt, without the pick.
 
 Play. A random stick for N frames of the model, game after game. After
 every frame it checks that no row holds two resting things, that no more
@@ -46,13 +46,15 @@ def shaft():
         for rr, cc in ((r + 1, c), (r, c - 1), (r, c + 1), (r - 1, c)):
             if 0 <= cc < m.COLS and 0 <= rr < len(rows) and (rr, cc) not in seen:
                 t = rows[rr][1]
-                if t and t >> 4 == m.BOULDER and t & 15 == cc:
+                if t and t >> 4 in (m.BOULDER, m.ROCK) and t & 15 == cc:
                     continue
                 seen.add((rr, cc))
                 todo.append((rr, cc))
     deepest = max(r for r, _ in seen)
     pockets = sum(1 for cells, _ in rows if 0 in cells and cells.count(0) >= 2)
-    print(f"  {len(rows)} rows: {things[m.BOULDER]} boulders, {things[m.GEM]} gems, about {pockets} rows with a pocket")
+    caves = sum(1 for n in range(len(rows)) if m.is_cave(n)) // 3
+    print(f"  {len(rows)} rows: {things[m.BOULDER]} boulders, {things[m.GEM]} gems, {things[m.ROCK]} rocks, "
+          f"{caves} caverns, the pick in row {m.PICK_ROW}, about {pockets - 3 * caves} rows with a pocket")
     print(f"  the deepest row a digger can reach: {deepest}, the end is row {m.END_ROW}")
     if deepest < m.END_ROW:
         bad.append("the end cannot be reached")
@@ -68,11 +70,11 @@ def play(frames, seed):
             stick = q.choice(["D", "D", "D", "L", "R", "U", "", "DL", "DR"])
             left = q.randint(5, 60)
         left -= 1
-        lives, score, n_things = s.lives, s.score, sum(1 for t in s.thing if t)
+        grace, score, n_things = s.grace, s.score, sum(1 for t in s.thing if t)
         diam0 = sum(1 for t in s.thing if t >> 4 == m.DIAMOND)
         fall0 = sum(1 for x in s.fallers if x)
         m.step(s, stick)
-        deaths += s.lives < lives
+        deaths += s.grace == m.GRACE and grace != m.GRACE
         diamonds += sum(1 for t in s.thing if t >> 4 == m.DIAMOND) > diam0 and sum(1 for x in s.fallers if x) < fall0
         if s.gState != m.PLAY:
             deepest = max(deepest, s.abs_row(s.row))
@@ -83,12 +85,12 @@ def play(frames, seed):
         if not (0 <= s.row < m.ROWS and 0 <= s.col < m.COLS):
             return f"frame {f}: the digger is out of the shaft at {s.row}, {s.col}"
         ways = [(s.row + 1, s.col), (s.row, s.col - 1), (s.row, s.col + 1), (s.row - 1, s.col)]
-        if not any(0 <= c < m.COLS and r >= 0 and (r >= m.ROWS or not (m.BOULDER <= s.thing_at(r, c) <= m.WOBBLE3 or s.faller_at(r, c)))
+        if not any(0 <= c < m.COLS and r >= 0 and (r >= m.ROWS or not (m.BOULDER <= s.thing_at(r, c) <= m.WOBBLE3 or s.faller_at(r, c) or s.thing_at(r, c) == m.ROCK and not s.pick))
                    for r, c in ways):
             if s.col not in (0, m.COLS - 1):
                 return f"frame {f}: the digger at {s.row}, {s.col} has nowhere to go"
             boxed += 1
-    print(f"  {frames:,} frames of a random stick: {games} games, {deaths} lives lost, "
+    print(f"  {frames:,} frames of a random stick: {games} games, {deaths} hits taken, "
           f"{diamonds} diamonds made, the deepest row reached {deepest}. Frames boxed in against a wall: {boxed}")
     return None
 

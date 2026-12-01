@@ -25,6 +25,7 @@ REPO = os.path.dirname(HUB)
 GAMES = {                       # site folder: (game folder, cartridge, title)
     "soundings": ("games/01-soundings", "build/soundings.bin", "Soundings"),
     "downclimb": ("games/02-downclimb", "build/downclimb.bin", "Downclimb"),
+    "undercut": ("games/03-undercut", "build/undercut.bin", "Undercut"),
     "piton": ("games/04-piton", "build/piton.bin", "Piton"),
 }
 

@@ -27,7 +27,7 @@ SHADE = [None] + [(70 + 13 * i, 40 + 8 * i, 10 + 4 * i) for i in range(14)]     
 WALL = (110, 70, 30)
 COL = {m.BOULDER: (110, 110, 114), m.WOBBLE1: (140, 140, 144), m.WOBBLE2: (170, 170, 174), m.WOBBLE3: (200, 200, 204),
        m.GEM: (80, 140, 230), m.DIAMOND: (225, 215, 255), m.FALLING: (110, 110, 114), m.GRUB_L: (90, 200, 90),
-       m.GRUB_R: (90, 200, 90)}
+       m.GRUB_R: (90, 200, 90), m.ROCK: (60, 70, 120), m.PICK: (230, 150, 60), m.WORM: (230, 110, 200)}
 # shapes as Y = 1 (the bottom) to 14, as the kernel reads them
 FIGURE = [0, 0b01100110, 0b00100100, 0b00100100, 0b00011000, 0b00011000, 0b00111100, 0b00011000, 0b00100100,
           0b00100100, 0b00011000, 0, 0, 0]
@@ -40,6 +40,10 @@ SHAPES[m.GRUB_R] = [int(f"{b:08b}"[::-1], 2) for b in SHAPES[m.GRUB_L]]
 for k in (m.WOBBLE1, m.WOBBLE2, m.WOBBLE3, m.FALLING):
     SHAPES[k] = SHAPES[m.BOULDER]
 SHAPES[m.DIAMOND] = SHAPES[m.GEM]
+SHAPES[m.ROCK] = [0, 0b01111110] + [0b11111111] * 10 + [0b01111110, 0]
+SHAPES[m.PICK] = [0, 0, 0b00010000, 0b00010000, 0b00010000, 0b00010000, 0b00010000, 0b00010000, 0b10010001, 0b01111110,
+                  0b00111100, 0, 0, 0]
+SHAPES[m.WORM] = [0, 0, 0, 0, 0, 0b01101101, 0b11111111, 0b11011011, 0, 0, 0, 0, 0, 0]
 
 
 def chart(out):
@@ -57,7 +61,7 @@ def chart(out):
         for c in range(16):
             colour = DIRT if cells[c] else OPEN
             if t and t & 15 == c:
-                colour = BOULDER if t >> 4 == m.BOULDER else GEM
+                colour = {m.BOULDER: BOULDER, m.GEM: GEM, m.ROCK: (60, 70, 120), m.PICK: (230, 150, 60)}[t >> 4]
             if n == m.START_OPEN - 1 and c == 8:
                 colour = START
             d.rectangle([x0 + c * cw, y, x0 + c * cw + cw - 1, y + rh - 1], fill=colour)
@@ -68,7 +72,8 @@ def frame(s):
     """One frame as the kernel would draw it, 160 by 176."""
     tall = Image.new("RGB", (160, 16 * m.ROWS), (0, 0, 0))
     px = tall.load()
-    movers = [(f.row, f.col, m.FALLING) for f in s.fallers if f] + ([(s.grub.row, s.grub.col, s.grub.kind)] if s.grub else [])
+    movers = [(f.row, f.col, m.FALLING) for f in s.fallers if f] + ([(s.grub.row, s.grub.col, s.grub.kind)] if s.grub else []) \
+        + ([(s.worm.row, s.worm.col, m.WORM)] if s.worm else [])
     for r in range(m.ROWS):
         things = []
         if s.thing[r]:

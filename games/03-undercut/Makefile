@@ -48,7 +48,13 @@ quick: $(ROM)
 
 # Gate 6: render the named scenes with Gopher2600 and compare with the approved pictures.
 pictures: $(ROM) $(SWEEP)
+	$(PY) $(SHARED)/tools/scenes.py --rom $(ROM) --scenes tools/scenes.txt --out build/scenes
 	$(PY) $(SHARED)/tools/scenes.py --rom $(SWEEP) --scenes tools/scenes-sweep.txt --out build/scenes
+
+# The game's scenes for gate 6, found by playing the model. Run it after a
+# rule changes, then look at the pictures and approve them again.
+scenes:
+	$(PY) tools/manual_scenes.py > tools/scenes.txt
 
 # The kernel's test: random grids drawn by Gopher2600 and compared, pixel
 # by pixel, with what the RAM says the picture should be.
@@ -71,9 +77,14 @@ gate8: $(ROM)
 shaft-pictures:
 	$(PY) tools/model_pictures.py shaft
 
+# The manual's pictures: gate 6's approved frames, and the map of the shaft.
+manual:
+	$(PY) tools/manual_pictures.py manual/pictures
+
 run: $(ROM)
-	@echo "Stella keys: the arrow keys dig and move a cell at a time. Space starts a game."
+	@echo "Stella keys: the arrow keys dig and move a cell at a time. Space starts a game,"
+	@echo "and held with left or right pushes a boulder."
 	@echo "F1 picks the game, F2 restarts (Fn held on a Mac laptop)."
 	stella $(ROM)
 
-.PHONY: all gates quick pictures sweep proof dig gate8 shaft-pictures run
+.PHONY: all gates quick pictures scenes sweep proof dig gate8 shaft-pictures manual run
