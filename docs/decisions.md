@@ -901,6 +901,16 @@ The author asked whether the end of each game could hand the player the thing th
 7. **Done now.** The series bible has the chain. Undercut's story ends on the piton and rope and leaves the pick a mystery.
 8. **Undercut's relic, built the same day.** When he breaks through, a piton appears in the side of the hole he came down, with its rope running to him, and he hangs from it: a new pose with his arms up and a rope above his hands. The piton is a thing of kind 13 in the row above him, so the model sets it too and gate 8 compares it. That row is always open and holds nothing, because it is the last row of dirt and he came down through it. All the gates pass, and gate 8's careful digger breaks through twice with the piton in place. Gate 6's g-through was approved again after a look, and the manual's picture and text match it. 36 bytes: ROM 474 free of 4,064. The pick's glyph for the strip moved to the font's page to make room in the kernel's.
 
+## 58. The hero's look, and Downclimb's box painted again
+
+**Status:** The author's, 2026-12-01. He noticed that Downclimb's box showed the climber's face, and chose painting A of the new ones because "the helmet fits better".
+
+1. **The rule held everywhere else.** Soundings' box has no figure, Undercut's shows him from behind, and Piton's hides the face in the shadow of the visor. Downclimb's showed it clearly through the visor, and its spare painting showed it too. Decision 51 checked for a helmet and missed the face.
+2. **The new box.** Sixteen paintings from four prompts, and only the two that show none of the face were kept: `games/02-downclimb/art/README.md` has the prompts. Painting A, the one used, is the climber in a full yellow helmet with a dark visor at the bottom of the shaft. The old paintings were taken out of the repository.
+3. **The hero's look, from now on:** a yellow suit and a full yellow helmet with a dark visor, as on Downclimb's new box. The 3D figure, the comics and the boxes still to come keep to it, so a hero who appears in several places looks like one person. A hood, an open helmet or a hard hat is not his look.
+4. **Piton's helmet reads as white or silver,** where the hero's is yellow. The glare can explain it, and the face is hidden, so it stays for now. If Piton's box is ever painted again, it gets the yellow helmet.
+5. **Checking a painting:** look for any part of the face, a profile, a nose or an ear, as well as for a helmet. Asking the model for no face is not enough on its own.
+
 ## Open
 
 1. **Licence.** Settled by decision 31: MIT for code, CC BY-NC 4.0 for text.

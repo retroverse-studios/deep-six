@@ -9,7 +9,7 @@ series THE DEEP SIX.*
 <!-- DRAFT. Built on the series bible, as Soundings' was. The story is the
 author's to rewrite. -->
 
-<img src="art/box-front.png" width="400" alt="The box: DOWNCLIMB in tall letters over a painting of a climber in yellow on a rope against the rock of the shaft, his lamp shining behind him">
+<img src="art/box-front.png" width="400" alt="The box: DOWNCLIMB in tall letters over a painting of a climber in a yellow suit and a helmet with a dark visor, a rope in his hand, at the bottom of the shaft with a green glow behind him">
 
 ## THE STORY
 

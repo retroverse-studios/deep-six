@@ -2,17 +2,18 @@
 
 - `box-front.png`: the composed box front, 1500 by 2000. The title, the bands
   and the rules are set by `shared/tools/compose_box.py` over painting A.
-- `boxart-a.png`: the painting used on the box. The climber in yellow on a
-  rope against the rock of the shaft, his lamp behind him.
-- `boxart-b.png`: a second painting, not used on the box. The climber
-  standing in the shaft with a coil of rope and a lamp hanging beside him.
-  It could suit a back cover.
+- `boxart-a.png`: the painting used on the box. The climber in a yellow suit
+  and a full helmet with a dark visor, a rope in his hand, at the bottom of
+  the shaft with a green glow behind him.
+- `boxart-b.png`: a second painting, not used on the box. The climber seen
+  from behind on the rope, in a yellow hood with an air tank. It could suit a
+  back cover, though a hood is not the hero's look.
 
 Rebuild the box front:
 
     python3 shared/tools/compose_box.py games/02-downclimb/art/boxart-a.png \
         games/02-downclimb/art/box-front.png --no 2 --title DOWNCLIMB \
-        --tag "Go down for the shovel, then climb back out" --focus 0.45
+        --tag "Go down for the shovel, then climb back out" --focus 0.7
 
 ## How the paintings were made
 
@@ -21,27 +22,37 @@ SwarmUI, with the SDXL model `juggernautXL_v9`, at 896 by 1152. The model
 cannot spell, so the prompts ask for no lettering and all type is set
 afterwards.
 
-The first prompt asked for a climber going down a rope into a shaft, with
-ledges, a ladder, bats and a light at the bottom beside a shovel. All four,
-seeds 11, 23, 47 and 61, showed a man standing on the ground in a cave.
-Seed 11 is painting B:
+The first box, made on 2026-11-30, showed the climber's face through his
+visor, and the series never shows it. The author noticed, and on 2026-12-01
+the box was painted again (decision 58). Sixteen paintings were made from
+four prompts, and any that showed any of the face were set aside: a profile,
+a nose or an ear was enough. Asking for "face" in the negative prompt was not
+enough on its own.
 
-    limn -m juggernautXL_v9 -s 896x1152 --seed 11 \
-      --negative "text, letters, words, typography, logo, watermark, signature, frame, border, photo, 3d render, anime, jungle, vines, helicopter" \
-      -o boxart-b.png \
-      "1981 vintage video game box art, dramatic airbrushed adventure painting: a lone explorer in a yellow jacket with a headlamp climbing down a rope into a deep narrow vertical rock shaft, rough ledges cut into the brown rock walls, an old wooden ladder against one wall, a few bats in the dark, far below at the bottom a small glowing beacon light beside an old shovel stuck in the ground, looking down the shaft from above, warm lamplight and deep shadow, rich saturated gouache and airbrush, 1980s pulp adventure illustration, no text"
+1. The climber from behind and above on the rope, seeds 3, 17, 29 and 43: a
+   profile showed in all four.
+2. A helmet with a mirrored visor, the same seeds: the model drew open
+   helmets with the face in them.
+3. Looking straight down the shaft at the top of his helmet, seeds 7, 21, 37
+   and 59. Seed 37 is painting A. The others showed the face or were too
+   small to read.
+4. A full enclosed helmet with a gold mirrored visor, the same seeds. Seed 59
+   is painting B.
 
-The second prompt put him on the rope halfway down. Its words "a small
-figure" gave three paintings of a child. Seeds 5, 19, 33 and 71 were made,
-and seed 19 is painting A:
+Painting A:
 
-    limn -m juggernautXL_v9 -s 896x1152 --seed 19 \
-      --negative "text, letters, words, typography, logo, watermark, signature, frame, border, photo, 3d render, anime, jungle, vines, helicopter, standing on ground, lantern" \
+    limn -m juggernautXL_v9 -s 896x1152 --seed 37 \
+      --negative "text, letters, words, typography, logo, watermark, signature, frame, border, photo, 3d render, anime, child, face, profile, nose, ear, eyes, mouth, beard, skin, portrait, open face helmet, hard hat, climbing up" \
       -o boxart-a.png \
-      "1981 vintage video game box art, dramatic airbrushed adventure painting: a small figure in a yellow jacket and helmet with a headlamp hanging from a single rope halfway down a sheer vertical rock shaft, seen from high above looking straight down, the narrow shaft drops away into darkness, narrow ledges cut into the walls on either side, an old wooden ladder on one ledge, two bats flying past, far below at the very bottom a tiny glowing light, warm headlamp light on brown rock, deep black depth, vertigo, rich saturated gouache and airbrush, 1980s pulp adventure illustration, no text"
+      "1981 vintage video game box art, dramatic airbrushed adventure painting: seen from directly above, looking straight down a deep narrow vertical rock shaft, a lone climber in a bright yellow suit descending a single rope far below us, we see only the top of his round yellow helmet, his shoulders and his back, his headlamp beam pointing down into the black depth, narrow ledges cut into brown rock walls, a tiny glowing beacon light at the very bottom, vertigo, rich saturated gouache and airbrush, 1980s pulp adventure illustration, no text"
 
-Neither painting has the ledges, the ladder, the bats or the shovel, though
-both prompts asked. A was chosen for the climber on the rope against the
-rock, in the figure's yellow.
+Painting B is seed 59 with the same negative prompt and this prompt:
+
+    "1981 vintage video game box art, dramatic airbrushed adventure painting: a climber in a bright yellow expedition suit wearing a full enclosed space helmet with an opaque gold mirrored visor, rappelling down a single rope on a sheer brown rock wall in a deep vertical shaft, the mirrored visor reflects the lamp light and nothing behind it can be seen, gloved hands on the rope, darkness below with a tiny glowing beacon far down, heroic angle, rich saturated gouache and airbrush, 1980s pulp adventure illustration, no text"
+
+Painting A did not come out as asked: he stands at the bottom of the shaft
+seen from in front, not from above. It was chosen because the helmet and the
+dark visor hide the face completely, and they are the look the hero keeps
+from now on.
 
 The paintings are under CC BY-NC 4.0 with the manuals: `LICENSE-DOCS`.

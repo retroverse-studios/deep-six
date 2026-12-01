@@ -85,7 +85,7 @@ The author chose the lantern and the sounding lead on 2026-12-01. A sounding lea
 
 ## 4. Rules that hold across all six
 
-- **You are never named or shown in detail.** The same small figure appears in every cart: in a hatch, on a ladder, with a shovel, on a rope, in a cart, under a canopy.
+- **You are never named or shown in detail.** The same small figure appears in every cart: in a hatch, on a ladder, with a shovel, on a rope, in a cart, under a canopy. Off the screen, in paintings, comics and the printed figure, he wears a yellow suit and a full yellow helmet with a dark visor, and his face is never seen (decision 58).
 - **One sound belongs to the series.** The two-note ping from Soundings. It opens every cart's title screen. In Downclimb and Piton it tells you how far you are from the goal. It is the last sound of the last cart.
 - **No menus.** Options are the console's switches, as in Stella's Evolution decision 42. SELECT picks game 1 to 4. The left difficulty switch picks normal or hard. RESET returns to the title.
 - **The story lives in the manual.** A cart holds a title, a game and an ending screen.
