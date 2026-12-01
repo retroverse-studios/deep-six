@@ -38,21 +38,38 @@
 </section>
 
 <section id="play">
-  <h2>Play</h2>
+  <p class="over">Game 4 · The Hollow · Round the ring</p>
+  <h2>Swing in the browser</h2>
+  <p>You cannot jump. Throw the piton into the roof, swing across the gaps, and follow the echo round the Hollow to the rail end before your lamp burns out.</p>
   <div class="player">
     <div class="screen" id="screen" tabindex="0" aria-label="The game screen. Click it, then use the arrow keys and Space.">
       <canvas id="tv"></canvas>
       <div class="cover" id="cover">
+        <img src="pictures/waiting.png" width="800" height="642" alt="">
         <button class="btn primary" id="power" type="button">Switch on</button>
-        <span class="keys" id="status">Sound on. The game runs in a 2600 emulator in your browser.</span>
+        <span class="keys" id="status">The cartridge runs in a 2600 emulator in your browser.</span>
       </div>
     </div>
-    <div class="switches" role="group" aria-label="Console switches">
-      <button class="btn" id="reset" type="button" disabled>RESET</button>
-      <button class="btn" id="select" type="button" disabled>SELECT</button>
-      <button class="btn" id="diff" type="button" aria-pressed="false" disabled>LEFT DIFFICULTY: B</button>
+    <div class="side">
+      <h3>Controls</h3>
+      <table class="controls">
+        <tr><td><kbd>Space</kbd></td><td>Throw the piton straight up. Tied on or on the rope, let go</td></tr>
+        <tr><td><kbd>Space</kbd> with <kbd>←</kbd> or <kbd>→</kbd> in the air</td><td>Throw it up and that way</td></tr>
+        <tr><td><kbd>←</kbd> <kbd>→</kbd></td><td>Walk. Tied on, walk and pay out rope. On the rope, swing harder</td></tr>
+        <tr><td><kbd>↑</kbd></td><td>Climb the rope, or climb off the floor when tied on</td></tr>
+        <tr><td><kbd>↓</kbd></td><td>Slide down the rope</td></tr>
+        <tr><td><kbd>Space</kbd> on the title</td><td>Start a run</td></tr>
+      </table>
+      <p class="keys">Click the screen first, so the keys go to the game. A gamepad works too.</p>
+      <h3>Console</h3>
+      <div class="switches" role="group" aria-label="Console switches">
+        <button class="btn" id="select" type="button" disabled>SELECT</button>
+        <button class="btn" id="reset" type="button" disabled>RESET</button>
+        <button class="btn" id="diff" type="button" aria-pressed="false" disabled>LEFT DIFFICULTY: B</button>
+      </div>
+      <p class="keys">SELECT steps through games 1 to 4, which set the clock, 6:00 to 9:00, and which way the echo is. RESET starts a new run at any time. The left difficulty at A puts the echo twice as far away.</p>
+      <p class="keys">Turn the sound up: the rope creaks louder as you swing faster. Let go just after it peaks, on the way up.</p>
     </div>
-    <p class="keys">Arrow keys move. <kbd>Space</kbd> is fire, and starts a game. SELECT picks game 1 to 4, and the left difficulty at A puts the echo twice as far away. A gamepad works too.</p>
   </div>
 </section>
 

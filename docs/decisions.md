@@ -911,6 +911,15 @@ The author asked whether the end of each game could hand the player the thing th
 4. **Piton's helmet reads as white or silver,** where the hero's is yellow. The glare can explain it, and the face is hidden, so it stays for now. If Piton's box is ever painted again, it gets the yellow helmet.
 5. **Checking a painting:** look for any part of the face, a profile, a nose or an ear, as well as for a helmet. Asking the model for no face is not enough on its own.
 
+## 59. The play panel: controls beside the screen
+
+**Status:** Asked for by the author, 2026-12-01: the play window should be like Wake Diver's, with the controls clearly explained to the side. Built the same day.
+
+1. **The layout.** On each game page the screen is on the left and a panel on the right holds a table of controls, the console's switches and what each switch does. Below 860 pixels the panel goes under the screen. Before the game is switched on, its title screen shows faintly behind the Switch on button.
+2. **Each game's words.** Each play section now opens with where it is in the series, a heading in its own verb (dive, climb, dig, swing) and one sentence on what a run is for. The controls are the manual's, as keys: the arrows and Space. What SELECT and the left difficulty switch do is said for that game.
+3. **Not changed.** The player script and the buttons' ids are the same, so the emulator, RESET, SELECT and the difficulty switch work as before. There is no sound button: the Deep Six player has no mute, and adding one means rebuilding it.
+4. **Checked.** Two of the panels were drawn at desktop and phone widths. The pages have not been played in a browser since the change.
+
 ## Open
 
 1. **Licence.** Settled by decision 31: MIT for code, CC BY-NC 4.0 for text.

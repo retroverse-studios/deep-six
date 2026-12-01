@@ -38,21 +38,37 @@
 </section>
 
 <section id="play">
-  <h2>Play</h2>
+  <p class="over">Game 1 · The trench · 6,000 fathoms</p>
+  <h2>Dive in the browser</h2>
+  <p>Press Space and the submarine goes down the trench. Reach the hatch in the floor at 6,000 fathoms before your air runs out.</p>
   <div class="player">
     <div class="screen" id="screen" tabindex="0" aria-label="The game screen. Click it, then use the arrow keys and Space.">
       <canvas id="tv"></canvas>
       <div class="cover" id="cover">
+        <img src="pictures/title.png" width="800" height="642" alt="">
         <button class="btn primary" id="power" type="button">Switch on</button>
-        <span class="keys" id="status">Sound on. The game runs in a 2600 emulator in your browser.</span>
+        <span class="keys" id="status">The cartridge runs in a 2600 emulator in your browser.</span>
       </div>
     </div>
-    <div class="switches" role="group" aria-label="Console switches">
-      <button class="btn" id="reset" type="button" disabled>RESET</button>
-      <button class="btn" id="select" type="button" disabled>SELECT</button>
-      <button class="btn" id="diff" type="button" aria-pressed="false" disabled>LEFT DIFFICULTY: B</button>
+    <div class="side">
+      <h3>Controls</h3>
+      <table class="controls">
+        <tr><td><kbd>←</kbd> <kbd>→</kbd></td><td>Steer. The submarine is slow to start and slow to stop</td></tr>
+        <tr><td><kbd>↓</kbd></td><td>Dive at twice the speed</td></tr>
+        <tr><td><kbd>↑</kbd></td><td>Dive at half the speed</td></tr>
+        <tr><td><kbd>Space</kbd></td><td>Send a ping. Its light shows the walls for a moment, and it costs a little air</td></tr>
+        <tr><td><kbd>Space</kbd> on the title</td><td>Start a dive</td></tr>
+      </table>
+      <p class="keys">Click the screen first, so the keys go to the game. A gamepad works too.</p>
+      <h3>Console</h3>
+      <div class="switches" role="group" aria-label="Console switches">
+        <button class="btn" id="select" type="button" disabled>SELECT</button>
+        <button class="btn" id="reset" type="button" disabled>RESET</button>
+        <button class="btn" id="diff" type="button" aria-pressed="false" disabled>LEFT DIFFICULTY: B</button>
+      </div>
+      <p class="keys">SELECT steps through games 1 to 4, which are the spare tanks you carry: 1 to 4. RESET starts a new dive at any time. The left difficulty at A halves the ping's reach.</p>
+      <p class="keys">Turn the sound up: the hull tells you what the dark will not.</p>
     </div>
-    <p class="keys">Left and right steer, down dives faster and up slower. <kbd>Space</kbd> starts a dive, and in a dive it sends a ping. SELECT picks game 1 to 4, which is the spare tanks you carry, and the left difficulty at A halves the ping's reach. A gamepad works too. Turn the sound up: the hull tells you what the dark will not.</p>
   </div>
 </section>
 

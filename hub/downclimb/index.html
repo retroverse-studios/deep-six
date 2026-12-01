@@ -37,21 +37,37 @@
 </section>
 
 <section id="play">
-  <h2>Play</h2>
+  <p class="over">Game 2 · The shaft · Down, and back up</p>
+  <h2>Climb in the browser</h2>
+  <p>Follow the ping down the diggers' shaft to their shovel, then carry it back up to the hatch before the clock runs out.</p>
   <div class="player">
     <div class="screen" id="screen" tabindex="0" aria-label="The game screen. Click it, then use the arrow keys and Space.">
       <canvas id="tv"></canvas>
       <div class="cover" id="cover">
+        <img src="pictures/title.png" width="800" height="642" alt="">
         <button class="btn primary" id="power" type="button">Switch on</button>
-        <span class="keys" id="status">Sound on. The game runs in a 2600 emulator in your browser.</span>
+        <span class="keys" id="status">The cartridge runs in a 2600 emulator in your browser.</span>
       </div>
     </div>
-    <div class="switches" role="group" aria-label="Console switches">
-      <button class="btn" id="reset" type="button" disabled>RESET</button>
-      <button class="btn" id="select" type="button" disabled>SELECT</button>
-      <button class="btn" id="diff" type="button" aria-pressed="false" disabled>LEFT DIFFICULTY: B</button>
+    <div class="side">
+      <h3>Controls</h3>
+      <table class="controls">
+        <tr><td><kbd>←</kbd> <kbd>→</kbd></td><td>Walk</td></tr>
+        <tr><td><kbd>↑</kbd> <kbd>↓</kbd></td><td>Climb a ladder or a rope</td></tr>
+        <tr><td><kbd>Space</kbd></td><td>Jump. Hold <kbd>←</kbd> or <kbd>→</kbd> as you press it to jump that way</td></tr>
+        <tr><td><kbd>↓</kbd> at the edge of a hole</td><td>Climb down the rope there, or hang one of yours</td></tr>
+        <tr><td><kbd>Space</kbd> on the title</td><td>Start a game</td></tr>
+      </table>
+      <p class="keys">Click the screen first, so the keys go to the game. A gamepad works too.</p>
+      <h3>Console</h3>
+      <div class="switches" role="group" aria-label="Console switches">
+        <button class="btn" id="select" type="button" disabled>SELECT</button>
+        <button class="btn" id="reset" type="button" disabled>RESET</button>
+        <button class="btn" id="diff" type="button" aria-pressed="false" disabled>LEFT DIFFICULTY: B</button>
+      </div>
+      <p class="keys">SELECT steps through games 1 to 4, which are the coils of rope you start with: 3 to 6. RESET starts a new game at any time. The left difficulty at A puts the shovel at the very bottom. Set it before you start.</p>
+      <p class="keys">Turn the sound up: the ping says how near the shovel is, and once you hold it, it sounds on every level you climb.</p>
     </div>
-    <p class="keys">Left and right walk, up and down climb a ladder or a rope. <kbd>Space</kbd> starts a game, and in a game it jumps: hold left or right with it to jump that way. Down at the edge of a hole climbs down the rope there, or hangs one of yours. SELECT picks game 1 to 4, which is the ropes you start with, and the left difficulty at A puts the shovel at the very bottom. Turn the sound up: the ping says how near the shovel is.</p>
   </div>
 </section>
 
