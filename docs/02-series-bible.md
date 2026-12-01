@@ -70,12 +70,12 @@ Each game ends on the thing the next one needs. The relic is on the ending scree
 |---|---|---|---|---|
 | Soundings | The hatch | In the trench floor at 6,000 fathoms | Downclimb | Built: the submarine rests on it |
 | Downclimb | The shovel | Beside the diggers' beacon at the bottom of their shaft | Undercut | Built: you carry it out of the hatch |
-| Undercut | A rope tied to a piton | Driven into the underside of the last row, where the floor gives way. You catch the rope as you fall | Piton | To build |
+| Undercut | A rope tied to a piton | Driven into the side of the hole, where the floor gives way. You catch the rope as you fall | Piton | Built: he hangs from its rope |
 | Piton | A lantern | Hanging from the end of the rail, at the hole in the roof | Rail Ghost | To build, if 26 bytes can hold it |
 | Rail Ghost | The canopy | Folded at the mine mouth | Cloudbase | Part of Rail Ghost's spec |
 | Cloudbase | A sounding lead | A weight on a line, let down through the cloud by whoever is sounding. You answer by pulling the line | Soundings | Part of Cloudbase's spec |
 
-The relics for Piton and Cloudbase are proposals. A sounding lead is the weight sailors dropped on a line to measure the depth. It closes the circle: the series starts with a sounding, and the far side was sounding too.
+The author chose the lantern and the sounding lead on 2026-12-01. A sounding lead is the weight sailors dropped on a line to measure the depth. It closes the circle: the series starts with a sounding, and the far side was sounding too.
 
 **Someone was here first.** The pick in Undercut's cavern, the piton at its floor, and the cut stones in Piton say that somebody came this way before you. The story never says who. A player who notices gets a question the series does not answer, the way it never says what is above the cloud.
 

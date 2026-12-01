@@ -21,6 +21,7 @@ K_GRUB          = 8             ; 8 facing left, 9 right
 K_ROCK          = 10
 K_PICK          = 11
 K_WORM          = 12
+K_PITON         = 13            ; the one he catches as he breaks through
 COL_BAR         = $C6           ; the stamina bar: green,
 COL_TIRED       = $46           ; and red while he is tired
 COL_FLASH       = $44           ; red, behind him for a moment when he is hit
@@ -874,6 +875,9 @@ Pose
         bne .set
 .stand
         lda #<Digger
+        bit flags
+        bpl .set
+        lda #<Hang              ; through into the Hollow: on the rope
 .set
         stx COLUBK
         rts
@@ -1058,6 +1062,10 @@ Dig
         lda flags
         ora #$80
         sta flags
+        lda digCol              ; the piton, in the side of the hole he came
+        ora #K_PITON << 4       ; down: row 0 is never the one he came from
+        ldx digRow
+        sta rowThing-1,x
         jmp End
 .done
         rts

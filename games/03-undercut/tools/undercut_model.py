@@ -54,7 +54,7 @@ START_OPEN = 3              # rows at the top that start open: the ledge he come
 END_ROW = 1003              # the first row past the dirt: digging into it breaks through
 SEED = 0x2BA7               # the LFSR's seed: a different one is a different shaft
 
-NONE, BOULDER, WOBBLE1, WOBBLE2, WOBBLE3, GEM, DIAMOND, FALLING, GRUB_L, GRUB_R, ROCK, PICK, WORM = range(13)
+NONE, BOULDER, WOBBLE1, WOBBLE2, WOBBLE3, GEM, DIAMOND, FALLING, GRUB_L, GRUB_R, ROCK, PICK, WORM, PITON = range(14)
 KIND_NAMES = ["nothing", "boulder", "wobble 1", "wobble 2", "wobble 3", "gem", "diamond", "falling", "grub", "grub",
               "rock", "pick", "worm"]
 
@@ -416,7 +416,8 @@ def dig(s, stick):
         return
     if s.abs_row(r) >= END_ROW:                         # through the last of the dirt: into the Hollow
         s.broke = True
-        end(s)
+        s.thing[r - 1] = PITON << 4 | c                 # the piton he catches, in the side of the
+        end(s)                                          # hole he came down: r is never 0
 
 
 def bite(s, cost):

@@ -80,6 +80,8 @@ RamEnd
         ALIGN 256
         include "text48.inc"    ; Text48's loops and the font
         include "font.inc"
+PickGlyph                       ; the pick in the strip, rows bottom first. Read
+        .byte $30,$30,$30,$30,$FC       ; as Text48's glyphs are, in the font's page
 
         ALIGN 256
 ; Everything the kernel reads, in one page, so (gfx),y never crosses one.
@@ -197,8 +199,6 @@ PicWorm                         ; segments, eating along a row
         .byte %11011011
         .byte %00000000
         .byte 0, 0, 0, 0, 0     ; 14
-PickGlyph                       ; the pick in the strip, rows bottom first
-        .byte $30,$30,$30,$30,$FC
 Diamond                         ; flat on top, so it is not taken for a gem
         .byte 0, 0
         .byte %00000000         ; 2
@@ -227,9 +227,36 @@ Grub
         .byte %00000000
         .byte %00000000
         .byte %00000000
-        .byte %00000000         ; 13
+Hang                            ; 0 and 1 are Grub's last two. Through into the Hollow:
+        .byte %00000000         ; 13  he hangs from the rope he caught
         .byte %00000000         ; 14
-
+        .byte %00011000         ; 2  boots together
+        .byte %00011000
+        .byte %00011000
+        .byte %00011000
+        .byte %00011000
+        .byte %00111100         ; shoulders
+        .byte %00011000         ; head
+        .byte %00100100         ; arms
+        .byte %00100100
+        .byte %00011000         ; 11 hands
+        .byte %00010000         ; the rope
+        .byte %00010000
+        .byte %00010000         ; 14
+PicPiton                        ; the piton in the side of his hole, and its rope.
+        .byte 0, 0              ; Its 14 is Shade's first byte
+        .byte %00010000         ; 2
+        .byte %00010000
+        .byte %00010000
+        .byte %00010000
+        .byte %00010000
+        .byte %00010000
+        .byte %00010000
+        .byte %00010000
+        .byte %00010000
+        .byte %00010000         ; 11
+        .byte %00011000         ; 12 the eye
+        .byte %11110000         ; 13 the spike, driven into the wall
 Shade                           ; COLUPF by body line: lighter at the top of a row
         .byte $00
         .byte $F0, $F0, $F2, $F2, $F2, $F4, $F4, $F4, $F4, $F6, $F6, $F6, $F8, $FA
@@ -238,10 +265,10 @@ ShapeLo                         ; by kind: 0 nothing, 1 boulder, 2-4 wobbling, 5
         .byte <(Blank-1), <(Boulder-1), <(Boulder-1), <(Boulder-1)      ; 6 diamond,
         .byte <(Boulder-1), <(Gem-1), <(Diamond-1), <(Boulder-1)        ; 7 falling,
         .byte <(Grub-1), <(Grub-1), <(PicRock-1), <(PicPick-1)                ; 8, 9 grub, 10 rock, 11 pick,
-        .byte <(PicWorm-1), <(Blank-1), <(Blank-1), <(Blank-1)          ; 12 worm
+        .byte <(PicWorm-1), <(PicPiton-1), <(Blank-1), <(Blank-1)       ; 12 worm, 13 piton
 ThingCol
         .byte $00, $06, $08, $0A, $0C, $46, $AE, $06    ; a ruby gem, a pale diamond. A falling boulder looks like any other
-        .byte $C8, $C8, $92, $2C, $5A, $00, $00, $00    ; a slate rock, a tan pick, a pink worm
+        .byte $C8, $C8, $92, $2C, $5A, $1C, $00, $00    ; a slate rock, a tan pick, a pink worm, a piton his colour
 
         include "tables.inc"    ; PosTab
 GfxPageEnd

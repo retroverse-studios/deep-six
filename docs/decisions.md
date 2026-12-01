@@ -888,7 +888,7 @@ The author asked for more than one way to play: each game on its own, and the si
 
 ## 57. The relics: each game ends on the thing the next one needs
 
-**Status:** The author's, 2026-12-01. He wants it in the manuals and on each game's ending screen. The table in `02-series-bible.md`, section 3, is the plan. The relics for Piton and Cloudbase are proposals for him to change.
+**Status:** The author's, 2026-12-01. He wants it in the manuals and on each game's ending screen. The table in `02-series-bible.md`, section 3, is the plan. He chose the lantern for Piton and the sounding lead for Cloudbase the same day.
 
 The author asked whether the end of each game could hand the player the thing the next game needs, with Cloudbase handing back to Soundings so the six make a circle. Each game still stands alone and can be played in any order.
 
@@ -898,7 +898,8 @@ The author asked whether the end of each game could hand the player the thing th
 4. **Bytes.** Soundings has 645 free and Downclimb 482, and both already show their relic. Undercut has 510. Piton has 26, which may not hold a lantern; if it does not, Piton's relic is in the manual only until Piton is reworked. Rail Ghost and Cloudbase are not built, so their specs take the relic from the start.
 5. **Printed relics.** The author plans to offer each relic as a 3D-print file to download from the game's page, and to print them for anyone at cost and postage. The pick is a seventh, outside the chain. Nothing is modelled yet. Open: the licence for the files. CC BY-NC 4.0, the licence for the text, would fit.
 6. **The book.** Added later the same day: the author plans a book on the series, and lore, backstories and myths go there. The manuals hint and the book can tell. The series bible says so under the relics.
-7. **Done now.** The series bible has the chain. Undercut's story ends on the piton and rope and leaves the pick a mystery. No cartridge has changed yet.
+7. **Done now.** The series bible has the chain. Undercut's story ends on the piton and rope and leaves the pick a mystery.
+8. **Undercut's relic, built the same day.** When he breaks through, a piton appears in the side of the hole he came down, with its rope running to him, and he hangs from it: a new pose with his arms up and a rope above his hands. The piton is a thing of kind 13 in the row above him, so the model sets it too and gate 8 compares it. That row is always open and holds nothing, because it is the last row of dirt and he came down through it. All the gates pass, and gate 8's careful digger breaks through twice with the piton in place. Gate 6's g-through was approved again after a look, and the manual's picture and text match it. 36 bytes: ROM 474 free of 4,064. The pick's glyph for the strip moved to the font's page to make room in the kernel's.
 
 ## Open
 

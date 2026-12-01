@@ -9,7 +9,7 @@ series THE DEEP SIX.*
 <!-- DRAFT. Built on the series bible, as Downclimb's was. The story is the
 author's to rewrite. The pick in the cavern and the piton at the floor
 are new to the story: who left them is left open on purpose (decision 57).
-The breakthrough picture does not show the piton yet. -->
+-->
 
 <img src="art/box-front.png" width="400" alt="The box: UNDERCUT in tall letters over a painting of a digger in yellow, seen from behind, standing with his shovel in a red-lit cave as a shaft of light falls ahead of him">
 
@@ -43,8 +43,8 @@ A long way down, in a cavern, there is a pick. Its head is worn smooth
 and its handle has gone as dark as the rock. Nobody you have ever heard
 of has been this deep. Somebody has.
 
-A thousand rows below the ledge, the floor gives way. Just under it,
-driven into the rock, there is an iron spike with a rope tied to it, as
+A thousand rows below the ledge, the floor gives way. At the edge of the
+hole, driven into the rock, there is an iron spike with a rope tied to it, as
 if whoever left the pick knew someone would come through here and fall.
 
 You catch the rope.
@@ -242,11 +242,13 @@ The map at the back of this booklet shows where it is.
 
 ## THE BOTTOM, THE SCORE AND THE MARK
 
-<img src="manual/pictures/through.png" width="400" alt="The digger standing in the black open space below the last row of dirt, with 1250T4 in the strip">
+<img src="manual/pictures/through.png" width="400" alt="The digger hanging from a rope in the black open space below the last row of dirt, the piton driven into the side of his hole above him, with 1250T4 in the strip">
 
 The dirt ends a thousand rows below the ledge. Dig through the last
-row, the floor gives way, and you fall into the Hollow. The game is
-over, and you have won it.
+row, the floor gives way, and you fall into the Hollow. Somebody drove a
+piton into the side of your hole, just above the drop, and you catch its
+rope. The game is over, and you have won it. The piton and the rope go
+with you into PITON.
 
 Your score goes up by one for every row deeper than you have been
 before, so it starts as your depth. Taking things adds more:

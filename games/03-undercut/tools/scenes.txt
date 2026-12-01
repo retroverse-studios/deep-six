@@ -888,7 +888,7 @@ POKE {dirtA+6} $FF
 POKE {dirtB+6} $FF
 POKE {dirtC+6} $3F
 POKE {dirtD+6} $FF
-POKE {rowThing+6} $00
+POKE {rowThing+6} $D8
 POKE {dirtA+7} $00
 POKE {dirtB+7} $00
 POKE {dirtC+7} $00

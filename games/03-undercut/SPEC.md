@@ -22,7 +22,7 @@ The claim to earn: falling-rock digging in a scrolling world that remembers ever
 
 Dig down 1,000 rows and break through. The view creeps upward all the time. If the top of the screen reaches you, the roof has come down.
 
-The dirt ends at row 1,000. Below it there is nothing, and the rows that scroll into view are black. Dig through the last row and the digger falls into the Hollow. That is the ending, and the one place in the game where he falls.
+The dirt ends at row 1,000. Below it there is nothing, and the rows that scroll into view are black. Dig through the last row and the digger falls into the Hollow. That is the ending, and the one place in the game where he falls. He catches a rope: a piton, kind 13, is driven into the side of the hole he came down, and he hangs from its rope until the next game. The piton is the relic that hands over to Piton (decision 57).
 
 ### Controls
 
