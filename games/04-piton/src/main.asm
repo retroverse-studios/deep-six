@@ -87,10 +87,8 @@ ropeBotX        ds 1
 ropeBotP        ds 1
 ballX           ds 1
 ballSize        ds 1
-ropeDy          ds 1
 ropeLeft        ds 1
 ropeWhole       ds 1
-ropeHalf        ds 1
 ropeOffLo       ds 1
 ropeOffHi       ds 1
         ELSE
@@ -100,12 +98,10 @@ ropeBotX        = T48Ptr+2
 ropeBotP        = T48Ptr+3
 ballX           = T48Ptr+4
 ballSize        = T48Ptr+5
-ropeDy          = T48Ptr+6
-ropeLeft        = T48Ptr+7
-ropeWhole       = T48Ptr+8
-ropeHalf        = T48Ptr+9
-ropeOffLo       = T48Ptr+10
-ropeOffHi       = T48Ptr+11
+ropeLeft        = T48Ptr+6
+ropeWhole       = T48Ptr+7
+ropeOffLo       = T48Ptr+8
+ropeOffHi       = T48Ptr+9
         ENDIF
 ; math.inc
 mulLo           ds 1
@@ -193,9 +189,24 @@ RamEnd
 ; $F000, each topped up with routines that have no page rule of their own.
 ; The rest of the code follows them with no gaps.
         include "kernel.inc"    ; $F000: line 40, the roof and the cave
+
+; PosMB: PosObject for a missile or the ball, which the TIA draws one pixel
+; left of where the same strobe puts a player.
+        SUBROUTINE
+PosMB
+        clc
+        adc #MB_ADJ
+        cmp #160
+        bcc PosObject
+        sbc #160
+PosMBEnd                        ; fall into PosObject
         include "pos.inc"
+        IF PosObject != PosMBEnd
+            ECHO "PosMB must fall into PosObject"
+            ERR
+        ENDIF
         IFNCONST ROPETEST
-        include "fill0.inc"     ; the physics' smallest helpers fill the gaps
+        include "fill0.inc"     ; the smallest helpers fill the gaps
         ENDIF
         PAGE_FITS $F100
 
@@ -400,8 +411,7 @@ FrameSetup
         sta ropeBotX
         cmp #160
         bcs .off                ; hands past a side: no climber, no rope
-        sec                     ; the climber: hands at its column 3
-        sbc #CLIMBER_HANDS
+        sbc #CLIMBER_HANDS-1    ; the climber: hands at its column 3. C is clear
         bcs .cx
         adc #160
 .cx
@@ -439,20 +449,20 @@ FrameSetup
 
         SUBROUTINE
 PlaceObjects
-        lda climbX              ; place the five objects: five lines
-        ldx #0
+        lda climbX              ; place the five objects: five lines. PosObject
+        ldx #0                  ; and PosMB keep X
         jsr PosObject
         lda creatX
-        ldx #1
+        inx
         jsr PosObject
         lda m0x
-        ldx #2
+        inx
         jsr PosMB
         lda m1x
-        ldx #3
+        inx
         jsr PosMB
         lda ballX
-        ldx #4
+        inx
         jsr PosMB
         sta WSYNC
         sta HMOVE               ; 3
@@ -493,18 +503,6 @@ PlaceObjects
         rts
 
 ; ---------------------------------------------------------------------
-; PosMB: PosObject for a missile or the ball, which the TIA draws one pixel
-; left of where the same strobe puts a player.
-        SUBROUTINE
-PosMB
-        clc
-        adc #MB_ADJ
-        cmp #160
-        bcc .ok
-        sbc #160
-.ok
-        jmp PosObject
-
 ; NewScene: the climber's start, with room $01 to be built next frame; or,
 ; for M1's test, the fixed roof and floor and the test pattern's start.
         SUBROUTINE
@@ -533,7 +531,6 @@ NewScene
         sta entry
         lda #254
         sta roomIndex
-        jsr StartClimber        ; standing on the left ledge, facing right,
         lda #40                 ; a 40-pair rope
         sta ropeL
         lda #LIVES
@@ -555,7 +552,7 @@ NewScene
         eor #$FF                ; 255 - d
 .right
         sta echoIndex
-        rts
+        jmp StartClimber        ; standing on the left ledge, facing right
         ELSE
         lda #40
         sta creatP
@@ -647,8 +644,8 @@ SetPointers
         beq .noFlight           ; the rope is held
         lda pxHi
         sta m0x
-        lda pyHi
-        jmp .m0
+        lda pyHi                ; a piton in flight is never above pair 0
+        bpl .m0
 .noFlight
         ldx pMode
         cpx #ROPE
@@ -660,11 +657,10 @@ SetPointers
         sta m0x
         lda ancY
 .m0
-        cmp #89                 ; a pair on the screen: Y = 88 - pair
-        bcs .noPiton
+        cmp #89                 ; a pair on the screen: Y = 88 - pair. C is
+        bcs .noPiton            ; clear
         eor #$FF
-        sec
-        adc #88
+        adc #89
         sta m0y
         rts
 .noPiton
@@ -673,14 +669,11 @@ SetPointers
         rts
         ENDIF
 .one                            ; A = pair of the top row, Y = the low byte of the
-        eor #$FF                ; sprite's top row, X = 0 climber, 4 creature
-        sec
+        sta mask0,x             ; sprite's top row, X = 0 climber, 4 creature.
+        eor #$FF                ; mask = MaskTab + 98 - yTop = MaskStart + pair:
+        sec                     ; always in the page, which MaskStart starts
         adc #88                 ; yTop = 88 - pair
         sta mulTmp
-        lda #<(MaskTab+98)      ; mask = MaskTab + 98 - yTop: always in the page
-        sec
-        sbc mulTmp
-        sta mask0,x
         lda #>MaskStart
         sta mask0+1,x
         tya                     ; gfx = top row - yTop
@@ -693,25 +686,6 @@ SetPointers
         rts
 
         IFNCONST ROPETEST
-; StepPose: Y = the climber's top row: ClimberStride's while walking on the
-; second half of every 8 pixels, a two-pose walk from x and no RAM.
-        SUBROUTINE
-StepPose
-        ldy #<(Climber+9)
-        lda pMode               ; standing, free or tied on
-        beq .ground
-        cmp #TIED
-        bne .rts
-.ground
-        lda vxHi                ; and walking this frame
-        beq .rts
-        lda cxHi
-        and #4
-        beq .rts
-        ldy #<(ClimberStride+9)
-.rts
-        rts
-
 ; Creature: player 1. A = its top pair, Y = its sprite's top row: the rail
 ; end in the echo's room, a relic not yet collected, a bat, or nothing
 ; (pair 89). Sets creatX.
@@ -749,9 +723,8 @@ Creature
         SUBROUTINE
 Strip
         ldx #0
-        lda gState
-        cmp #OVER
-        bne .play
+        bit gState              ; OVER is the only state with bit 7
+        bpl .play
         lda mark
         ldy #12
         bne Pips                ; the mark is never 0 here
@@ -811,6 +784,10 @@ SceneInit                       ; roofPF0[4] roofPF1[4] roofPF2[4], floor PF0-2,
         IFNCONST ROPETEST
         include "physics.inc"
         include "rand.inc"
+        IF NextRoom != ChangeRoom + 2
+            ECHO "ChangeRoom must fall into NextRoom"
+            ERR
+        ENDIF
         ENDIF
         include "tables.inc"    ; made from the model: constants and tables, last,
                                 ; so that changing them moves no code

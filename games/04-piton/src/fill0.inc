@@ -1,5 +1,5 @@
-; fill0.inc: physics helpers with no page rule, in the space the kernel's
-; first page leaves. main.asm checks that they fit.
+; fill0.inc: helpers with no page rule, in the space the kernel's first
+; page leaves. main.asm checks that they fit.
 
 ; Add16: the 16 bits at X += Y:A.
 Add16
@@ -22,32 +22,21 @@ Neg16
         sta 1,x
         rts
 
-; NegAY: Y:A = -Y:A.
-NegAY
-        eor #$FF
-        clc
-        adc #1
-        pha
-        tya
-        eor #$FF
-        adc #0
-        tay
-        pla
+; StepPose: Y = the climber's top row: ClimberStride's while walking on the
+; second half of every 8 pixels, a two-pose walk from x and no RAM.
+        SUBROUTINE
+StepPose
+        ldy #<(Climber+9)
+        lda pMode               ; standing, free or tied on
+        beq .ground
+        cmp #TIED
+        bne .rts
+.ground
+        lda vxHi                ; and walking this frame
+        beq .rts
+        lda cxHi
+        and #4
+        beq .rts
+        ldy #<(ClimberStride+9)
+.rts
         rts
-
-; WrapAdd: out of the left side, in at the right; the room to the left is
-; built next frame. WrapSub: out of the right.
-WrapAdd
-        ldx #$FF
-        lda #WIDTH_HI
-        bne Wrap
-WrapSub
-        ldx #1
-        lda #256-WIDTH_HI
-Wrap
-        clc
-        adc cxHi
-        sta cxHi
-        stx roomChange
-        rts
-

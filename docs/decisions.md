@@ -920,6 +920,15 @@ The author asked whether the end of each game could hand the player the thing th
 3. **Not changed.** The player script and the buttons' ids are the same, so the emulator, RESET, SELECT and the difficulty switch work as before. There is no sound button: the Deep Six player has no mute, and adding one means rebuilding it.
 4. **Checked.** Two of the panels were drawn at desktop and phone widths. The pages have not been played in a browser since the change.
 
+## 60. One title for the family, and room in Piton for it
+
+**Status:** The author's, 2026-12-01. He wants all six title screens in one style "so it feels like a family", and asked for a pass to free memory in Piton first.
+
+1. **The style: rainbow stripes.** Of four mock-ups on Soundings' title (white lines, rainbow stripes, a black name on a rainbow band, rainbow letters), he chose rainbow stripes above and below the game's name, where the score strip sits. The colours come from the line number, so no table is needed: about 25 bytes, and about 30 more for the name in narrow letters, as Soundings already has. The other two rainbow styles need their own copy of the text routine, about 100 bytes, because it has no time on a line to change colour. The stripes are a nod to Activision's rainbow, the kind of homage the series allows.
+2. **Why it matters.** It is one more thing that ties the six together, beside the figure, the ping and the relics. The goal stays: six plain 4K games, each built on falling or going down, paying homage to the likes of River Raid, Pitfall! and H.E.R.O. without copying them.
+3. **Piton's room.** Piton had 26 bytes free. A pass that changes nothing a player can see, hear or do freed 151: it now has 177. Gate 8 passes, gate 6's pictures are unchanged without approving them again, and the new ROM was also run beside the old one frame by frame on gate 8's players, with every RAM byte and every TIA write compared: identical but for scratch bytes that are rewritten before use and one value on a line that is never shown. Overscan's least headroom went from 3.0 lines to 2.9. `games/04-piton/LEDGER.md` lists the savings.
+4. **Next:** the title in all four built games, then Piton's lantern. Rail Ghost and Cloudbase take the title from their specs.
+
 ## Open
 
 1. **Licence.** Settled by decision 31: MIT for code, CC BY-NC 4.0 for text.

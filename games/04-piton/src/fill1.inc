@@ -1,27 +1,27 @@
-; fill1.inc: physics helpers with no page rule, in the space the kernel's
-; second page leaves. main.asm checks that they fit.
+; fill1.inc: helpers with no page rule, in the space the kernel's second
+; page leaves. main.asm checks that they fit.
 
-; Walk: left or right one pixel, facing and vx saying which.
-        SUBROUTINE
-Walk
-        lda #0
-        sta vxLo
-        sta vxHi
-        lda stick
-        and #STICK_L
-        beq .notL
-        dec cxHi
-        lda #$FF
-        bne .set
-.notL
-        bit stick
-        bpl .rts
-        inc cxHi
-        lda #1
-.set
-        sta facing
-        sta vxHi
-.rts
+; WrapIf: A = x. Past a side, out of it and in at the other, the way
+; vx goes; the room there is built next frame. WrapN: the same, out of the
+; left if N is set and out of the right if not.
+WrapIf
+        cmp #160
+        bcc WrapRts
+        bit vxHi
+WrapN
+        bpl .sub
+        ldx #$FF                ; out of the left, in at the right
+        lda #WIDTH_HI
+        bne .wrap
+.sub
+        ldx #1                  ; out of the right
+        lda #256-WIDTH_HI
+.wrap
+        clc
+        adc cxHi
+        sta cxHi
+        stx roomChange
+WrapRts
         rts
 
 ; ClampL: A into L_MIN to L_MAX.
@@ -37,3 +37,5 @@ ClampL
 .b
         rts
 
+; Bits: bit n's mask. For PFLook and RelicHere.
+Bits    .byte $01, $02, $04, $08, $10, $20, $40, $80

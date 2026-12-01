@@ -83,3 +83,7 @@ GfxPageEnd
             ECHO "gfx.inc does not fit its page"
             ERR
         ENDIF
+        IF (MaskStart & $FF) != 0
+            ECHO "MaskStart must start its page: SetPointers takes the pair as the mask's low byte"
+            ERR
+        ENDIF

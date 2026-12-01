@@ -22,7 +22,7 @@
 ; does. A shift right by 7 is a shift left by 1 with the low byte dropped.
 ;
 ; Stack: 8 bytes at the deepest: Physics, WFromVx, SMul, Mul8. ToRope and
-; the modes are reached by jmp, and the modes by a jump table.
+; the modes are reached by jmp and branches.
 
 PLAY            = 0             ; gState
 WAIT            = 1
@@ -43,6 +43,33 @@ STICK_U         = $10
             ECHO "Walk assumes WALK is one pixel"
             ERR
         ENDIF
+
+; Fail: the run is over and the echo not reached. The life-lost buzz, twice,
+; which also keeps fire from starting the next run for half a second.
+; End: A = 1 if the echo was reached. The mark: that, and one each for two
+; minutes or more left, six relics or more, and no life lost. At least 1.
+        SUBROUTINE
+Fail
+        lda #SND_DIE
+        jsr Snd2
+        lda #0
+End
+        ldx secHi
+        cpx #2
+        adc #0
+        ldx relics
+        cpx #$06
+        adc #0
+        ldx lives
+        cpx #LIVES
+        adc #0
+        bne .some
+        lda #1
+.some
+        sta mark
+        lda #OVER
+        sta gState
+        rts
 
         SUBROUTINE
 Physics
@@ -69,9 +96,7 @@ Physics
         cmp #RESPAWN
         bcc .rts
         lda lives
-        bne .again
-        jmp Fail                ; out of lives
-.again
+        beq Fail                ; out of lives
         jmp StartClimber        ; stand again on the ledge you came in by
 .rts
         rts
@@ -82,41 +107,32 @@ Physics
         bne .fly
         jmp .throw
 .fly
-        sec                     ; px += dx * HOOK, py -= HOOK
-        sbc #2
-        sta t0
+        sta t0                  ; px += dx * HOOK, py -= HOOK. A = dx + 2
         asl
-        clc
-        adc t0                  ; 3 dx
+        adc t0                  ; 3 dx + 6. C is clear: A was 1 to 3
         IF HOOK_HI != 3
             ECHO "the piton's step assumes HOOK is 3"
             ERR
         ENDIF
-        clc
-        adc pxHi
+        adc pxHi                ; px is under 160: C stays clear
+        sbc #5                  ; less 6, with C clear
         sta pxHi
         lda pyHi
         sec
         sbc #HOOK_HI
         sta pyHi
         bmi .gone               ; out of the top
-        ldx pxHi
-        cpx #160
-        bcs .gone               ; off the side
         lda pxHi
+        cmp #160
+        bcs .gone               ; off the side
         ldy pyHi
         jsr RopeTo
         cmp #L_MAX+1
         bcs .gone               ; out of rope
-        lda pyHi
-        cmp #16
-        bcs .throw              ; not in the roof yet
-        lsr
-        lsr
-        tay                     ; the roof row
         ldx pxHi
+        lda pyHi
         jsr RoofTest
-        beq .throw
+        beq .throw              ; not in rock, or not in the roof yet
         tya                     ; Y = PF byte * 4 + row: rows 2 and 3 are rotten
         and #3
         cmp #2
@@ -138,15 +154,15 @@ Physics
         lda pMode               ; it holds
         cmp #ROPE
         beq .gone
-        lda pxHi                ; attach(x, (y | 3) + 1)
-        sta ancX
+        ldx pxHi                ; attach(x, (y | 3) + 1)
+        stx ancX
         lda pyHi
         ora #3
         clc
         adc #1
         sta ancY
         tay
-        lda ancX
+        txa
         jsr RopeTo
         jsr ClampL
         sta ropeL
@@ -196,15 +212,160 @@ Physics
 
 ; ---- the modes -------------------------------------------------------
 .modes
-        ldx pMode
-        lda ModeHi,x
-        pha
-        lda ModeLo,x
-        pha
+        lda pMode
+        beq GroundMode
+        cmp #ROPE
+        bcc AirMode
+        bne TiedMode
+        jmp RopeMode
+
+; ---- walking ---------------------------------------------------------
+        SUBROUTINE
+GroundMode
+        jsr Walk
+        lda cxHi                ; across a side: 160 or -1
+        jsr WrapIf
+        ldx cxHi
+        jsr FloorAt
+        bne TiedRts
+        lda #AIR                ; walked off the floor: fall
+        sta pMode
+        jmp ZeroV
+
+; ---- standing, tied on -------------------------------------------------
+        SUBROUTINE
+TiedMode
+        bit press
+        bpl .hold
+        lda #GROUND             ; fire lets go of the rope
+        sta pMode
+TiedRts
+        rts
+.hold
+        lda cxHi
+        sta t2                  ; where you were
+        jsr Walk
+        lda cxHi
+        cmp #160
+        bcs .back               ; the side holds you back
+        lda ancX
+        ldy ancY
+        jsr RopeTo
+        cmp #L_MAX+1
+        bcs .back               ; out of rope: it holds you back
+        jsr ClampL              ; walking pays the rope out, or takes it in
+        sta ropeL
+        bcc .floor              ; ClampL leaves C clear: A was at most L_MAX
+.back
+        lda t2
+        sta cxHi
+        lda #0
+        sta vxHi
+.floor
+        ldx cxHi
+        jsr FloorAt
+        beq .swing              ; walked off the ledge: swing
+        lda stick
+        and #STICK_U
+        beq .rts
+        lda tick
+        lsr
+        bcs .rts
+        lda ropeL
+        cmp #L_MIN+1
+        bcc .rts
+        dec ropeL               ; climbing lifts you off the floor
+.swing
+        jmp ToRope
+.rts
         rts
 
-ModeLo  .byte <(GroundMode-1), <(AirMode-1), <(RopeMode-1), <(TiedMode-1)
-ModeHi  .byte >(GroundMode-1), >(AirMode-1), >(RopeMode-1), >(TiedMode-1)
+; ---- in the air ------------------------------------------------------
+        SUBROUTINE
+AirMode
+        lda #G_LO               ; vy += G
+        ldy #0
+        ldx #vyLo
+        jsr Add16
+        lda vxLo                ; x += vx, across a side
+        ldy vxHi
+        ldx #cxLo
+        jsr Add16
+        jsr WrapIf
+        lda vyLo                ; y += vy
+        ldy vyHi
+        ldx #cyLo
+        jsr Add16
+        lda vyHi                ; going up: the hands in rock, or out of the
+        bpl .feet               ; top: stopped under that row
+        ldx cxHi
+        lda cyHi
+        bmi .bump
+        jsr RoofTest
+        beq .feet
+.bump
+        lda cyHi
+        ora #3
+        clc
+        adc #1                  ; out of the top, $FF: 0
+        sta cyHi
+        lda #0
+        sta cyLo
+        sta vyLo
+        sta vyHi
+        rts
+.feet
+        lda cyHi
+        clc
+        adc #HEIGHT
+        sta t2                  ; feet
+        lda vyHi                ; landing needs vy > 0
+        bmi .pit
+        ora vyLo
+        beq .pit
+        lda t2
+        cmp #FLOOR_TOP
+        bcc .pit
+        clc                     ; and feet - (vy >> 8) - 1 < FLOOR_TOP
+        sbc vyHi
+        cmp #FLOOR_TOP
+        bcs .pit
+        ldx cxHi
+        jsr FloorAt
+        beq .pit
+        lda #SND_LAND           ; any landing on floor is safe (decision 28)
+        jsr Snd
+        lda #GROUND
+        sta pMode
+        jmp Stand
+.pit
+        lda t2
+        cmp #PIT_DEPTH
+        bcc SndRts
+                                ; fall into Die
+
+; Die: a life lost.
+        SUBROUTINE
+Die
+        lda #DEAD
+        cmp pMode
+        beq SndRts              ; once
+        sta pMode
+        dec lives
+        lda #SND_DIE
+; Snd: channel 0 plays A, whose low four bits are the tone and low five the
+; pitch. Snd2: twice over. Leaves A, takes X.
+Snd2
+        ldx #31
+        .byte $2C               ; bit abs: steps over Snd's ldx. It reads SWCHB
+Snd
+        ldx #15
+        sta AUDC0
+        sta AUDF0
+        stx snd0
+SndRts
+        rts
+
 
 ; ---- on the rope -----------------------------------------------------
         SUBROUTINE
@@ -236,10 +397,7 @@ RopeMode
         bcc .inside
         jsr Release
         lda angHi               ; left of the anchor: out of the left
-        bpl .right
-        jmp WrapAdd
-.right
-        jmp WrapSub
+        jmp WrapN
 .inside
         bit press
         bmi .letGo              ; fire lets go
@@ -255,9 +413,8 @@ RopeMode
         jmp AirMode
 .hold
         ldx #wLo
-        lda stick
-        and #STICK_L
-        beq .noL
+        bit stick               ; V: left
+        bvc .noL
         lda #256-PUMP           ; w -= PUMP
         ldy #$FF
         jsr Add16
@@ -278,7 +435,6 @@ RopeMode
         cmp #L_MIN+1
         bcc .tryD
         dec ropeL               ; L -= 1, w += asr(w, 4)
-        ldx #4
         jsr AsrW
         jmp .reel
 .tryD
@@ -289,7 +445,6 @@ RopeMode
         cmp #L_MAX
         bcs .gravity
         inc ropeL               ; L += 1, w -= asr(w, 4)
-        ldx #4
         jsr AsrW
         jsr NegAY
 .reel
@@ -316,9 +471,8 @@ RopeMode
         lda wLo                 ; angle += w
         ldy wHi
         ldx #angLo
-        jsr Add16
-        ldx #angLo              ; past the limit: back, at half speed
-        lda #ANGLE_MAX
+        jsr Add16               ; keeps X
+        lda #ANGLE_MAX          ; past the limit: back, at half speed
         jsr Clamp16
         bcc .aOk
         lda wHi                 ; w = -asr(w, 1)
@@ -341,157 +495,6 @@ RopeMode
         sta pMode
         jmp Stand
 .side
-        rts
-
-; ---- standing, tied on -------------------------------------------------
-        SUBROUTINE
-TiedMode
-        bit press
-        bpl .hold
-        lda #GROUND             ; fire lets go of the rope
-        sta pMode
-        rts
-.hold
-        lda cxHi
-        sta t2                  ; where you were
-        jsr Walk
-        lda cxHi
-        cmp #160
-        bcs .back               ; the side holds you back
-        lda ancX
-        ldy ancY
-        jsr RopeTo
-        cmp #L_MAX+1
-        bcs .back               ; out of rope: it holds you back
-        jsr ClampL              ; walking pays the rope out, or takes it in
-        sta ropeL
-        jmp .floor
-.back
-        lda t2
-        sta cxHi
-        lda #0
-        sta vxHi
-.floor
-        ldx cxHi
-        jsr FloorAt
-        beq .swing              ; walked off the ledge: swing
-        lda stick
-        and #STICK_U
-        beq .rts
-        lda tick
-        lsr
-        bcs .rts
-        lda ropeL
-        cmp #L_MIN+1
-        bcc .rts
-        dec ropeL               ; climbing lifts you off the floor
-.swing
-        jmp ToRope
-.rts
-        rts
-
-; ---- walking ---------------------------------------------------------
-        SUBROUTINE
-GroundMode
-        jsr Walk
-        lda cxHi                ; across a side: 160 or -1
-        cmp #160
-        bcc .inside
-        bne .add
-        jsr WrapSub
-        jmp .inside
-.add
-        jsr WrapAdd
-.inside
-        ldx cxHi
-        jsr FloorAt
-        bne .rts
-        lda #AIR                ; walked off the floor: fall
-        sta pMode
-        jmp ZeroV
-.rts
-        rts
-
-; ---- in the air ------------------------------------------------------
-        SUBROUTINE
-AirMode
-        lda #G_LO               ; vy += G
-        ldy #0
-        ldx #vyLo
-        jsr Add16
-        lda vxLo                ; x += vx, across a side
-        ldy vxHi
-        ldx #cxLo
-        jsr Add16
-        cmp #160
-        bcc .xOk
-        bit vxHi
-        bmi .xAdd
-        jsr WrapSub
-        jmp .xOk
-.xAdd
-        jsr WrapAdd
-.xOk
-        lda vyLo                ; y += vy
-        ldy vyHi
-        ldx #cyLo
-        jsr Add16
-        lda vyHi                ; going up: the hands in rock, or out of the
-        bpl .feet               ; top: stopped under that row
-        lda cyHi
-        bmi .bump
-        cmp #16
-        bcs .feet
-        lsr
-        lsr
-        tay
-        ldx cxHi
-        jsr RoofTest
-        beq .feet
-.bump
-        lda cyHi
-        ora #3
-        clc
-        adc #1                  ; out of the top, $FF: 0
-        sta cyHi
-        lda #0
-        sta cyLo
-        sta vyLo
-        sta vyHi
-        rts
-.feet
-        lda cyHi
-        clc
-        adc #HEIGHT
-        sta t2                  ; feet
-        lda vyHi                ; landing needs vy > 0
-        bmi .pit
-        ora vyLo
-        beq .pit
-        lda t2
-        cmp #FLOOR_TOP
-        bcc .pit
-        lda vyHi                ; and feet - (vy >> 8) - 1 < FLOOR_TOP
-        eor #$FF
-        clc
-        adc t2
-        cmp #FLOOR_TOP
-        bcs .pit
-        ldx cxHi
-        jsr FloorAt
-        beq .pit
-        lda #SND_LAND           ; any landing on floor is safe (decision 28)
-        jsr Snd
-        lda #GROUND
-        sta pMode
-        jmp Stand
-.pit
-        lda t2
-        cmp #PIT_DEPTH
-        bcc .rts
-.die
-        jmp Die
-.rts
         rts
 
 ; ---------------------------------------------------------------------
@@ -555,12 +558,12 @@ ToRope
         lda #32
         bne .atan
 .div
-        sta t0
+        tay
         lsr
         lsr
         lsr
         sta divHi
-        lda t0
+        tya
         asl
         asl
         asl
@@ -601,23 +604,21 @@ PlaceOnRope
         asl mulLo
         rol mulHi               ; 2 L |sin|
         bit angHi
-        bmi .left
+        bpl .right
+        lda #0                  ; left of the anchor: minus that
+        sec
+        sbc mulLo
+        sta mulLo
+        lda #0
+        sbc mulHi
+        sta mulHi
+.right
         lda mulLo
         sta cxLo
         lda mulHi
         clc
         adc ancX
         sta cxHi
-        jmp .y
-.left
-        lda #0
-        sec
-        sbc mulLo
-        sta cxLo
-        lda ancX
-        sbc mulHi
-        sta cxHi
-.y
         lda #64                 ; cos = SinTab[(64 - |u|) / 2]
         sec
         sbc t3
@@ -634,6 +635,18 @@ PlaceOnRope
         clc
         adc ancY
         sta cyHi
+        rts
+
+; CosMag: A = 127 cos, and the table index in Y. See AbsU, in fill2.inc.
+        SUBROUTINE
+CosMag
+        jsr AbsU
+        eor #$FF
+        sec
+        adc #64                 ; 64 - |u|
+        lsr
+        tay
+        lda SinTab,y
         rts
 
 ; Release: let go. On sizes: m = 3 L (|w| >> 3) >> 8, the arc speed in
@@ -695,9 +708,21 @@ Release
         lda mulLo
         ldy mulHi
         bit t2
-        bpl .rts
-        jmp NegAY
-.rts
+        bpl NegRts
+                                ; fall into NegAY
+
+; NegAY: Y:A = -Y:A.
+NegAY
+        eor #$FF
+        clc
+        adc #1
+        pha
+        tya
+        eor #$FF
+        adc #0
+        tay
+        pla
+NegRts
         rts
 
 ; WFromVx: sideways speed as angular speed, 41 / L. On sizes:
@@ -749,22 +774,21 @@ WFromVx
 .rts
         rts
 
-; AsrW: Y:A = asr(w, X).
+; AsrW: Y:A = asr(w, 4).
         SUBROUTINE
 AsrW
         lda wLo
         sta t0
         lda wHi
-        sta t1
+        ldx #4
 .s
-        lda t1
         cmp #$80
-        ror t1
+        ror
         ror t0
         dex
         bne .s
+        tay
         lda t0
-        ldy t1
         rts
 
 ; Clamp16: the signed 16 bits at X held to -A.0 to +A.0, A 1 to 127. C set
@@ -874,8 +898,6 @@ PFLook
         lda Bits,x
         rts
 
-Bits    .byte $01, $02, $04, $08, $10, $20, $40, $80
-
 ; FloorAt: X = pixel -> A nonzero, Z clear, if there is floor there.
         SUBROUTINE
 FloorAt
@@ -885,14 +907,19 @@ FloorAt
         and floorPF0,y
         rts
 .no
+FloorNo
         lda #0
         rts
 
-; RoofTest: X = pixel, Y = roof row -> Z clear if rock. Y = the byte's
-; index from roofPF0, t1 = the mask.
+; RoofTest: X = pixel, A = pair, 0 to 127 -> Z clear if rock. Y = the
+; byte's index from roofPF0, t1 = the mask, when the pair is in the roof.
         SUBROUTINE
 RoofTest
-        sty t0
+        cmp #16
+        bcs FloorNo             ; under the roof: Z set
+        lsr
+        lsr
+        sta t0                  ; the roof row
         jsr PFLook
         sta t1
         tya
@@ -1028,49 +1055,6 @@ RoofStep
 ; The run: the room change, the clock, deaths, what the climber touches,
 ; and the end with its mark. As the model's apply_change, step, die and end.
 
-; ApplyChange: a side was crossed last frame: the next or last room, built.
-        SUBROUTINE
-ApplyChange
-        lda roomChange
-        sta entry
-        bmi .left
-        jsr NextRoom
-        ldx roomIndex
-        inx
-        cpx #255
-        bne .index
-        ldx #0
-        beq .index
-.left
-        jsr PrevRoom
-        ldx roomIndex
-        dex
-        cpx #$FF
-        bne .index
-        ldx #254
-.index
-        stx roomIndex
-        lda echoIndex           ; the ping. The byte's sign is the side the echo
-        sec                     ; lies on by the shorter way round. Turned over
-        sbc roomIndex           ; if you came in going left, its bit 7 is clear
-        ldy #PING               ; when you are heading for the echo
-        sty AUDC1               ; PING is the tone and the count in one
-        eor entry
-        bpl .toward
-        eor #$FF
-        ldy #PING/2             ; heading away: one note and no answer
-.toward
-        sty snd1
-        lsr                     ; the higher, the nearer
-        lsr
-        sta AUDF1
-        lda #0
-        sta roomChange
-        sta pDir                ; a piton in flight is lost
-        lda #$FF
-        sta m1y                 ; and a falling rock
-        jmp BuildRoom
-
 ; Clock: a frame off the clock. C set if it has run out, and the run is over.
         SUBROUTINE
 Clock
@@ -1081,8 +1065,7 @@ Clock
         lda #0
         sta frameCnt
         sed
-        lda secLo
-        sec
+        lda secLo               ; C is set: frameCnt was 60
         sbc #1
         bcs .same
         dec secHi               ; minutes are one digit: binary is BCD
@@ -1091,35 +1074,11 @@ Clock
         sta secLo
         cld
         ora secHi
-        bne .running
+        clc
+        bne .rts                ; C clear: still running
         jsr Fail                ; out of time
         sec
-        rts
-.running
-        clc
 .rts
-        rts
-
-; Die: a life lost.
-        SUBROUTINE
-Die
-        lda #DEAD
-        cmp pMode
-        beq SndRts              ; once
-        sta pMode
-        dec lives
-        lda #SND_DIE
-; Snd: channel 0 plays A, whose low four bits are the tone and low five the
-; pitch. Snd2: twice over. Leaves A, takes X.
-Snd2
-        ldx #31
-        .byte $2C               ; bit abs: steps over Snd's ldx. It reads SWCHB
-Snd
-        ldx #15
-        sta AUDC0
-        sta AUDF0
-        stx snd0
-SndRts
         rts
 
 ; Rock: missile 1, a rock falling a pair a frame, kept as the kernel wants
@@ -1172,33 +1131,6 @@ BatX
         adc #16
         rts
 
-; Fail: the run is over and the echo not reached. The life-lost buzz, twice,
-; which also keeps fire from starting the next run for half a second.
-; End: A = 1 if the echo was reached. The mark: that, and one each for two
-; minutes or more left, six relics or more, and no life lost. At least 1.
-        SUBROUTINE
-Fail
-        lda #SND_DIE
-        jsr Snd2
-        lda #0
-End
-        ldx secHi
-        cpx #2
-        adc #0
-        ldx relics
-        cpx #$06
-        adc #0
-        ldx lives
-        cpx #LIVES
-        adc #0
-        bne .some
-        lda #1
-.some
-        sta mark
-        lda #OVER
-        sta gState
-        rts
-
 ; Objects: after the climber moves: the falling rock, then the rail end in
 ; the echo's room or a relic not yet collected. The bat is in RopeMode.
         SUBROUTINE
@@ -1217,9 +1149,8 @@ Objects
         lda roomIndex
         cmp echoIndex
         bne .relic
-        lda #RAIL_X
         ldy #RAIL_P
-        jsr Touch
+        jsr TouchMid
         bcs .rts
         lda #SND_ECHO
         jsr Snd2
@@ -1230,17 +1161,15 @@ Objects
         bcc .rts
         sta t1
         stx t2
-        lda #RELIC_X
         ldy #RELIC_P
-        jsr Touch
+        jsr TouchMid
         bcs .rts
         ldx t2
         lda relicBits,x
         ora t1
         sta relicBits,x
         sed
-        lda relics
-        clc
+        lda relics              ; C is clear: Touch
         adc #1
         sta relics
         cld
@@ -1250,8 +1179,15 @@ Objects
         rts
 
 ; Touch: A = x, Y = pair -> C clear if the hands are within TOUCH_X pixels
-; and TOUCH_P pairs of it.
+; and TOUCH_P pairs of it. TouchMid: x is RELIC_X, where the relic and the
+; rail end both hang.
         SUBROUTINE
+        IF RAIL_X != RELIC_X
+            ECHO "TouchMid assumes the rail end hangs where a relic does"
+            ERR
+        ENDIF
+TouchMid
+        lda #RELIC_X
 Touch
         sec
         sbc cxHi
@@ -1276,10 +1212,6 @@ Touch
 ; 5-7 are 101 and bits 0-4 number it. X = its byte of relicBits, A = its bit.
         SUBROUTINE
 RelicHere
-        lda roomSeed
-        and #%11100000
-        cmp #%10100000
-        bne .no
         lda roomSeed            ; bits 3-4: the byte
         lsr
         lsr
@@ -1289,12 +1221,55 @@ RelicHere
         lda roomSeed
         and #7
         tay
+        lda roomSeed
+        and #%11100000
+        cmp #%10100000
+        bne .no
         lda Bits,y
         and relicBits,x
         bne .no
-        lda Bits,y
-        sec
+        lda Bits,y              ; C is set: bits 5-7 were 101
         rts
 .no
         clc
         rts
+
+; ApplyChange: a side was crossed last frame: the next or last room, built.
+        SUBROUTINE
+ApplyChange
+        lda roomChange
+        sta entry
+        jsr ChangeRoom          ; the room byte, a step either way
+        lda roomIndex           ; and the index, 0 to 254 round
+        clc
+        adc entry
+        cmp #255
+        bne .index
+        clc                     ; 255: from 254 going right, from 0 going
+        adc entry               ; left
+.index
+        sta roomIndex
+        lda echoIndex           ; the ping. The byte's sign is the side the echo
+        sec                     ; lies on by the shorter way round. Turned over
+        sbc roomIndex           ; if you came in going left, its bit 7 is clear
+        ldy #PING               ; when you are heading for the echo
+        sty AUDC1               ; PING is the tone and the count in one
+        eor entry
+        bpl .toward
+        eor #$FF
+        ldy #PING/2             ; heading away: one note and no answer
+.toward
+        sty snd1
+        lsr                     ; the higher, the nearer
+        lsr
+        sta AUDF1
+        lda #0
+        sta roomChange
+        sta pDir                ; a piton in flight is lost
+        lda #$FF
+        sta m1y                 ; and a falling rock
+        jmp BuildRoom
+
+; ChangeRoom: N set: PrevRoom, else NextRoom, which rand.inc puts next.
+ChangeRoom
+        bmi PrevRoom

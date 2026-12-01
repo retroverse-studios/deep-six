@@ -44,7 +44,7 @@ RopeSetup
         sta ropeHmB
         rts
 .some
-        sta ropeDy
+        sta divisor             ; dy, for the divide below
         tax
         inx
         stx ropeSpan            ; pairs from top to bottom, both included
@@ -53,28 +53,25 @@ RopeSetup
         sbc ropeBotP
         sta ropeBot             ; Y of the bottom pair
 
-        ldx #0                  ; ropeLeft: 0 when the rope leans right going down
-        lda ropeBotX
+        ldx #0                  ; ropeLeft: 0 when the rope leans right going
+        lda ropeBotX            ; down, $FF when it leans left
         sec
         sbc ropeTopX
         bcs .right
         eor #$FF
         adc #1                  ; C is clear: |dx|
-        inx
+        dex
 .right
         stx ropeLeft
 
         sta divLo               ; whole = |dx| / dy
         lda #0
         sta divHi
-        lda ropeDy
-        sta divisor
         jsr Div16
         ldx divLo
         stx ropeWhole
-        sta divHi               ; frac = remainder * 256 / dy
-        lda #0
-        sta divLo
+        lda #0                  ; frac = remainder * 256 / dy: Div16 left the
+        sta divLo               ; remainder in divHi
         jsr Div16
         lda divLo
         sta ropeFrac
@@ -87,33 +84,25 @@ RopeSetup
         sta ropeFrac
 .notSteep
 
-        lda ropeWhole           ; the two HM values
+        lda ropeWhole           ; the two HM values, 16 apart. Leaning left,
+        ldx ropeLeft            ; whole * 16 in ropeHmA and 16 more in ropeHmB.
+        bne .hm                 ; Leaning right, their negatives: -whole * 16
+        eor #$FF                ; in ropeHmA and 16 less, -(whole + 1) * 16,
+.hm                             ; in ropeHmB. Both take the larger, then the
+        asl                     ; smaller goes to ropeHmB + X: X is $FF to
+        asl                     ; the left, 0 to the right
         asl
         asl
-        asl
-        asl
-        ldx ropeLeft
-        bne .hmLeft
-        eor #$FF                ; right: the negative of whole * 16
-        clc
-        adc #1
-        sta ropeHmA
-        sec
-        sbc #$10
-        sta ropeHmB
-        jmp .hmDone
-.hmLeft
-        sta ropeHmA
+        tay
         clc
         adc #$10
+        sta ropeHmA
         sta ropeHmB
-.hmDone
+        sty ropeHmB,x
 
-        ldx ropeWhole           ; width by slope, and half of it
+        ldx ropeWhole           ; width by slope
         lda BallSizeTab,x
         sta ballSize
-        lda BallHalfTab,x
-        sta ropeHalf
 
         lda ropeFrac            ; the slope, 8.8, times p + 1. The top is an
         sta ropeOffLo           ; anchor, the underside of solid rock, so p
@@ -140,9 +129,8 @@ RopeSetup
         sec
         sbc ropeOffLo
         sta ropeAcc             ; (128 - (p+1)*frac) mod 256
-        lda ropeOffLo
-        clc
-        adc #127
+        lda ropeOffLo           ; C = the fraction + 127 carries
+        cmp #129
         lda ropeOffHi
         adc #0
         sta ropeOffLo           ; the offset, rounded: floor((p+1)*slope + 127/256)
@@ -159,8 +147,9 @@ RopeSetup
         clc
         adc ropeOffLo           ; at most 222
 .half
+        ldx ropeWhole           ; less half the ball's width
         sec
-        sbc ropeHalf
+        sbc BallHalfTab,x
         bcs .mod
         adc #160
 .mod
