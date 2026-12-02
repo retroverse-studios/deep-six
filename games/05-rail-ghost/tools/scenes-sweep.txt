@@ -6,6 +6,29 @@
 # steps two frames for a picture drawn wholly from it. An odd frame count
 # shows the ghost.
 
+# M1's first screen, a frame without the ghost: the cart riding in lane 1
+# with the lantern full, a gap ahead of it, a beam in lane 0 and a lantern
+# in lane 2. Lanes 0 and 2 are a level darker than lane 1
+[m1-start]
+BREAK FR 20
+RUN
+
+# The next frame: the ghost in lane 0
+[m1-start-ghost]
+BREAK FR 21
+RUN
+
+# The lantern turned down to level 1, then the cart raised 6 pairs as if
+# jumping: its own lane in hue only, the other two black but for the cart.
+# The stick takes one direction a command, and keeps each until told
+[m1-dark]
+STICK LEFT LEFT
+BREAK FR 54
+RUN
+STICK LEFT UP
+BREAK FR 60
+RUN
+
 # Three lanes in three lights: lane 0 at level 2 with a barricade, lane 1
 # full with the cart in mid-jump over a gap, lane 2 at level 3 with a gem
 # and the ghost
@@ -76,5 +99,28 @@ POKE {laneK+2} $0F
 POKE {mask} $00
 POKE {mask+1} $00
 POKE {mask+2} $00
+STEP FRAME
+STEP FRAME
+
+# The two signal posts, full light: in lane 0 a junction down, in lane 1 a
+# junction up, the cart riding in lane 2
+[m3-signals]
+BREAK FR 20
+RUN
+PANEL HOLD SELECT
+STEP FRAME
+POKE {frameCnt} $00
+POKE {cartG} $4D
+POKE {pose} $00
+POKE {rockCol} $06
+POKE {objX} $50
+POKE {objX+1} $70
+POKE {objX+2} $00
+POKE {laneK} $25
+POKE {laneK+1} $1D
+POKE {laneK+2} $00
+POKE {mask} $FF
+POKE {mask+1} $FF
+POKE {mask+2} $FF
 STEP FRAME
 STEP FRAME

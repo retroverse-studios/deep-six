@@ -7,18 +7,18 @@ LST     := build/railghost.lst
 SWEEP   := build/sweep.bin
 SHARED  := ../../shared
 DASM_INC := $(shell dirname $$(dirname $$(readlink -f $$(which dasm))))/machines/atari2600
-SRC     := $(wildcard src/*.asm src/*.inc) $(wildcard $(SHARED)/*.inc) src/objects.inc
+SRC     := $(wildcard src/*.asm src/*.inc) $(wildcard $(SHARED)/*.inc) src/objects.inc src/tables.inc
 DASM    = dasm src/main.asm -Isrc -I$(SHARED) -I$(DASM_INC) -f3 -v0
 PY      := python3
 GATES   := $(PY) $(SHARED)/tools/gates.py --rules tools/timing.py
 ON_ROM  := --rom $(ROM) --sym $(SYM) --lst $(LST)
 ON_SWEEP := --rom $(SWEEP) --sym build/sweep.sym --lst build/sweep.lst
 
-all: $(ROM) $(SWEEP) gates proof ride
+all: $(ROM) $(SWEEP) gates proof ride gate8
 
-# The lane objects' pictures.
-src/objects.inc: tools/make_tables.py
-	$(PY) tools/make_tables.py $@
+# The lane objects' pictures, and the jump's arc and the slide from tune.inc.
+src/objects.inc src/tables.inc: tools/make_tables.py src/tune.inc
+	$(PY) tools/make_tables.py src/objects.inc src/tables.inc
 
 # Gate 1 is here: the ROM must be exactly 4,096 bytes, and its code and
 # tables must end by $FFDF. The second check reads the symbol file.
@@ -78,13 +78,17 @@ walk:
 ride: proof
 	$(PY) tools/ride_route.py build/routes
 
+# Gate 8: the ROM against the model, byte for byte, every frame.
+gate8: $(ROM) proof
+	$(PY) tools/gate8.py $(ROM) $(SYM)
+
 # Charts of the four lines (track/), for the author.
 track: proof
 	$(PY) tools/track_pictures.py track build/routes
 
 run: $(ROM)
-	@echo "Stella keys: up and down move the cart, left and right turn the lantern"
-	@echo "down and up, Space ducks. F2 brings back the first screen (Fn held on a Mac laptop)."
+	@echo "Stella keys: Space starts a run and takes a junction, up jumps, down ducks."
+	@echo "F1 picks the game, F2 starts again (Fn held on a Mac laptop)."
 	stella $(ROM)
 
-.PHONY: all gates quick pictures sweep proof walk ride track run
+.PHONY: all gates quick pictures sweep proof walk ride gate8 track run

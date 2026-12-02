@@ -23,16 +23,18 @@ Start
 ; a gap coming in its lane, a beam in lane 0 with the ghost under it, and a
 ; lantern in lane 2.
 Scene
+        lda #4
+        sta light
         ldx #SceneEnd-SceneData-1
 .copy
         lda SceneData,x
-        sta light,x
+        sta cartG,x
         dex
         bpl .copy
         jmp Lights
 SceneData
-        .byte 4                 ; light
         .byte 28+RIDE           ; cartG: riding in lane 1
+        .byte CART_X, 0         ; cartX, sleep
         .byte 0, 0              ; pose, ghostLane
         .byte COL_ROCK          ; rockCol
         .byte 120, 90, 60       ; objX
@@ -68,6 +70,12 @@ Logic
 .on
         dex
         bpl .scroll
+        lda objX                ; the sleepers run with the objects
+        eor #$FF
+        lsr
+        lsr
+        and #3
+        sta sleep
         IFNCONST SWEEP
         lda INPT4               ; fire ducks
         asl
@@ -191,6 +199,14 @@ Random
         sbc #G_MAX+1
 .g
         sta cartG
+        jsr Rand16              ; the cart nudged 0 to 31 pixels, and the sleepers' phase
+        and #$1F
+        clc
+        adc #CART_X
+        sta cartX
+        jsr Rand16
+        and #3
+        sta sleep
         jsr Rand16
         and #1
         sta pose
@@ -213,8 +229,12 @@ Random
         sbc #160
 .x
         sta objX,x
-        jsr Rand16
+        jsr Rand16              ; a kind, 0 to 8, and any NUSIZ1
+        and #$7F
+        cmp #$48
+        bcc .k
         and #$3F
+.k
         sta laneK,x
         jsr Rand16
         and #7

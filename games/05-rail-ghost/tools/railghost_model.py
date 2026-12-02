@@ -1,116 +1,119 @@
 #!/usr/bin/env python3
-"""Rail Ghost's rules, as the cartridge will play them: the model.
+"""Rail Ghost's rules, as the cartridge plays them: the model.
 
     python3 tools/railghost_model.py [game]      prints the line's counts
 
-The line is 400 segments of 32 pixels in three lanes. Each segment is made
-from one step of the series' 16-bit LFSR, shared/rand.inc's Rand16, which
-gives three 3-bit codes, one a lane, and the rules below are applied after.
-The seed is fixed per game number, so a game's line is the same every run.
+Every field of Game is a byte, or a few, of the cartridge's RAM, and
+frame() does what overscan's logic does, in the same order, so gate 8 can
+compare the two after every frame. The numbers the author tunes are read
+from src/tune.inc, the one place they live.
 
-A segment's code in a lane, and what the cart must do:
+THE LINE. 400 segments of 32 pixels in three lanes, made a segment at a
+time from the series' 16-bit LFSR, shared/rand.inc's Rand16, which gives
+three 3-bit codes, one a lane. The seed is fixed per game number. A code:
 
-    0 plain rail        nothing
-    1 gap               jump. A double gap, its own picture, is twice as long
-    2 beam              duck
-    3 junction up       fire as the cart reaches it takes it, or ride past
-    4 junction down     the same, the other way
-    5 lantern           ride through it for light
-    6 gem               ride through it for the mark
-    7 barricade         the lane ends: leave it at the junction before
+    0 plain rail   1 gap         2 beam        3 junction up   4 junction down
+    5 lantern      6 gem         7 barricade   8 double gap, made from a gap
 
-The rules, in the order make_line() runs them for each segment:
+The rules, in the order Gen.next() runs them for each segment:
+  - a gap is a double gap when bit 1 of the LFSR's high byte is set; a
+    lantern is kept only when bit 2 is set, so they come half as often
   - the cap by distance, section 0's teaching opening: plain rail to
     segment 7, gaps, lanterns and gems from 8, beams and double gaps from
     24, junctions from 48, barricades from 56, plain rail again for the
     last four. The first junction is placed at segment 40, in the middle
     lane where the cart starts, with nothing else in any lane from 36 to 44
   - no junction up out of the top lane, nor down out of the bottom one
-  - a gap is a double gap when bit 1 of the LFSR's high byte is set;
-    a lantern is kept only when bit 2 is set, so they come half as often
-  - spacing: a lane's objects are at least 5 segments apart. The kernel
-    draws one object a lane, and an object is on the screen for 5 segments
-  - a barricade only 5 to 7 segments after a junction in its lane, with
-    nothing between, and only if no junction from another lane has led
-    into the lane since
-  - a junction's destination lane is plain rail for its segment and the
-    two after it, so a cart that slides into it lands at least 46 pixels
-    before anything
+  - spacing: a lane's objects are at least SPACING segments apart, and a
+    junction's far end is plain rail for FAR_END segments
+  - a barricade only up to BARRICADE_AFTER segments after a junction in its
+    lane, with nothing between, and only if no junction from another lane
+    has led into the lane since
+A segment is made when it reaches the right of the screen, one a frame at
+most, and a lane's object then takes that lane's slot: the kernel draws one
+object a lane. A new run starts with one segment made and catches up on
+plain rail in its first three frames.
 
-The cart, a frame at a time, as step() runs it:
-  - fire pressed is remembered for FIRE_EARLY frames, and up for
-    JUMP_EARLY frames, so a press in a slide or a jump counts when the
-    cart is on the rail again
+THE CART, a frame at a time, as ride() runs it. Its back on the track is
+the scroll, which speed alone moves, and the nudge, which left and right
+move from its rest place to NUDGE_RANGE pixels in front:
+  - fire pressed is remembered for FIRE_EARLY frames and up for JUMP_EARLY
+  - the collision latches of the frame just drawn, read under the lanes:
+    the cart's own lane's object is what it touched. Its wheels on a hole,
+    while it rides, for more than LATE_GRACE frames running, and it falls.
+    A beam or a barricade touched crashes it. A lantern or a gem touched is
+    taken. Nothing touches a cart that is sliding between lanes
   - up on the rail jumps, unless a hole is near enough ahead that a jump
-    now would land in it: then the jump waits for the hole's edge. That is
-    "up pressed just before a gap jumps at its edge", JUMP_EARLY frames
-  - the cart moves by the speed, which is a table by distance
-  - in the air the jump's distance runs down by the speed: a jump is
-    JUMP_PX pixels long at every speed, so it always clears one gap
-  - a slide from lane to lane takes LANE_CHANGE frames, and nothing can
-    touch the cart while it slides
-  - where its middle crosses a junction's ramp point, on the rail, with
-    fire remembered, the cart slides to the other lane
-  - on the rail with its middle over a hole, it falls. A beam it overlaps
-    without ducking, or in the air, and a barricade it overlaps, crash it
-  - a lantern or a gem is taken where the cart's front reaches it
+    now would land in it: then the jump waits for the edge, where the front
+    wheel would reach the hole. In the late grace a jump goes at once
+  - the cart moves by the speed. A jump's distance runs down by it, so a
+    jump is JUMP_PX pixels long at every speed
+  - a slide from lane to lane takes LANE_CHANGE frames
+  - the nudge: its speed builds toward the stick's by NUDGE_ACC a frame, up
+    to NUDGE_TOP 64ths of a pixel a frame, and with the stick let go the
+    cart drifts back at NUDGE_DRIFT
+  - where the cart's middle crosses a junction's ramp point, on the rail
+    with fire remembered, the cart slides to the other lane
+  - each new segment counts on the strip, every 16th raises the speed, and
+    the 400th is daylight
 
-Positions are in pixels along the line, with a fraction byte, as the
-cartridge keeps them. The cart is 16 pixels long and its middle is 8 in.
+THE PICTURE. prepare() makes the kernel's inputs: the cart's height and x,
+the sleepers' phase, which is the scroll over 4, each
+lane's object and its x, the masks and the strip. The edge rule: a
+coloured object is shown only while it is wholly between x 16 and 143, so
+it appears whole at the right end of the rails and goes whole at the left.
+A gap is black and is shown at every x. touch() works out from the
+picture's pixels what the collision latches will read, as the kernel draws
+it. tools/lane_sweep.py checks touch() against Gopher2600's latches.
 
-The edge rule. The kernel shows coloured objects in the black edges, so
-every coloured object is 16 pixels wide or less and is shown only while
-it is wholly between x 16 and 143: it appears whole at the right end of
-the rails and goes whole at the left. The cart is at x 32, so an object
-16 wide is past it before it goes. A gap is black and is shown at every x.
-shown() gives what the kernel draws in each lane.
-
-The lantern, the ghost, sound and the mark are stubs, for M4 to M6.
-
-Every number here is a first guess, the author's to tune.
+The lantern, the ghost, sound and the mark wait for M4 to M6.
 """
+import os
+import re
 import sys
-from dataclasses import dataclass, field, replace
 
-SEG = 32                    # pixels a segment
-LANES = 3
-LINE = 400                  # segments: the line ends in daylight after 399
-START_LANE = 1              # the cart starts in the middle lane
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+import make_tables as mt  # noqa: E402
+
+T = mt.tune()
+SPACING, BARRICADE_AFTER, FAR_END = T["SPACING"], T["BARRICADE_AFTER"], T["FAR_END"]
+SPEED_START, SPEED_STEP, SPEED_TOP = T["SPEED_START"], T["SPEED_STEP"], T["SPEED_TOP"]
+JUMP_PX, JUMP_EARLY, LATE_GRACE = T["JUMP_PX"], T["JUMP_EARLY"], T["LATE_GRACE"]
+FIRE_EARLY, LANE_CHANGE, CRASH_FRAMES = T["FIRE_EARLY"], T["LANE_CHANGE"], T["CRASH_FRAMES"]
+NUDGE_RANGE, NUDGE_TOP, NUDGE_ACC, NUDGE_DRIFT = T["NUDGE_RANGE"], T["NUDGE_TOP"], T["NUDGE_ACC"], T["NUDGE_DRIFT"]
+JUMP_ARC, SLIDE_G = mt.jump_arc(T), mt.slide_steps(T)
+
+SEG, LANES, LINE = 32, 3, 400
+START_LANE, RIDE = 1, 21               # the middle lane; the wheels' pair, 21 below the lane's top
+SEEDS = [0xB2BE, 0x8F74, 0xAAE5, 0xDF20]                # games 1 to 4, from tools/find_seeds.py
 
 PLAIN, GAP, BEAM, JUP, JDOWN, LANTERN, GEM, BARRICADE, GAP2 = range(9)
 NAMES = ["plain", "gap", "beam", "junction up", "junction down", "lantern", "gem", "barricade", "double gap"]
-
-# Section 0's teaching opening: the first segment each code may appear on.
-FROM = {PLAIN: 0, GAP: 8, LANTERN: 8, GEM: 8, BEAM: 24, GAP2: 24, JUP: 48, JDOWN: 48, BARRICADE: 56}
-FIRST_JUNCTION = 40         # placed, in START_LANE, with nothing else from 36 to 44
-QUIET = (36, 44)
-LAST_PLAIN = 4              # the last four segments are plain rail
-SPACING = 5                 # a lane's objects are at least this many segments apart
-BARRICADE_AFTER = 7         # a barricade comes 5 to this many segments after its lane's junction
-FAR_END = 3                 # a junction's far end is plain rail for its segment and the next two
-
-# Where each object is in its segment, pixels from the segment's start, and
-# its width on the screen. A gap's hole is its span; the picture is four
-# times wide and black.
-SPAN = {GAP: (8, 24), GAP2: (0, 32), BEAM: (8, 24), JUP: (8, 24), JDOWN: (8, 24),
-        LANTERN: (12, 20), GEM: (12, 20), BARRICADE: (8, 24)}
 HOLES = (GAP, GAP2)
-RAMP = 8                    # a junction's ramp point: where the cart's middle must be
-CART = 16                   # the cart's length
-MID = 8
+FROM = {PLAIN: 0, GAP: 8, LANTERN: 8, GEM: 8, BEAM: 24, GAP2: 24, JUP: 48, JDOWN: 48, BARRICADE: 56}
+FIRST_JUNCTION, QUIET, LAST_PLAIN = 40, (36, 44), 4
 
-# Speed: 256ths of a pixel a frame, a step every 16 segments, 1.5 to 3.5.
-SPEED_STEP = 40
-SPEED = [min(896, 384 + SPEED_STEP * i) for i in range(LINE // 16 + 1)]
+# Each kind's picture: where it starts in its segment, and its NUSIZ1. A
+# player twice or four times as wide is drawn a pixel right of its place.
+OFF = [0, 0, 8, 8, 8, 12, 12, 8, 0]
+NUS = [0, 7, 5, 5, 5, 0, 0, 5, 7]
+WIDTH = {0: 8, 5: 16, 7: 32}
+HOLE = {GAP: (9, 25), GAP2: (1, 33)}    # a hole's pixels, from its segment's start
+WHEEL_BACK, WHEEL_FRONT = 5, 12         # the wheels' pixels, from the cart's back: 5, 6, 11, 12
+MID, RAMP = 8, 8                        # the cart's middle; a junction's ramp point in its segment
 
-JUMP_PX = 48                # a jump's length, at every speed
-JUMP_EARLY = 8              # frames early that up still jumps at a hole's edge
-FIRE_EARLY = 12             # frames fire is remembered before a junction
-LANE_CHANGE = 12            # frames a slide takes
-JUMP_HIGH = 6               # pairs of lines at the top of a jump, for the picture
-LIGHT_FULL, LIGHT_DRAIN, LIGHT_LANTERN = 4, 480, 2      # stubs for M4
+WAIT, PLAY, CRASH, OVER = range(4)
 
-SEEDS = [0xB2BE, 0x8F74, 0xAAE5, 0xDF20]                # games 1 to 4, from tools/find_seeds.py
+# The picture, as the kernel draws it (src/kernel.inc, src/gfx.inc, src/main.asm).
+CART_X = 32
+CART = [[0b00100100, 0b01111110, 0xFF, 0xFF, 0b00111000, 0b01111100, 0b00111000, 0b01100100, 0b01111100,
+         0b00111000],
+        [0b00100100, 0b01111110, 0xFF, 0xFF, 0b00111000, 0b01100100, 0b01111100, 0b00111000, 0, 0]]
+ROW_PF = [0xFF] * 4 + [0xAA, 0xFF] + [0] * 17 + [0xFF] * 4
+PICS = {k: p for k, _, p in mt.KINDS}
+COPIES = {0: [0], 1: [0, 16], 2: [0, 32], 3: [0, 16, 32], 4: [0, 64], 5: [0], 6: [0, 32, 64], 7: [0]}
+PF_PIXELS = {}
 
 
 def rand16(lo, hi):
@@ -124,17 +127,23 @@ def rand16(lo, hi):
     return lo, hi
 
 
-def make_line(seed, n=LINE, cap=True):
-    """-> list of n segments, each a list of three kinds. With cap False the
-    teaching opening and the plain end are left out, for the long walk."""
-    lo, hi = seed & 0xFF, seed >> 8
-    last = [-99] * LANES        # each lane's last object
-    last_j = [-99] * LANES      # and its last junction
-    into = [-99] * LANES        # the last junction from another lane into it
-    plain_to = [-1] * LANES     # plain rail up to here: a junction's far end
-    out = []
-    for s in range(n):
-        lo, hi = rand16(lo, hi)
+class Gen:
+    """The generator's bytes: the LFSR, the next segment, and three a lane."""
+    __slots__ = ("lo", "hi", "seg", "since", "jok", "far")
+
+    def __init__(self, seed=0):
+        self.lo, self.hi, self.seg = seed & 0xFF, seed >> 8, 0
+        self.since, self.jok, self.far = [255] * LANES, [0] * LANES, [0] * LANES
+
+    def copy(self):
+        g = Gen.__new__(Gen)
+        g.lo, g.hi, g.seg = self.lo, self.hi, self.seg
+        g.since, g.jok, g.far = list(self.since), list(self.jok), list(self.far)
+        return g
+
+    def next(self, cap=True, n=LINE):
+        s = self.seg
+        self.lo, self.hi = lo, hi = rand16(self.lo, self.hi)
         kinds = [lo & 7, (lo >> 3) & 7, ((lo >> 6) | (hi << 2)) & 7]
         for ln in range(LANES):
             k = kinds[ln]
@@ -146,202 +155,46 @@ def make_line(seed, n=LINE, cap=True):
                 k = PLAIN
             if (k == JUP and ln == 0) or (k == JDOWN and ln == LANES - 1):
                 k = PLAIN
-            if s - last[ln] < SPACING or s <= plain_to[ln]:
+            if self.since[ln] < SPACING or self.far[ln]:
                 k = PLAIN
-            if k == BARRICADE and not (last[ln] == last_j[ln] and s - last_j[ln] <= BARRICADE_AFTER
-                                       and into[ln] < last_j[ln]):
+            if k == BARRICADE and not (self.jok[ln] and self.since[ln] <= BARRICADE_AFTER):
                 k = PLAIN
             kinds[ln] = k
         if cap and s == FIRST_JUNCTION:
             kinds = [PLAIN] * LANES
             kinds[START_LANE] = JUP if hi & 8 else JDOWN
+        entered = [False] * LANES
         for ln in range(LANES):                         # a junction's far end is plain rail
             if kinds[ln] in (JUP, JDOWN):
                 to = ln - 1 if kinds[ln] == JUP else ln + 1
                 kinds[to] = PLAIN
-                into[to] = s
-                plain_to[to] = s + FAR_END - 1
+                entered[to] = True
         for ln in range(LANES):
-            if kinds[ln] != PLAIN:
-                last[ln] = s
-                if kinds[ln] in (JUP, JDOWN):
-                    last_j[ln] = s
-        out.append(kinds)
-    return out
+            if self.far[ln]:
+                self.far[ln] -= 1
+            if entered[ln]:
+                self.far[ln] = FAR_END - 1
+            k = kinds[ln]
+            if k != PLAIN:
+                self.since[ln] = 0
+                self.jok[ln] = 1 if k in (JUP, JDOWN) else 0
+            if entered[ln]:
+                self.jok[ln] = 0
+            self.since[ln] = min(255, self.since[ln] + 1)
+        self.seg += 1
+        return kinds
 
 
-def speed(px):
-    """256ths of a pixel a frame at a distance in pixels."""
-    return SPEED[min(px // SEG, LINE - 1) // 16]
+def make_line(seed, n=LINE, cap=True):
+    """-> n segments, each three kinds. With cap False the opening and the
+    plain end are left out, for the long walk."""
+    g = Gen(seed)
+    return [g.next(cap, n) for _ in range(n)]
 
 
-def hole_at(line, ln, x):
-    """Is pixel x of lane ln over a hole?"""
-    s = x // SEG
-    if not 0 <= s < len(line):
-        return False
-    k = line[s][ln]
-    return k in HOLES and SPAN[k][0] <= x - s * SEG < SPAN[k][1]
-
-
-def overlaps(line, ln, kind, a, b):
-    """Does [a, b) of lane ln overlap an object of this kind?"""
-    for s in range(max(0, a // SEG - 1), min(len(line), b // SEG + 1)):
-        if line[s][ln] == kind:
-            x0, x1 = s * SEG + SPAN[kind][0], s * SEG + SPAN[kind][1]
-            if a < x1 and x0 < b:
-                return True
-    return False
-
-
-def next_hole(line, ln, x):
-    """-> (start, end) of the first hole in lane ln that starts at x or later, within two segments."""
-    for s in range(x // SEG, min(len(line), x // SEG + 3)):
-        k = line[s][ln]
-        if k in HOLES and s * SEG + SPAN[k][0] >= x:
-            return s * SEG + SPAN[k][0], s * SEG + SPAN[k][1]
-    return None
-
-
-# The cart's state. Only these fields move the cart: the counters after them
-# are for the proof, the ghost and the strip.
-CORE = ("pos", "lane", "to", "slide", "air", "wait", "up_mem", "fire_mem", "up_was", "fire_was", "duck")
-
-
-@dataclass
-class Cart:
-    pos: int = 0                # pixels << 8 | fraction: the cart's back, along the line
-    lane: int = START_LANE
-    to: int = START_LANE        # the lane a slide goes to
-    slide: int = 0              # frames left of a slide
-    air: int = 0                # 256ths of a pixel left of a jump
-    wait: int = 0               # a jump waiting for a hole's edge: the hole's start, or 0
-    up_mem: int = 0             # frames up is still remembered
-    fire_mem: int = 0
-    up_was: bool = False
-    fire_was: bool = False
-    duck: bool = False
-    over: str = ""              # what ended the run: "", "gap", "beam", "barricade" or "daylight"
-    frames: int = 0
-    junctions: int = 0          # junctions passed
-    record: list = field(default_factory=list)          # the lane after each junction: the ghost's record
-    gems: int = 0
-    lanterns: int = 0
-    light: int = LIGHT_FULL
-    light_timer: int = 0
-
-    def key(self):
-        return tuple(getattr(self, f) for f in CORE)
-
-
-def step(line, c, up=False, down=False, fire=False):
-    """One frame. -> the next Cart. c is not changed."""
-    if c.over:
-        return c
-    c = replace(c, record=list(c.record))
-    px = c.pos >> 8
-    mid = px + MID
-    v = speed(px)
-    up_now, fire_now = up and not c.up_was, fire and not c.fire_was
-    c.up_was, c.fire_was = up, fire
-    c.frames += 1
-    if fire_now:
-        c.fire_mem = FIRE_EARLY
-    elif c.fire_mem:
-        c.fire_mem -= 1
-    if up_now:
-        c.up_mem = JUMP_EARLY
-    elif c.up_mem:
-        c.up_mem -= 1
-    riding = c.slide == 0 and c.air == 0
-    if riding and c.up_mem and not c.wait:
-        c.up_mem = 0
-        h = next_hole(line, c.lane, mid)
-        if h and mid + JUMP_PX < h[1] and (h[0] - mid) * 256 <= JUMP_EARLY * v:
-            c.wait = h[0]                               # too early: jump at the edge
-        else:
-            c.air = JUMP_PX * 256
-    if c.wait and riding and (mid * 256 + (c.pos & 0xFF) + v) >> 8 >= c.wait:
-        c.air, c.wait = JUMP_PX * 256, 0                # the edge: jump now
-    c.pos += v
-    old_mid, px = mid, c.pos >> 8
-    mid = px + MID
-    if c.air:
-        c.air = max(0, c.air - v)
-    if c.slide:
-        c.slide -= 1
-        if c.slide == 0:
-            c.lane = c.to
-    riding = c.slide == 0 and c.air == 0
-    c.duck = down and riding
-    if c.slide == 0:
-        ln = c.lane
-        for s in range(old_mid // SEG, mid // SEG + 1):  # a junction's ramp point crossed
-            if s < len(line) and line[s][ln] in (JUP, JDOWN) and old_mid < s * SEG + RAMP <= mid:
-                c.junctions += 1
-                if c.air == 0 and c.fire_mem:
-                    c.to = ln - 1 if line[s][ln] == JUP else ln + 1
-                    c.slide, c.fire_mem, c.wait = LANE_CHANGE, 0, 0
-                if len(c.record) < 64:
-                    c.record.append(c.to if c.slide else ln)
-        if c.slide == 0:
-            if c.air == 0 and hole_at(line, ln, mid):
-                c.over = "gap"
-            elif overlaps(line, ln, BEAM, px, px + CART) and (c.air or not c.duck):
-                c.over = "beam"
-            elif overlaps(line, ln, BARRICADE, px, px + CART):
-                c.over = "barricade"
-            for kind in (LANTERN, GEM):                 # taken where the front reaches it
-                for s in range((old_mid - MID + CART) // SEG, (px + CART) // SEG + 1):
-                    if s < len(line) and line[s][ln] == kind and \
-                            old_mid - MID + CART <= s * SEG + SPAN[kind][0] < px + CART:
-                        if kind == GEM:
-                            c.gems += 1
-                        else:
-                            c.lanterns += 1
-                            c.light = min(LIGHT_FULL, c.light + LIGHT_LANTERN)
-    if c.wait and (c.slide or mid >= c.wait + SEG):
-        c.wait = 0
-    c.light_timer += 1                                  # the lantern: a stub for M4
-    if c.light_timer >= LIGHT_DRAIN:
-        c.light_timer, c.light = 0, max(0, c.light - 1)
-    if not c.over and px // SEG >= len(line):
-        c.over = "daylight"
-    return c
-
-
-def play(line, inputs, cart=None):
-    """inputs: (up, down, fire) a frame. -> the Cart after each frame."""
-    c = cart or Cart()
-    out = []
-    for up, down, fire in inputs:
-        c = step(line, c, up, down, fire)
-        out.append(c)
-    return out
-
-
-def shown(line, c):
-    """What the kernel draws in each lane for the cart's position:
-    -> [(kind, x)] a lane, x the object's left edge on the screen, the
-    picture's for a gap; (PLAIN, 0) where nothing shows. The edge rule."""
-    back = c.pos >> 8
-    out = []
-    for ln in range(LANES):
-        best = (PLAIN, 0)
-        for s in range(max(0, (back - 48) // SEG), min(len(line), (back + 112) // SEG + 2)):
-            k = line[s][ln]
-            if k == PLAIN:
-                continue
-            if k in HOLES:
-                x = s * SEG - back + 32                 # the picture is the whole segment
-                if -16 < x < 144:
-                    best = (k, x % 160)
-            else:
-                x = s * SEG + SPAN[k][0] - back + 32
-                if 16 <= x and x + SPAN[k][1] - SPAN[k][0] <= 144:
-                    best = (k, x)
-        out.append(best)
-    return out
+def speed_at(px):
+    """The speed at a distance, as the cartridge's speed byte has it by then."""
+    return min(SPEED_TOP, SPEED_START + SPEED_STEP * ((px >> 5) // 16))
 
 
 def counts(line):
@@ -350,6 +203,298 @@ def counts(line):
         for k in seg:
             n[k] += 1
     return n
+
+
+def bcd_add1(v):
+    """A 16-bit BCD count, plus one."""
+    out, carry, shift = 0, 1, 0
+    while shift < 16:
+        d = (v >> shift & 15) + carry
+        carry = d > 9
+        out |= (d - 10 if carry else d) << shift
+        shift += 4
+    return out
+
+
+def sleeper_pixels(phase):
+    """The sleepers' row: 8 pixels on and 8 off from x 16 to 143, at a phase."""
+    key = ("sleepers", phase)
+    if key not in PF_PIXELS:
+        PF_PIXELS[key] = sum(1 << x for x in range(16, 144) if ((x - 16) // 4 + phase) % 4 < 2)
+    return PF_PIXELS[key]
+
+
+def pf_pixels(byte):
+    """The playfield's pixels for a PF1 and PF2 byte, reflected, PF0 clear: a 160-bit mask."""
+    if byte not in PF_PIXELS:
+        m = 0
+        for x in range(160):
+            h = x if x < 80 else 159 - x
+            if 16 <= h < 48 and byte >> (7 - (h - 16) // 4) & 1 or 48 <= h < 80 and byte >> ((h - 48) // 4) & 1:
+                m |= 1 << x
+        PF_PIXELS[byte] = m
+    return PF_PIXELS[byte]
+
+
+def p0_pixels(bits, x=CART_X):
+    m = 0
+    for i in range(8):
+        if bits >> (7 - i) & 1:
+            m |= 3 << (x + 1 + 2 * i)
+    return m
+
+
+def p1_pixels(x, nus, bits):
+    w = WIDTH.get(nus, 8) // 8
+    late = 1 if nus in (5, 7) else 0
+    m = 0
+    for c in COPIES[nus]:
+        for i in range(8):
+            if bits >> (7 - i) & 1:
+                for d in range(w):
+                    m |= 1 << ((x + late + c + i * w + d) % 160)
+    return m & ~0xFF                                    # HMOVE blanks pixels 0 to 7
+
+
+def touch_kernel(cartG, pose, objX, laneK, cartX=CART_X, sleep=0):
+    """The byte the ROM makes from the latches, for a picture with no ghost:
+    $80 player 0 touched the playfield, $40 it touched a lane's object."""
+    hit = 0
+    pic = CART[pose]
+    for lane in range(LANES):
+        off = cartG - 28 * lane
+        if not 0 <= off <= 36:
+            continue
+        kind, nus, x = laneK[lane] >> 3, laneK[lane] & 7, objX[lane]
+        obj = PICS[kind]
+        for y in range(27, -1, -1):
+            r = y + off - 27
+            if not 0 <= r < 10 or not pic[r]:
+                continue
+            p0 = p0_pixels(pic[r], cartX)
+            for yy in (y, y - 1):                       # line B of pair y, line A of the pair under it
+                if yy < 0:
+                    if lane < LANES - 1:                # the next lane's reposition pair: rock, no object
+                        hit |= 0x80 if p0 & pf_pixels(0xFF) else 0
+                    continue
+                if yy == 27:                            # the reposition pair: rock, no object
+                    hit |= 0x80 if p0 & pf_pixels(0xFF) else 0
+                    continue
+                hit |= 0x80 if p0 & (sleeper_pixels(sleep) if yy == 4 else pf_pixels(ROW_PF[yy])) else 0
+                if obj[yy] and p0 & p1_pixels(x, nus, obj[yy]):
+                    hit |= 0x40
+    return hit
+
+
+class Game:
+    FIELDS = ("variation", "gState", "timer", "frameCnt", "swPrev", "inPrev", "slotK", "slotX", "posF", "px",
+              "speed", "lane", "dest", "slide", "air", "wait", "upMem", "fireMem", "grace", "crashLane", "seg",
+              "gems", "lanterns", "junctions", "nudF", "nudP", "nvel", "cartG", "cartX", "sleep", "pose", "objX",
+              "laneK", "mask", "digs")
+    __slots__ = FIELDS + ("gen", "decided")
+
+    def __init__(self, variation=0):
+        self.variation, self.gState, self.timer, self.frameCnt, self.swPrev, self.inPrev = variation, WAIT, 0, 0, 0, 0
+        self.crashLane = 0
+        self.new_run(WAIT)
+
+    def copy(self):
+        g = Game.__new__(Game)
+        for f in Game.FIELDS:
+            v = getattr(self, f)
+            setattr(g, f, list(v) if isinstance(v, list) else v)
+        g.gen = self.gen.copy()
+        g.decided = False
+        return g
+
+    def key(self):
+        return (self.posF, self.px, self.lane, self.dest, self.slide, self.air, self.wait, self.upMem, self.fireMem,
+                self.grace, self.inPrev, self.pose, tuple(self.slotK), self.gState, self.nudF, self.nudP, self.nvel)
+
+    # ---- a run ----
+    def new_run(self, state):
+        self.gen = Gen(SEEDS[self.variation])
+        self.slotK, self.slotX = [PLAIN] * LANES, [0] * LANES
+        self.posF = self.px = 0
+        self.speed = SPEED_START
+        self.lane = self.dest = START_LANE
+        self.slide = self.air = self.wait = self.upMem = self.fireMem = self.grace = 0
+        self.seg = self.gems = self.lanterns = self.junctions = 0
+        self.nudF = self.nudP = self.nvel = 0
+        self.pose, self.timer, self.gState = 0, 0, state
+        self.generate()
+        self.prepare()
+
+    def generate(self):
+        """One segment a frame at most, as the cartridge has time for."""
+        if self.gen.seg * SEG <= self.px + 111:
+            s = self.gen.seg
+            kinds = self.gen.next()
+            for ln in range(LANES):
+                if kinds[ln] != PLAIN:
+                    self.slotK[ln], self.slotX[ln] = kinds[ln], s * SEG
+
+    def crash(self):
+        self.gState, self.timer, self.crashLane = CRASH, CRASH_FRAMES, self.lane
+
+    # ---- a frame of overscan ----
+    def frame(self, hit, up=False, down=False, fire=False, reset=False, select=False, left=False, right=False):
+        self.frameCnt = (self.frameCnt + 1) & 0xFF
+        held = int(reset) | int(select) << 1           # switches.inc
+        pressed = (held ^ self.swPrev) & held
+        self.swPrev = held
+        fire_now = fire and not self.inPrev & 0x80
+        up_now = up and not self.inPrev & 0x40
+        self.inPrev = int(fire) << 7 | int(up) << 6
+        if pressed & 1:
+            self.new_run(PLAY)
+            return
+        if pressed & 2:
+            self.variation = (self.variation + 1) & 3
+            self.new_run(WAIT)
+            return
+        if self.gState in (WAIT, OVER):
+            if fire_now:
+                self.new_run(PLAY)
+                return
+        elif self.gState == CRASH:
+            self.timer -= 1
+            if self.timer == 0:
+                self.gState = OVER
+        else:
+            self.decided = False
+            self.ride(hit, up_now, down, fire_now, left, right)
+            if not self.decided:                        # a frame that decides a jump makes no segment:
+                self.generate()                         # overscan has too little time for both
+        self.prepare()
+
+    def edge(self):
+        """Where the cart's back must be when its front wheel reaches the hole in its lane."""
+        return self.slotX[self.lane] + HOLE[self.slotK[self.lane]][0] - WHEEL_FRONT
+
+    def ride(self, hit, up_now, down, fire_now, left=False, right=False):
+        sp, v = self.px, self.speed                     # the scroll
+        d = sp + self.nudP                              # the cart's back on the track: the scroll and the nudge
+        if fire_now:
+            self.fireMem = FIRE_EARLY
+        elif self.fireMem:
+            self.fireMem -= 1
+        if up_now:
+            self.upMem = JUMP_EARLY
+        elif self.upMem:
+            self.upMem -= 1
+        riding = self.slide == 0 and self.air == 0
+        k = self.slotK[self.lane]
+        over_hole = False
+        if self.slide == 0 and hit & 0x40:
+            if k in HOLES:
+                over_hole = riding
+            elif k in (BEAM, BARRICADE):
+                self.crash()
+                return
+            elif k in (LANTERN, GEM):
+                self.slotK[self.lane] = PLAIN
+                if k == GEM:
+                    self.gems += 1
+                else:
+                    self.lanterns += 1
+        if over_hole:
+            self.grace += 1
+            if self.grace > LATE_GRACE:
+                self.crash()
+                return
+        else:
+            self.grace = 0
+        if riding and self.upMem and not self.wait:
+            self.upMem, self.decided = 0, True
+            if k in HOLES:
+                e = self.edge()
+                ahead = (e << 8) - (d << 8 | self.posF)  # to the edge, with the fraction
+                if 0 < ahead <= JUMP_EARLY * v and d + JUMP_PX + WHEEL_BACK < self.slotX[self.lane] + HOLE[k][1]:
+                    self.wait = 1                       # too early: jump at the edge
+            if not self.wait:
+                self.air = JUMP_PX * 256
+        if self.wait and riding and ((d << 8 | self.posF) + v) >> 8 >= self.edge():
+            self.air, self.wait = JUMP_PX * 256, 0
+        pos = (sp << 8 | self.posF) + v                 # the move
+        self.px, self.posF = pos >> 8, pos & 0xFF
+        if self.air:
+            self.air = max(0, self.air - v)
+        if self.slide:
+            self.slide -= 1
+            if self.slide == 0:
+                self.lane = self.dest
+        self.nudge(left, right)
+        if self.px >> 5 != sp >> 5:                     # a new segment under the scroll
+            self.seg = bcd_add1(self.seg)
+            s = self.px >> 5
+            if s & 15 == 0:
+                self.speed = min(SPEED_TOP, self.speed + SPEED_STEP)
+            if s >= LINE:
+                self.gState = OVER                      # daylight
+        k = self.slotK[self.lane]
+        if self.slide == 0 and k in (JUP, JDOWN):
+            ramp = self.slotX[self.lane] + RAMP
+            if d + MID < ramp <= self.px + self.nudP + MID:
+                self.junctions += 1
+                if self.air == 0 and self.fireMem:
+                    self.dest = self.lane - 1 if k == JUP else self.lane + 1
+                    self.slide, self.fireMem, self.wait = LANE_CHANGE, 0, 0
+        self.pose = 1 if down and self.slide == 0 and self.air == 0 else 0
+
+    def nudge(self, left, right):
+        """Left and right move the cart along its lane, with weight: its speed
+        builds toward the stick's, and when the stick is let go it drifts
+        back to its rest place."""
+        if right:
+            target = NUDGE_TOP
+        elif left:
+            target = -NUDGE_TOP
+        else:
+            target = -NUDGE_DRIFT if self.nudP or self.nudF else 0
+        diff = target - self.nvel
+        if diff > 0:
+            self.nvel = target if diff < NUDGE_ACC else self.nvel + NUDGE_ACC
+        elif diff < 0:
+            self.nvel = target if diff >= -NUDGE_ACC else self.nvel - NUDGE_ACC
+        n = (self.nudP << 8 | self.nudF) + self.nvel * 4
+        if n < 0:
+            n, self.nvel = 0, 0
+        elif n > NUDGE_RANGE << 8:
+            n, self.nvel = NUDGE_RANGE << 8, 0
+        self.nudP, self.nudF = n >> 8, n & 0xFF
+
+    # ---- the kernel's inputs ----
+    def prepare(self):
+        g0 = 28 * self.lane + RIDE
+        if self.slide:
+            step = SLIDE_G[LANE_CHANGE - self.slide]
+            self.cartG = g0 + step if self.dest > self.lane else g0 - step
+        else:
+            self.cartG = g0 - JUMP_ARC[self.air >> 10]
+        self.cartX = CART_X + self.nudP
+        self.sleep = (self.px >> 2) & 3
+        self.objX, self.laneK = [0] * LANES, [0] * LANES
+        for ln in range(LANES):
+            k = self.slotK[ln]
+            if k == PLAIN:
+                continue
+            x = self.slotX[ln] + OFF[k] - self.px + 32
+            if k in HOLES:
+                if -16 < x < 144:
+                    self.objX[ln], self.laneK[ln] = x % 160, k << 3 | NUS[k]
+            else:
+                late = 1 if NUS[k] else 0
+                if x + late >= 16 and x + late + WIDTH[NUS[k]] <= 144:
+                    self.objX[ln], self.laneK[ln] = x, k << 3 | NUS[k]
+        self.mask = [0xFF] * LANES
+        if self.gState == CRASH and self.timer & 8:
+            self.mask[self.crashLane] = 0
+        self.digs = [self.seg >> 12 & 15, self.seg >> 8 & 15, self.seg >> 4 & 15, self.seg & 15, 10,
+                     self.variation + 1]
+
+    def touch(self):
+        return touch_kernel(self.cartG, self.pose, self.objX, self.laneK, self.cartX, self.sleep)
 
 
 def main():

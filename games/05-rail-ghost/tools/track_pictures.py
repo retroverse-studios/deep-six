@@ -33,8 +33,8 @@ def draw(game, route_dir, out):
     lane_at = {}
     if route_dir and os.path.exists(os.path.join(route_dir, f"game{game}.txt")):
         for c in rr.ride(game, route_dir)[1]:
-            s = ((c.pos >> 8) + m.MID) // m.SEG
-            lane_at.setdefault(s, c.lane if not c.slide else (c.lane + c.to) / 2)
+            s = (c.px + m.MID) // m.SEG
+            lane_at.setdefault(s, c.lane if not c.slide else (c.lane + c.dest) / 2)
     rows = (len(line) + PER - 1) // PER
     h = TOP + rows * (3 * LH + ROWGAP) + 40
     im = Image.new("RGB", (LEFT + PER * CW + 20, h), PAPER)

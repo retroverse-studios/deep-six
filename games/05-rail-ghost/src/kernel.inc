@@ -55,7 +55,7 @@ LaneKernel
 ReposA
         sta WSYNC
         sta HMOVE               ; 3   the object is blank: its last row was 0
-        bit lane                ; 6
+        bit klane               ; 6
 .wait
         dex
         bpl .wait               ; 5 cycles a turn, less 1
@@ -72,7 +72,7 @@ ReposA
         sta COLUP0              ; 13
         lda (gptr),y            ; 18
         sta GRP0                ; 21
-        ldx lane                ; 24
+        ldx klane               ; 24
         sta HMCLR               ; 27  24 cycles after HMOVE
         lda laneK,x             ; 31  kind << 3 | NUSIZ
         sta NUSIZ1              ; 34
@@ -117,16 +117,18 @@ LaneA
 .mask
         and lmask               ; 31
         tax                     ; 33
-        jmp LaneA               ; 36
+        cpy #4                  ; 35
+        bne LaneA               ; 38  the sleepers have lines of their own
+        jmp SleeperA
 
 ; The lane is done, on its last line. Its last object row was 0, so player
 ; 1 can be made ready for the next lane here.
 .next
-        ldx lane                ; 23
+        ldx klane               ; 23
         inx                     ; 25
         cpx #LANES              ; 27
         beq .done               ; 29
-        stx lane                ; 32
+        stx klane               ; 32
         lda gLo,x               ; 36
         sta gptr                ; 39
         lda cLo,x               ; 43
@@ -141,50 +143,50 @@ LaneA
 .done
         jmp Footer              ; 33
 
-; ---- lines 214 to 219: the rock under the lanes, the latches, the strip's six pointers
-Footer
-        sta WSYNC               ; line 214
-        lda #0                  ; 2
-        sta GRP0                ; 5   the cart, before its x
-        sta GRP1                ; 8
-        sta GRP0                ; 11  and the copies vertical delay keeps, which Text48 shows
-        lda CXP0FB              ; what the cart touched: bit 7 the playfield,
-        and #$80                ; bit 6 the lane's object
-        sta hit
-        lda CXPPMM
-        and #$80
-        lsr
-        ora hit
-        sta hit
-        sta WSYNC               ; line 215: the low bytes of Text48's six pointers,
-        ldy digs                ; now that the lanes have no more use for them
-        lda GlyphLo,y
-        sta T48Ptr
-        ldy digs+1
-        lda GlyphLo,y
-        sta T48Ptr+2
-        ldy digs+2
-        lda GlyphLo,y
-        sta T48Ptr+4
-        ldy digs+3
-        lda GlyphLo,y
-        sta T48Ptr+6
-        ldy digs+4
-        lda GlyphLo,y
-        sta T48Ptr+8
-        ldy digs+5
-        lda GlyphLo,y
-        sta T48Ptr+10           ; 60
-        sta WSYNC               ; line 216
-        sta WSYNC               ; line 217
-        sta WSYNC               ; line 218: the rock ends
-        lda #0                  ; 2
-        sta PF1                 ; 5
-        sta PF2                 ; 8
-        sta WSYNC               ; line 219
-        sta WSYNC               ; line 220
-        bit $80                 ; 3
-        lda #COL_TEXT           ; 5
-        jsr Text48              ; 11  lines 220-231
-        jmp KernelDone          ; early in line 232: overscan starts there
-FooterEnd
+; The sleepers' pair, Y = 4. The playfield is reflected, so a pattern that
+; moves would run the other way on the right half. Each line writes the
+; right half again, so the left half's pattern carries on across it: PF2
+; between its two halves, at cycle 48, as Undercut's kernel does, and PF1
+; at 54. Four sleepers' phases, picked by the distance in vertical blank,
+; need two bytes: the left half is sleepA, sleepB and the right sleepA,
+; sleepB again, each reflected. So the sleepers run with the track.
+SleeperA
+        sta WSYNC
+        sta HMOVE               ; 3
+        stx COLUPF              ; 6
+        lda (p1ptr),y           ; 11
+        sta GRP1                ; 14
+        lda sleepA              ; 17
+        sta PF1                 ; 20
+        lda sleepB              ; 23
+        sta PF2                 ; 26
+        lda (gptr),y            ; 31
+        sta g0                  ; 34
+        lda (cptr),y            ; 39
+        sta c0                  ; 42
+        lda sleepA              ; 45
+        sta PF2                 ; 48  the right half
+        lda sleepB              ; 51
+        sta PF1                 ; 54
+        sta WSYNC               ; line B
+        sta HMOVE               ; 3
+        lda g0                  ; 6
+        sta GRP0                ; 9
+        lda c0                  ; 12
+        sta COLUP0              ; 15
+        lda sleepA              ; 18
+        sta PF1                 ; 21
+        lda sleepB              ; 24
+        sta PF2                 ; 27
+        dey                     ; 29  pair 3 is rock
+        lda rockCol             ; 32
+        and lmask               ; 35
+        tax                     ; 37
+        lda sleepA              ; 40
+        nop                     ; 42
+        bit $80                 ; 45
+        sta PF2                 ; 48  the right half
+        lda sleepB              ; 51
+        sta PF1                 ; 54
+        jmp LaneA               ; 57
+LanesEnd

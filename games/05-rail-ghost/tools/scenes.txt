@@ -1,31 +1,145 @@
-# Gate 6 scenes for Rail Ghost's M1, the ROM driven as a player would. See
-# shared/tools/scenes.py. The ghost shows on odd frames.
+# Gate 6 scenes for Rail Ghost's game, from M3. See shared/tools/scenes.py.
+# The SWEEP build's kernel test has its own, in scenes-sweep.txt.
+#
+# Gopher2600 numbers frames from power-on. The stick and the button take one
+# word a command and keep it until told otherwise. Each run here is game 1,
+# started with fire on frame 10. Its middle lane is plain rail until the
+# junction down at segment 40, which a hands-off run rides past into a beam
+# at segment 47.
 
-# Power-on, a frame without the ghost: the cart riding in lane 1 with the
-# lantern full, a gap ahead of it, a beam in lane 0 and a lantern in lane 2.
-# Lanes 0 and 2 are a level darker than lane 1
-[m1-start]
+# Power-on: game 1, waiting at the start of the line
+[m3-wait]
 BREAK FR 20
 RUN
 
-# The next frame: the ghost in lane 0, under the beam's level
-[m1-start-ghost]
-BREAK FR 21
+# A run in progress, hands off, at segment 34: objects in all three lanes
+[m3-ride]
+BREAK FR 10
 RUN
-
-# Fire held: the rider ducks
-[m1-duck]
 STICK LEFT FIRE
-BREAK FR 40
+BREAK FR 12
+RUN
+STICK LEFT NOFIRE
+BREAK FR 700
 RUN
 
-# The lantern turned down to level 1, then the cart raised 6 pairs as if
-# jumping: its own lane in hue only, the other two black but for the cart.
-# The stick takes one direction a command, and keeps each until told
-[m1-dark]
-STICK LEFT LEFT
-BREAK FR 54
+# Up pressed on plain rail: the cart in the air
+[m3-jump]
+BREAK FR 10
+RUN
+STICK LEFT FIRE
+BREAK FR 12
+RUN
+STICK LEFT NOFIRE
+BREAK FR 300
 RUN
 STICK LEFT UP
-BREAK FR 60
+BREAK FR 302
+RUN
+STICK LEFT NOUP
+BREAK FR 312
+RUN
+
+# Down held: the rider ducks
+[m3-duck]
+BREAK FR 10
+RUN
+STICK LEFT FIRE
+BREAK FR 12
+RUN
+STICK LEFT NOFIRE
+BREAK FR 300
+RUN
+STICK LEFT DOWN
+BREAK FR 306
+RUN
+
+# Fire pressed just before the junction at segment 40: the cart sliding down
+# to lane 2
+[m3-junction]
+BREAK FR 10
+RUN
+STICK LEFT FIRE
+BREAK FR 12
+RUN
+STICK LEFT NOFIRE
+BREAK FR 797
+RUN
+STICK LEFT FIRE
+BREAK FR 799
+RUN
+STICK LEFT NOFIRE
+BREAK FR 809
+RUN
+
+# Hands off, into the beam at segment 47: the lane flashing
+[m3-crash]
+BREAK FR 10
+RUN
+STICK LEFT FIRE
+BREAK FR 12
+RUN
+STICK LEFT NOFIRE
+BREAK FR 945
+RUN
+
+# The flash over: the run stands where it ended, and fire starts again
+[m3-over]
+BREAK FR 10
+RUN
+STICK LEFT FIRE
+BREAK FR 12
+RUN
+STICK LEFT NOFIRE
+BREAK FR 1000
+RUN
+
+# SELECT three times: game 4, waiting
+[m3-game4]
+BREAK FR 10
+RUN
+PANEL HOLD SELECT
+BREAK FR 12
+RUN
+PANEL RELEASE SELECT
+BREAK FR 14
+RUN
+PANEL HOLD SELECT
+BREAK FR 16
+RUN
+PANEL RELEASE SELECT
+BREAK FR 18
+RUN
+PANEL HOLD SELECT
+BREAK FR 20
+RUN
+PANEL RELEASE SELECT
+BREAK FR 30
+RUN
+
+# Hands off, the junction at segment 40 coming: its signal post, arrow down,
+# ahead of the cart in lane 1
+[m3-signal]
+BREAK FR 10
+RUN
+STICK LEFT FIRE
+BREAK FR 12
+RUN
+STICK LEFT NOFIRE
+BREAK FR 760
+RUN
+
+# Right held for a second: the cart nudged forward to the front of its window,
+# 32 pixels ahead of its rest place
+[m3-nudge]
+BREAK FR 10
+RUN
+STICK LEFT FIRE
+BREAK FR 12
+RUN
+STICK LEFT NOFIRE
+BREAK FR 200
+RUN
+STICK LEFT RIGHT
+BREAK FR 270
 RUN

@@ -26,6 +26,9 @@ all 28,800 pixels:
   - on a ghost frame, the ghost in its lane at the riding height in pale
     blue, unless the cart reaches into that lane;
   - the black bar HMOVE leaves over pixels 0 to 7 of every lane line;
+  - the sleepers, 8 pixels on and 8 off at the phase the RAM says, carried
+    on across the right half of the line where the playfield reflects;
+  - the cart at its x, from its rest place to 31 pixels in front;
   - the rock under the lanes, then two black lines.
 
 Colours are taken from the pictures: each TIA colour's RGB is the commonest
@@ -35,6 +38,9 @@ After each frame it reads `hit`, the byte the ROM makes from the TIA's
 collision latches under the lanes, and compares it with what the picture's
 own pixels say: the cart's (or the ghost's) against the playfield and
 against the lanes' objects.
+
+On every sample without the ghost on the screen it also checks the
+model's touch(), which gate 8 uses for the latches, against them.
 
 It also checks that every frame is 262 lines, and that the samples cover
 an object that can be seen at every x from 0 to 159, every kind, every copy setting, every mask,
@@ -57,10 +63,11 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "..", "..", "shared", "tools"))
 from scenes import gopher, unscale  # noqa: E402
 from vcs import symbols  # noqa: E402
+import railghost_model as model  # noqa: E402
 
 FIRST, LAST = 40, 219
 LINES = LAST - FIRST + 1
-STATE = [("frameCnt", 1), ("cartG", 1), ("pose", 1), ("ghostLane", 1), ("rockCol", 1),
+STATE = [("frameCnt", 1), ("cartG", 1), ("cartX", 1), ("sleep", 1), ("pose", 1), ("ghostLane", 1), ("rockCol", 1),
          ("objX", 3), ("laneK", 3), ("mask", 3)]
 NBYTES = sum(n for _, n in STATE)
 BLACK = 0
@@ -115,8 +122,8 @@ class Rom:
         self.sym = sym
         self.row_pf = self.table("RowPF", 27)
         self.row_col = self.table("RowCol", 27)
-        self.kind_pic = self.table("KindPic", 8)
-        self.kind_col = self.table("KindCol", 8)
+        self.kind_pic = self.table("KindPic", 9)
+        self.kind_col = self.table("KindCol", 9)
         self.obj_page = sym["ObjPics"] & 0xFF00
         self.pose = [(self.table("CartRide", 10), self.table("ColRide", 10)),
                      (self.table("CartDuck", 10), self.table("ColDuck", 10))]
@@ -159,6 +166,8 @@ def expected(st, rom, p1x):
             h = x if x < 80 else 159 - x
             if h < 16:
                 on = False
+            elif pf == "sleepers":                      # the left half's pattern carried on across the right
+                on = x < 144 and ((x - 16) // 4 + st["sleep"]) % 4 < 2
             elif h < 48:
                 on = bool(pf >> (7 - (h - 16) // 4) & 1)
             else:
@@ -180,7 +189,7 @@ def expected(st, rom, p1x):
         bits, col = fig
         for k in range(8):
             if bits >> (7 - k) & 1:
-                me |= {rom.cart_x + 1 + 2 * k + d for d in range(2)}   # a wide player is a pixel late
+                me |= {st["cartX"] + 1 + 2 * k + d for d in range(2)}   # a wide player is a pixel late
         for x in me:
             px[x] = col
         if hmove:
@@ -209,7 +218,7 @@ def expected(st, rom, p1x):
         fig = cart_row(st, rom, lane, 27)
         out.append(line(pf, pfcol, None, fig, True))    # line B
         for y in range(26, -1, -1):
-            pf = rom.row_pf[y]
+            pf = "sleepers" if y == 4 else rom.row_pf[y]
             pfcol = (rom.row_col[y] or st["rockCol"]) & m
             obj = (x, nus, rom.object_row(kind, y), ocol)
             out.append(line(pf, pfcol, obj, fig, True))
@@ -282,10 +291,17 @@ def main():
         cover["mask"].update(st["mask"])
         cover["cart"].add(st["cartG"])
         cover["pose"].add(st["pose"])
+        cover["cart x"].add(st["cartX"])
+        cover["sleepers"].add(st["sleep"])
         cover["ghost"].add(st["ghostLane"] if st["frameCnt"] & 1 else 3)
         cover["touch"].add(touches[i])
         wrong_hit = "" if st["hit"] == touches[i] else \
             f"; the latches said ${st['hit']:02X} and the picture's pixels say ${touches[i]:02X}"
+        if not (st["frameCnt"] & 1 and st["ghostLane"] < 3):    # the model's touch(), on a frame with no ghost
+            cover["model touch"].add(True)
+            mt = model.touch_kernel(st["cartG"], st["pose"], st["objX"], st["laneK"], st["cartX"], st["sleep"])
+            if mt != st["hit"]:
+                wrong_hit += f"; the model's touch() says ${mt:02X}"
         if wrong or total != 262 or wrong_hit:
             bad += 1
             if args.keep:
@@ -300,9 +316,10 @@ def main():
         print(f"  FAIL  these TIA colours look like black in the picture: {alike}")
     xs, gs = cover["object x"], cover["cart"]           # an object x counts only if the object could be seen
     bits = [any(h & m for h in cover["touch"]) and any(not h & m for h in cover["touch"]) for m in (0x80, 0x40)]
-    full = (xs == set(range(160)) and cover["kind"] == set(range(8)) and cover["copies"] == set(range(8))
+    full = (xs == set(range(160)) and cover["kind"] == set(range(9)) and cover["copies"] == set(range(8))
             and cover["mask"] == set(MASKS) and gs == set(range(93)) and cover["pose"] == {0, 1}
-            and cover["ghost"] == {0, 1, 2, 3} and all(bits))
+            and cover["ghost"] == {0, 1, 2, 3} and all(bits) and cover["sleepers"] == {0, 1, 2, 3}
+            and cover["cart x"] == set(range(32, 64)))
     if not full:
         print(f"  FAIL  the samples did not cover everything: {160 - len(xs)} places of a visible object missing, kinds "
               f"{sorted(cover['kind'])}, copies {sorted(cover['copies'])}, masks {sorted(cover['mask'])}, "

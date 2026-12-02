@@ -95,6 +95,22 @@ The handoff brief gives each later spec one pass before its game starts, to fold
 - **Up is remembered for 8 frames and fire for 12.** A press of up that would land in the next hole, made within 8 frames of its edge, jumps at the edge.
 - **Coloured objects are 16 pixels wide or less:** beams, ramps and barricades twice as wide as a player, lanterns and gems single. Each appears whole at the right end of the rails and goes whole at the left. A gap is black and shows at every x.
 
+**M3 as built** (`src/game.inc`, decision 66), where it differs from sections 2, 3, 6 and 7, and from the model block above:
+
+- **The numbers the author tunes are in `src/tune.inc`,** one place each: how sparse the hazards are (`SPACING`), the speed and where it levels off (`SPEED_STEP`, `SPEED_TOP`), and the jump's window (`JUMP_PX`, `JUMP_EARLY`, `LATE_GRACE`). The model reads the same file, so the proof and gate 8 follow a change.
+- **What the cart touched comes from the collision latches,** read under the lanes, and it is the object in the cart's own lane. A gap's picture is a hole through the rail, the sleepers and two rows of rock, so the cart touches it only with its wheels, only while it rides. The model above had the cart's middle over the hole.
+- **A late jump counts.** The wheels may be over a hole for 4 frames, `LATE_GRACE`, before the cart falls, and up pressed in those frames jumps. A jump that waits for the edge waits for the frame its front wheel would reach the hole.
+- **The double gap is a ninth kind,** with its own picture, so a lane's kind takes four bits.
+- **One segment is made a frame at most.** A new run starts with segment 0 made and makes 1 to 3 in its first frames. They are plain rail.
+- **A run's states:** waiting, riding, crashed and over. A crash freezes the cart and flashes its lane, 8 frames black and 8 lit, for 48 frames. Then the run is over, and the picture stays where it ended. Fire starts a run from waiting or over. RESET starts one at any time. SELECT picks the next game and waits. The press that starts a run is still held, so a junction needs a press of its own.
+- **The strip** is four digits of distance in segments, a blank and the game number. The lantern's pips wait for M4.
+- **Not yet:** the ghost, the lantern's drain and the masks, sound, the title card and the ending. Every lane is at full light.
+- **A junction is a white signal post with an arrow over it,** up or down, where M1 had a short ramp in the rail's blue. The author could not tell the ramp from the rail and dropped a lane without knowing why. White is apart from every other object's colour. Under the lantern's darkest mask it is black, where a colour would keep its hue (decision 66).
+- **The sleepers run with the track,** so the rail is seen to move under the wheels. They are 8 pixels on and 8 off, fixed to the line, in four phases by the distance. The playfield is reflected, so the kernel writes each sleeper line's right half again, at cycles 48 and 54, to carry the pattern across (decision 67).
+- **Left and right nudge the cart,** as section 2 now says. First guesses, in `tune.inc`: a window of 32 pixels in front of the rest place, a top speed of 0.75 pixels a frame, built by 1/16 a frame each frame, and a drift back of 0.25 a frame with the stick let go. The cart's back on the track is the scroll and the nudge, and the jump, the junctions and the collisions all use it.
+- **A frame that decides a jump makes no segment.** The two together left overscan under a line. The segment comes the frame after.
+- **RAM** is 107 bytes of 128, with a stack of 8. Section 7 had 69 and 6. The ghost's 21 do not fit yet: M5 has to find about 10.
+
 ## 1. Why this one, and what to stay clear of
 
 No mine-cart game, no three-lane runner with junctions, and no game that dims its picture as a light runs down was found on the 2600. Single-lane runners exist in 4K. Keystone Kapers has stacked floors. Haunted House and H.E.R.O. have darkness.
@@ -118,9 +134,11 @@ Ride out. The line is 400 segments long and ends in daylight at the mine mouth. 
 | Up | Jump |
 | Down | Duck |
 | Fire | Take the next junction |
-| Left, right | Nothing |
+| Left, right | Nudge the cart forward and back along its lane |
 
-The cart never stops and never changes speed by your hand. Three actions, each for one kind of obstacle. It plays like a rhythm game.
+The cart never stops, and the line runs under it at a speed set by distance alone. Three actions, each for one kind of obstacle. It plays like a rhythm game.
+
+Left and right were to do nothing. The author played M3 and felt he was sitting on a shelf, not riding a track, with nothing to do between obstacles. So right creeps the cart forward along its lane and left lets it back, within 32 pixels in front of its rest place, and with the stick let go it drifts back to rest. Further forward there is less to see ahead. The scroll, and so the distance, the speed and the ghost's place, do not change: the ghost is drawn at the cart's x, so it stays level with you (decision 67).
 
 ### The track
 
