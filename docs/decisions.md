@@ -982,6 +982,47 @@ The author asked whether the end of each game could hand the player the thing th
 13. **Cost.** ROM 2,696 bytes free of 4,064, with the test's logic, 218 bytes, still in. The kernel is 143 bytes and its footer 95, 238 in all, where the spec allowed 340, or 440 with its margin. Its set-up in vertical blank is 187 and its tables 70. The cart's pictures are 132 and the objects' 178, where the spec allowed 80 for every sprite, mostly blank rows. RAM 53 of 128 with a stack of 4. Vertical blank keeps 28.1 lines spare and overscan 21.1.
 14. **Next: M2, on the model first.** The generator, its rules and the track proof, with the jump's length and the duck's time from the game's own tables.
 
+## 65. Rail Ghost's M2: the model
+
+**Status:** Built by the implementer, 2026-12-02, after the coordinator said to go on to M2 with the model first. M2 is for the author to review before any of it goes into the cartridge, which is unchanged. Every number is a first guess.
+
+1. **The model,** `games/05-rail-ghost/tools/railghost_model.py`, makes a game's line from its seed and plays a run a frame at a time from a list of inputs, for gate 8 later. The line is made a segment at a time from the series' LFSR, three 3-bit codes a step, with the rules after. The cart's position is pixels and a fraction byte, as the cartridge will keep it. The lantern is a stub that drains and fills, and the ghost's record is kept as a list. Sound and the mark are left for M5 and M6.
+2. **Where the spec left a rule open, or could not be met, the model chose:**
+   - **Spacing.** A lane's objects are at least 5 segments apart, because the kernel draws one object a lane and an object needs the screen for 5. The spec's rule that a gap or beam is not followed by another within two segments is then always met. A rider meets a gap, a double gap or a beam in his own lane about every 3 seconds: 22 to 27 in a run.
+   - **The gap** is a hole 16 pixels long in the middle of its segment. **The double gap** is its own picture, a hole the whole 32. About half the gaps are double, by a spare bit of the LFSR, from segment 24.
+   - **The jump** is 48 pixels long at every speed, so it always clears one gap and never two: 32 frames at the slowest and 14 at the fastest. The spec had 24 frames at the slowest, 36 pixels, which would clear a double gap only from a 4-pixel window. The cart falls when its middle is over a hole while it is on the rail.
+   - **Early presses.** Up is remembered for 8 frames and fire for 12, so a press made in a slide or a jump counts when the cart is back on the rail. A press of up within 8 frames of a hole's edge, which would land in the hole, jumps at the edge. There is no grace for a late press.
+   - **The duck** is held, as the spec says. A beam the cart overlaps crashes it unless it is ducking on the rail, and a jump into a beam crashes it.
+   - **A junction** is taken where the cart's middle crosses its ramp point, 8 pixels into the segment, on the rail with fire remembered. The slide takes 12 frames and nothing touches the cart while it slides. Its far end is plain rail for its own segment and the next two, where the spec had one: with one, a cart could slide into a lane 16 pixels before a double gap, which at top speed is under five frames.
+   - **A barricade** comes 5 to 7 segments after its lane's junction, with nothing between, and only if no junction from another lane has led into the lane since. The spec had two segments, which the spacing does not allow.
+   - **The opening.** Plain rail to segment 7. Gaps, lanterns and gems from 8. Beams and double gaps from 24. The first junction is placed at 40 in the middle lane, where the cart starts, up or down by a bit of the LFSR, with nothing else in any lane from 36 to 44. Junctions come from 48 and barricades from 56. The last four segments are plain. "Lanterns and gems come from the start" was read as from 8, with the first gaps, since 0 to 7 are plain rail.
+   - **Lanterns** come half as often as the other codes, by a spare bit. A run rides through 2 to 8 of them, and the stub's drain of a level every 480 frames leaves the lantern at 0 to 3 at daylight. That balance is M4's.
+   - **Speed** starts at 1.5 pixels a frame and rises 40/256 every 16 segments, reaching 3.5 at segment 208, and holds there. A run is then 4,663 frames, 77.7 seconds. The spec's 70 to 80 seconds cannot be had with a rise that lasts the whole line: rising to 3.5 only at segment 384 takes 91 seconds. So the click's tempo stops rising halfway.
+   - **The edge rule.** The kernel shows a coloured object in the black edges. So every coloured object is 16 pixels wide or less: beams, ramps and barricades twice a player's width, lanterns and gems single. Each is shown only while wholly between x 16 and 143. It appears whole at the right end of the rails and goes whole at the left. The cart is at x 32, so an object 16 wide is past the cart when it goes. A gap is black and is shown at every x, so it slides in and out a pixel at a time. M1's beam and barricade pictures were four times wide and become twice.
+   - **The ghost's record** is the lane after each junction the cart passes, taken or not, and stops at 64.
+3. **The seeds** were chosen by `tools/find_seeds.py`, as Downclimb's cave was. It tried 4,096 seeds and kept the 961 lines with at least 4 barricades, at least 8 double gaps, 10 to 20 lanterns, and junctions up and down within a third of each other. It scored them on how evenly the hazards come: ten for each 50-segment stretch from 56 with at least six hazards, less the widest stretch without one. The best 24 all pass the proof. The four best are games 1 to 4, fewest hazards first: `$B2BE`, `$8F74`, `$AAE5` and `$DF20`. The first seeds tried passed the proof too, but game 1's had no barricade.
+4. **The lines,** counted by kind:
+
+   | Game | Seed | Gaps | Double gaps | Beams | Junctions up | Junctions down | Lanterns | Gems | Barricades |
+   |---|---|---|---|---|---|---|---|---|---|
+   | 1 | `$B2BE` | 21 | 20 | 40 | 25 | 30 | 19 | 33 | 4 |
+   | 2 | `$8F74` | 19 | 19 | 43 | 27 | 30 | 20 | 32 | 5 |
+   | 3 | `$AAE5` | 23 | 19 | 41 | 22 | 32 | 13 | 33 | 5 |
+   | 4 | `$DF20` | 24 | 14 | 49 | 24 | 30 | 18 | 38 | 4 |
+
+   `games/05-rail-ghost/track/game1.png` to `game4.png` chart each line, three lanes by 400 segments, with the proof's way through drawn on it.
+5. **Checked.** `tools/prove_track.py`, gate 7, plays the model's own frame and keeps every state the cart can be in, trying up only within reach of a hole, fire only on the frame a ramp is crossed and down only under a beam. A way through found that way is a way through. For each game: the line can be ridden to daylight; from every lane the cart can be in as it enters a segment, 860 to 917 places a game, some way survives the next 8 segments, apart from the 9 to 22 places between a junction and its barricade, which are doomed as the spec means; the most junctions a run can pass is 31 to 37, of the ghost's 64; no barricade can be reached without its junction; and in no lane do two objects need the screen at once. `make walk` also walks the LFSR's whole period, 65,535 segments without the opening and at top speed: 183,559 places checked, none doomed but by design, and 688 barricades, none reachable without its junction. Four models broken on purpose each fail: a jump of 30 pixels, a slide of 60 frames, a spacing of 2 and a far end of one segment. `tools/ride_route.py` rides each game's way through on the model to daylight, and again with every up pressed 7 frames before the hole's edge and every fire 11 frames before the ramp.
+6. **What the author should judge,** with the charts:
+   - whether a hazard in his own lane every 3 seconds is enough for a rhythm game, or the spacing should cost the kernel a second object a lane;
+   - the jump, 48 pixels, and the window for pressing up, measured on the model: 8 frames for a double gap at top speed and 10 near the slowest, 9 and 19 for a single gap;
+   - no grace for a late jump;
+   - the speed holding at 3.5 from segment 208, for a run of 78 seconds;
+   - the opening, and the first junction at 40 coming alone;
+   - junctions, about 55 a line, more than any other kind;
+   - coloured objects appearing whole at the right end of the rails, 80 pixels before the cart for a beam;
+   - the seeds' order by number of hazards, which differs by only 6 from game 1 to game 4.
+7. **For the cartridge, at M3:** a ninth picture for the double gap, so the lane's kind takes four bits; the gap's picture becomes the 16-pixel hole; beams, ramps and barricades become twice as wide.
+
 ## Open
 
 1. **Licence.** Settled by decision 31: MIT for code, CC BY-NC 4.0 for text.

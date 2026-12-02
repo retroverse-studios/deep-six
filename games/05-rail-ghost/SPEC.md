@@ -82,6 +82,19 @@ The handoff brief gives each later spec one pass before its game starts, to fold
 - **RAM.** The lanes take 18 bytes, section 7's 12 and the cart's two pointers for each lane. The kernel's scratch is six of Text48's bytes, so section 7's 10 are not needed.
 - **Cost.** The kernel is 143 bytes and the footer under it 95, 238 in all, where section 8 allowed 340, or 440 with its margin. Its set-up in vertical blank is 187 bytes and its tables 70. The cart's pictures and colours are 132 bytes and the objects' 178, where section 8 allowed 80 for every sprite. The blank rows are most of it.
 
+**The line, on the model** (decision 65, `tools/railghost_model.py`), proposed and waiting on the author. Where it differs from sections 2, 5 and 6:
+
+- **A lane's objects are at least 5 segments apart.** The kernel draws one object a lane, and an object needs the screen for 5 segments. Section 5's two segments for gaps and beams is then always met.
+- **A barricade comes 5 to 7 segments after its lane's junction,** with nothing between. Section 5 had two.
+- **A junction's far end is plain rail for three segments,** its own and the next two, so a cart that slides in lands at least 46 pixels before anything. Section 5 had one.
+- **A gap is a hole 16 pixels long in the middle of its segment. A double gap is its own picture, the whole 32.** About half the gaps are double, from segment 24.
+- **The opening:** plain rail to segment 7, gaps, lanterns and gems from 8, beams and double gaps from 24, the first junction placed at 40 in the middle lane with nothing else from 36 to 44, junctions from 48 and barricades from 56. The last four segments are plain.
+- **Lanterns come half as often as the other codes.**
+- **Speed starts at 1.5 pixels a frame and rises 40/256 every 16 segments,** to 3.5 at segment 208, and holds there. A run takes 4,663 frames, 77.7 seconds. A rise to 3.5 that lasted the whole line would take 91 seconds.
+- **A jump is 48 pixels long at every speed,** 32 frames at the slowest and 14 at the fastest. The cart falls when its middle is over a hole and it is on the rail.
+- **Up is remembered for 8 frames and fire for 12.** A press of up that would land in the next hole, made within 8 frames of its edge, jumps at the edge.
+- **Coloured objects are 16 pixels wide or less:** beams, ramps and barricades twice as wide as a player, lanterns and gems single. Each appears whole at the right end of the rails and goes whole at the left. A gap is black and shows at every x.
+
 ## 1. Why this one, and what to stay clear of
 
 No mine-cart game, no three-lane runner with junctions, and no game that dims its picture as a light runs down was found on the 2600. Single-lane runners exist in 4K. Keystone Kapers has stacked floors. Haunted House and H.E.R.O. have darkness.

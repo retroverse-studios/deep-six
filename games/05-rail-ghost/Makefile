@@ -14,7 +14,7 @@ GATES   := $(PY) $(SHARED)/tools/gates.py --rules tools/timing.py
 ON_ROM  := --rom $(ROM) --sym $(SYM) --lst $(LST)
 ON_SWEEP := --rom $(SWEEP) --sym build/sweep.sym --lst build/sweep.lst
 
-all: $(ROM) $(SWEEP) gates
+all: $(ROM) $(SWEEP) gates proof ride
 
 # The lane objects' pictures.
 src/objects.inc: tools/make_tables.py
@@ -64,9 +64,27 @@ pictures: $(ROM) $(SWEEP)
 sweep: $(SWEEP)
 	$(PY) tools/lane_sweep.py $(SWEEP) build/sweep.sym --samples 300
 
+# Gate 7, on the model: each game's line can be ridden, from every lane the
+# cart can be in, with no barricade reached without its junction and no
+# lane needing two objects on the screen. It keeps a way through each line.
+proof:
+	$(PY) tools/prove_track.py --route build/routes
+
+# The same, and the LFSR's whole period of 65,535 segments: about a minute.
+walk:
+	$(PY) tools/prove_track.py --route build/routes --walk
+
+# Each way through ridden on the model, and again with every press early.
+ride: proof
+	$(PY) tools/ride_route.py build/routes
+
+# Charts of the four lines (track/), for the author.
+track: proof
+	$(PY) tools/track_pictures.py track build/routes
+
 run: $(ROM)
 	@echo "Stella keys: up and down move the cart, left and right turn the lantern"
 	@echo "down and up, Space ducks. F2 brings back the first screen (Fn held on a Mac laptop)."
 	stella $(ROM)
 
-.PHONY: all gates quick pictures sweep run
+.PHONY: all gates quick pictures sweep proof walk ride track run
