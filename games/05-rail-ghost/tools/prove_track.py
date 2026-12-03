@@ -203,6 +203,18 @@ def on_screen(line):
     return faults
 
 
+def slipped_check(line):
+    """-> faults: a slipped rail without a pit above it, or an upper-lane pit without its piece."""
+    faults = []
+    for s, seg in enumerate(line):
+        for ln, k in enumerate(seg):
+            if k == m.BEAM and (ln == 0 or seg[ln - 1] not in m.HOLES):
+                faults.append(f"segment {s}, lane {ln}: slipped rail without pit above")
+            if k in m.HOLES and ln < m.LANES - 1 and seg[ln + 1] != m.BEAM:
+                faults.append(f"segment {s}, lane {ln}: pit without slipped rail below")
+    return faults
+
+
 def start_run(game):
     g = m.Game(game - 1)
     g.new_run(m.PLAY)
@@ -261,6 +273,10 @@ def prove(game, route_dir=None):
     crowd = on_screen(line)
     out.append((not crowd, "every lane's object is off the screen before the next takes its slot"
                 + (": " + "; ".join(crowd[:3]) if crowd else "")))
+    slipped = slipped_check(line)
+    np = sum(seg.count(m.BEAM) for seg in line)
+    out.append((not slipped, f"all {np} slipped rails sit under a pit, and every upper-lane pit drops one"
+                + (": " + "; ".join(slipped[:3]) if slipped else "")))
     return game, out, all(r for r, _ in out)
 
 
@@ -337,7 +353,7 @@ def walk(seed):
     checked, fails, skipped = (sum(r[i] for r in res) for i in range(3))
     first = next((r[3] for r in res if r[3]), None)
     line = m.make_line(seed, WALK, cap=False)
-    return checked, fails, skipped, first, m.counts(line), barricade_check(line) + on_screen(line)
+    return checked, fails, skipped, first, m.counts(line), barricade_check(line) + on_screen(line) + slipped_check(line)
 
 
 def main():

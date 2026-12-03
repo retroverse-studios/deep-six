@@ -123,10 +123,45 @@ Generate
 
 ; NextSeg: the generator's step, Gen.next() in the model. kinds is the
 ; segment's three objects. genSeg goes up by one.
+; jok,x bit 0: the lane's last object is a junction, and nothing has led in
+; since. Bits 7..1: a waiting break in lane x (bit 7 set, bits 4..1 the pit
+; kind shifted left 1), waiting for lane x+1 to clear.
         SUBROUTINE
 NextSeg
         jsr Rand16              ; A = randLo
         tay
+        lda genHi               ; quiet windows: 36..44 and the last four
+        bne .hiCheck
+        lda genLo
+        cmp #QUIET_FROM
+        bcc .gen
+        cmp #QUIET_TO+1
+        bcc .quiet
+        bcs .gen
+.hiCheck
+        lda genLo
+        cmp #<(LINE-LAST_PLAIN)
+        bcc .gen
+.quiet                          ; A = genLo; 40 can only come with genHi = 0
+        ldx #0
+        stx kinds
+        stx kinds+1
+        stx kinds+2
+        stx s4
+        cmp #FIRST_JUNCTION
+        bne .toCount
+        ldy #K_JDOWN            ; the first junction, placed in lane 1
+        lda randHi
+        and #8
+        beq .down
+        ldy #K_JUP
+.down
+        sty kinds+1
+        jmp .farPass            ; s4 becomes 1 or 4, so .fire will not fire
+.toCount
+        jmp .countPass
+.gen
+        tya
         and #7
         sta kinds
         tya
@@ -147,44 +182,17 @@ NextSeg
         ora s4
         and #7
         sta kinds+2
-        ldx #0
+        ldx #LANES-1
 .lane
-        lda kinds,x
-        cmp #K_GAP              ; a double gap
-        bne .notGap
-        lda randHi
-        and #2
-        beq .gapDone
-        lda #K_GAP2
-        sta kinds,x
-.gapDone
-        lda kinds,x
-.notGap
-        cmp #K_LANTERN          ; lanterns half as often
-        bne .notLantern
-        lda randHi
-        and #4
-        bne .notLantern
-        jmp .plain
-.notLantern
-        lda genHi               ; the cap by distance
-        bne .past255
-        ldy kinds,x
-        lda genLo
-        cmp FromSeg,y
+        lda since,x             ; spacing, and a junction's far end
+        cmp #SPACING
         bcc .plain
-        cmp #QUIET_FROM
-        bcc .capped
-        cmp #QUIET_TO+1
-        bcc .plain
-        bcs .capped
-.past255
-        lda genLo               ; the last four segments
-        cmp #<(LINE-LAST_PLAIN)
-        bcs .plain
-.capped
-        lda kinds,x             ; no junction out of the top or the bottom lane
-        cmp #K_JUP
+        lda far,x
+        bne .plain
+        lda kinds,x
+        cmp #K_BEAM             ; nothing hangs unless a pit is above it
+        beq .plain
+        cmp #K_JUP              ; no junction out of the top or the bottom lane
         bne .notUp
         cpx #0
         beq .plain
@@ -194,45 +202,79 @@ NextSeg
         cpx #LANES-1
         beq .plain
 .notDown
-        lda since,x             ; spacing, and a junction's far end
-        cmp #SPACING
-        bcc .plain
-        lda far,x
-        bne .plain
-        lda kinds,x             ; a barricade: only after its lane's junction
-        cmp #K_BARRICADE
-        bne .next
+        cmp #K_BARRICADE        ; a barricade: only after its lane's junction
+        bne .notBar
         lda jok,x
-        beq .plain
+        lsr
+        bcc .plain
         lda since,x
         cmp #BARRICADE_AFTER+1
-        bcc .next
+        bcs .plain
+        bcc .cap
+.notBar
+        cmp #K_LANTERN          ; lanterns half as often
+        bne .notLan
+        lda randHi
+        and #4
+        beq .plain
+        bne .cap
+.notLan
+        cmp #K_GAP              ; a double gap
+        bne .cap
+        lda randHi
+        and #2
+        beq .cap
+        lda #K_GAP2
+        sta kinds,x
+.cap
+        lda genHi               ; the cap by distance
+        bne .reqCheck
+        ldy kinds,x
+        txa                     ; lane 0 pits drop pieces into lane 1: from segment 24
+        bne .from
+        cpy #K_GAP
+        bne .from
+        iny                     ; FromSeg[K_BEAM] = 24
+.from
+        lda genLo
+        cmp FromSeg,y
+        bcc .plain
+.reqCheck
+        cpx #LANES-1            ; an upper-lane pit waits for the lane under it
+        beq .next
+        lda kinds,x
+        cmp #K_GAP
+        beq .req
+        cmp #K_GAP2
+        bne .next
+.req
+        ldy jok,x
+        bmi .plain              ; already waiting
+        asl                     ; K_GAP(1)->$02, K_GAP2(8)->$10
+        ora #$80
+        ora jok,x
+        sta jok,x
 .plain
         lda #0
         sta kinds,x
 .next
-        inx
-        cpx #LANES
-        bcc .lane
+        dex
+        bpl .lane
 
-        lda genHi               ; the first junction, placed
-        bne .notFirst
-        lda genLo
-        cmp #FIRST_JUNCTION
-        bne .notFirst
+        ldx #LANES-2            ; keep a waiting pair's two lanes clear
+.sup
+        lda jok,x
+        bpl .supNext
         lda #0
-        sta kinds
-        sta kinds+2
-        ldy #K_JDOWN
-        lda randHi
-        and #8
-        beq .down
-        ldy #K_JUP
-.down
-        sty kinds+1
-.notFirst
-        lda #0                  ; a junction's far end is plain rail
-        sta s4                  ; bits 0 to 2: entered
+        sta kinds,x
+        sta kinds+1,x
+.supNext
+        dex
+        bpl .sup
+
+.farPass
+        ldy #0                  ; a junction's far end is plain rail
+        sty s4                  ; bits 0 to 2: entered
         ldx #0
 .far
         lda kinds,x
@@ -240,13 +282,11 @@ NextSeg
         beq .up
         cmp #K_JDOWN
         bne .farNext
-        lda #0                  ; down: the lane under it
-        sta kinds+1,x
+        sty kinds+1,x           ; down: the lane under it
         lda EnterBit+1,x
         bne .enter
 .up
-        lda #0
-        sta kinds-1,x
+        sty kinds-1,x
         lda EnterBit-1,x
 .enter
         ora s4
@@ -256,7 +296,34 @@ NextSeg
         cpx #LANES
         bcc .far
 
-        ldx #0                  ; each lane's counters
+        ldx #LANES-2            ; fire a waiting pair when both lanes are clear
+.fire
+        ldy jok,x
+        bpl .fireNext
+        lda since,x
+        cmp #SPACING
+        bcc .fireNext
+        lda since+1,x
+        cmp #SPACING
+        bcc .fireNext
+        lda far,x
+        ora far+1,x
+        ora kinds+1,x
+        ora s4
+        bne .fireNext
+        sta jok,x               ; A = 0: clear the waiting break
+        tya
+        and #$7E
+        lsr
+        sta kinds,x
+        lda #K_BEAM
+        sta kinds+1,x
+.fireNext
+        dex
+        bpl .fire
+
+.countPass
+        ldx #LANES-1            ; each lane's counters
 .count
         lda far,x
         beq .farDone
@@ -267,34 +334,28 @@ NextSeg
         beq .notEntered
         lda #FAR_END-1
         sta far,x
+        lsr jok,x               ; clear bit 0, keep any waiting break
+        asl jok,x
 .notEntered
         lda kinds,x
-        beq .empty
+        beq .keep
         ldy #0
         sty since,x
+        lsr jok,x
+        asl jok,x
         cmp #K_JUP
         beq .isJ
         cmp #K_JDOWN
-        bne .notJ
+        bne .keep
 .isJ
-        iny
-.notJ
-        sty jok,x
-.empty
-        lda s4
-        and EnterBit,x
-        beq .keep
-        lda #0
-        sta jok,x
+        inc jok,x
 .keep
-        lda since,x
-        cmp #255
-        beq .sat
         inc since,x
+        bne .sat
+        dec since,x
 .sat
-        inx
-        cpx #LANES
-        bcc .count
+        dex
+        bpl .count
         inc genLo
         bne .rts
         inc genHi

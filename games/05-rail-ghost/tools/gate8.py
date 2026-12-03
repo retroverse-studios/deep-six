@@ -232,6 +232,8 @@ def play(args):
             events["frames nudged right forward"] += 1
         if before == m.PLAY and g.gState == m.CRASH and g.nudP:
             events["crashes while nudged"] += 1
+        if g.gState == m.PLAY and (g.gen.jok[0] & 0x80 or g.gen.jok[1] & 0x80):
+            events["frames with a break waiting"] += 1
         want, got = model_state(g), rom_state(run, sym)
         diff = [k for k in want if want[k] != got[k]]
         rom_hit = run.m.ram[sym["hit"] & 0x7F]
@@ -290,7 +292,7 @@ def main():
         print(f"  FAIL  game {r['game']}, {r['kind']} {r['seed']}: {r['fail']}")
     need = ["crashes at a gap", "crashes at a beam", "crashes at a barricade", "junctions taken up",
             "junctions taken down", "runs to daylight", "frames in the late grace", "frames waiting for an edge",
-            "frames nudged right forward", "crashes while nudged"]
+            "frames nudged right forward", "crashes while nudged", "frames with a break waiting"]
     missing = [k for k in need if not events[k]]
     if missing and not fails:
         print(f"  FAIL  no run had: {', '.join(missing)}")

@@ -45,9 +45,12 @@ KINDS = [
     # rail, the sleepers and two rows of rock. The cart touches it with its
     # wheels, on the rail's first line, only while it rides
     (1, "Gap", pic({y: 0b00111100 for y in range(2, 6)})),
-    # a beam across the tunnel at head height, hung from the roof at both ends.
-    # The standing rider's helmet is on Y 15 and 14; ducking, his crown is on 13
-    (2, "Beam", pic({15: H, 14: H, **{y: 0b10000001 for y in range(16, 23)}})),
+    # a slipped rail: a bent length of broken rail hanging down from the pit
+    # above, with sleeper notches along its top (Y 16) and a solid bar across
+    # the tunnel at head height (Y 15 and 14). The standing rider's helmet is
+    # on Y 15 and 14; ducking, his crown is on 13
+    (2, "Beam", pic({22: 0b11000000, 21: 0b11000000, 20: 0b01100000, 19: 0b01100000,
+                     18: 0b00110000, 17: 0b00110000, 16: 0b01010101, 15: H, 14: H})),
     # a junction: a signal post standing on the rail, as tall as the tunnel,
     # with an arrow over it, a row apart, pointing to the lane the junction
     # leads to. White, so it reads as a sign and not as more rail

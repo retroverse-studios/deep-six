@@ -143,3 +143,52 @@ RUN
 STICK LEFT RIGHT
 BREAK FR 270
 RUN
+
+# A double pit in lane 0 with its slipped rail hanging directly under it in lane 1
+[m3b-slipped]
+BREAK FR 10
+RUN
+STICK LEFT FIRE
+BREAK FR 12
+RUN
+STICK LEFT NOFIRE
+BREAK FR 905
+RUN
+
+# Down held: the rider ducks under the slipped rail at segment 47, with its pit above
+[m3b-duck]
+BREAK FR 10
+RUN
+STICK LEFT FIRE
+BREAK FR 12
+RUN
+STICK LEFT NOFIRE
+BREAK FR 915
+RUN
+STICK LEFT DOWN
+BREAK FR 927
+RUN
+
+# After ducking segment 47, up pressed for segment 53: the cart at the top of
+# its jump over the pit in lane 1, with the slipped rail hanging under it in lane 2
+[m3b-jump]
+BREAK FR 10
+RUN
+STICK LEFT FIRE
+BREAK FR 12
+RUN
+STICK LEFT NOFIRE
+BREAK FR 915
+RUN
+STICK LEFT DOWN
+BREAK FR 945
+RUN
+STICK LEFT NODOWN
+BREAK FR 1016
+RUN
+STICK LEFT UP
+BREAK FR 1018
+RUN
+STICK LEFT NOUP
+BREAK FR 1028
+RUN

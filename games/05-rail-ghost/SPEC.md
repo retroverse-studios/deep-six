@@ -111,6 +111,35 @@ The handoff brief gives each later spec one pass before its game starts, to fold
 - **A frame that decides a jump makes no segment.** The two together left overscan under a line. The segment comes the frame after.
 - **RAM** is 107 bytes of 128, with a stack of 8. Section 7 had 69 and 6. The ghost's 21 do not fit yet: M5 has to find about 10.
 
+**M3b as built: the slipped track** (`src/game.inc`, `tools/make_tables.py`, decision 68, 2026-12-03). Where sections 2, 4 and 5 disagree with this, this is right:
+
+- **Nothing hangs in a tunnel unless a pit is above it.** Raw beam rolls become plain rail. Where a rail in lane 0 or lane 1 breaks, the broken length hangs in the tunnel directly under it, at the same segment and moving with the pit. In the rail above you jump the pit; in the rail below you duck under the slipped rail. The top rail has pits only, and a double pit drops one piece.
+- **The piece is a bent, rusty length of rail** (`$3E`, same as M3's beam) emerging from the rock ceiling under the pit's left edge, bending down into a solid 16-pixel bar at head height (pairs 15 and 14) with four sleeper notches along pair 16, and nothing at 13 or under. Same 203-byte `ObjPics` block as M3.
+- **The waiting rule.** A pit rolled in lane 0 or lane 1 (when that lane is clear) queues a waiting break in the upper bits of `jok[ln]` (no new RAM), and keeps both lanes of its pair clear of other objects until both lanes are clear and neither was entered by a junction from the third lane; a junction from the third lane defers the break without dropping it. Waiting pairs fire lane 1–2 first, then 0–1. Quiet segments (36 to 44 and the last four) hold any waiting break until they pass. Lane 0 pits start at segment 24 (so no slipped rail hangs in the cart's starting middle lane before 24); lane 1 pits start at 8, dropping their pieces visibly into lane 2.
+- **Per-game counts** (400 segments, unchanged seeds):
+
+| Game | Seed | Pits (L0 / L1 / L2, total) | Pieces (L0 / L1 / L2, total) | Longest quiet stretch (L0 / L1 / L2) | Most junctions |
+|---|---|---|---|---|---|
+| 1 | `$B2BE` | 24 / 11 / 19 (54) | 0 / 24 / 11 (35) | 47 / 47 / 42 | 27 |
+| 2 | `$8F74` | 27 / 14 / 21 (62) | 0 / 27 / 14 (41) | 50 / 22 / 28 | 24 |
+| 3 | `$AAE5` | 25 / 14 / 22 (61) | 0 / 25 / 14 (39) | 41 / 31 / 36 | 21 |
+| 4 | `$DF20` | 19 / 16 / 14 (49) | 0 / 19 / 16 (35) | 53 / 35 / 45 | 22 |
+
+- **Cost.** 88 bytes of ROM (1,105 free of 4,064), 0 bytes of RAM (107 of 128, stack 8 of 8).
+
+**One lamp, and its fuel is its reach** (decision 69, 2026-12-03). It replaces section 2's "The lantern", "Lives and the mark" and "Status strip", part of section 4's "Light is a mask", section 5's lantern, section 6's lantern drain, section 7's lantern and gem bytes, section 8's "Lantern and masks", section 9's lantern and gem, and stretch item 4:
+
+- **The lantern from Piton rides on the cart,** drawn small at its front, and a run starts with it full. It is the first thing to go if bytes run short.
+- **Its fuel is its reach.** Full lights the screen to the right edge. As it burns down the lit stretch ahead of the cart shortens in steps, to a few pixels of the cart's own rail, very dim, at empty. The reach is measured from the cart, so the nudge does not carry it out of its own light.
+- **Inside the light,** the rail the cart is on is bright and the other two are dim, by the masks section 4 has. At empty the cart's rail takes the dimmest step as well.
+- **Beyond the light is black,** but the signal posts and the fuel show there. Pits, slipped rails and barricades do not. The ghost, in M5, is not dimmed.
+- **Fuel replaces the gem,** drawn as a small flame in the lamp's colour where the cart rides through it. It adds a few seconds of light, and any of it relights a lamp that has gone out. The lantern's kind is gone and its rolls make plain rail. There are no hanging lamps and no gems.
+- **First guesses, in `tune.inc`:** a full lamp burns about 25 seconds and a flame gives about 5. The model sets them, so that a rider who ignores fuel goes dark about a third of the way in.
+- **The pool is the meter.** The strip keeps its four digits and the game number. The pips are dropped.
+- **The mark's fourth pip** is "ride out without the lamp going out".
+- **Wicks stay** as section 2 has them. They wait for M6.
+- **Daylight stays.** Over the last eight segments the light rises to full.
+
 ## 1. Why this one, and what to stay clear of
 
 No mine-cart game, no three-lane runner with junctions, and no game that dims its picture as a light runs down was found on the 2600. Single-lane runners exist in 4K. Keystone Kapers has stacked floors. Haunted House and H.E.R.O. have darkness.
@@ -150,8 +179,7 @@ The track is made of segments 32 pixels long. In each lane, each segment is one 
 | Gap | Jump |
 | Beam | Duck |
 | Junction up or down | Press fire as you reach it to change lane, or ride past |
-| Lantern | Ride through it for light |
-| Gem | Ride through it for the mark |
+| Lamp fuel | Ride through it for light |
 | Barricade | The lane ends. You must have left it at the junction before |
 
 A barricade is always preceded by a junction in the same lane, and that junction's far end is always clear for a segment.
@@ -351,7 +379,8 @@ Test for the claim in section 1. The harness plays a run with the lantern forced
 | M1 | Lane kernel with rails, the cart, one object per lane, black-sprite gaps | 1 to 6 |
 | M2 | Generator, rules, the track proof | 1 to 7 |
 | M3 | Jump, duck, junctions, collisions, speed | 1 to 8 |
-| M4 | Lantern, masks, warnings, the play-by-ear test | 1 to 8 |
+| M3b | The slipped track: a piece only under a pit | 1 to 8 |
+| M4 | The lamp's reach, fuel, the masks, the warnings, the play-by-ear test | 1 to 8 |
 | M5 | The ghost, the reset that spares it | 1 to 8 |
 | M6 | States, the finish, mark, sound, title, ending | 1 to 8 |
 | M7 | Release candidate on hardware, manual drafted | 9, 10 |

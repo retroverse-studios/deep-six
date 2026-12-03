@@ -16,19 +16,29 @@ three 3-bit codes, one a lane. The seed is fixed per game number. A code:
     5 lantern      6 gem         7 barricade   8 double gap, made from a gap
 
 The rules, in the order Gen.next() runs them for each segment:
+  - the quiet window around the first junction (36 to 44, with the first
+    junction placed at 40 in the middle lane) and the last four plain
+    segments skip normal rolls and keep any waiting break on hold
+  - nothing hangs in a tunnel unless a pit is above it: a raw beam roll
+    becomes plain rail
   - a gap is a double gap when bit 1 of the LFSR's high byte is set; a
     lantern is kept only when bit 2 is set, so they come half as often
   - the cap by distance, section 0's teaching opening: plain rail to
-    segment 7, gaps, lanterns and gems from 8, beams and double gaps from
-    24, junctions from 48, barricades from 56, plain rail again for the
-    last four. The first junction is placed at segment 40, in the middle
-    lane where the cart starts, with nothing else in any lane from 36 to 44
+    segment 7, gaps (in lanes 1 and 2), lanterns and gems from 8, gaps in
+    lane 0 (whose slipped rail hangs in lane 1) and double gaps from 24,
+    junctions from 48, barricades from 56
   - no junction up out of the top lane, nor down out of the bottom one
   - spacing: a lane's objects are at least SPACING segments apart, and a
     junction's far end is plain rail for FAR_END segments
   - a barricade only up to BARRICADE_AFTER segments after a junction in its
     lane, with nothing between, and only if no junction from another lane
     has led into the lane since
+  - a pit in lane 0 or 1 queues a waiting break in the upper bits of
+    jok[ln] (if not already waiting). While a break waits, both lanes of
+    its pair are kept clear of other objects. After junctions clear their
+    far ends, each waiting pair (lane 1-2, then 0-1) fires its pit and
+    slipped rail together as soon as both lanes are clear and neither was
+    entered by a junction; otherwise it stays waiting
 A segment is made when it reaches the right of the screen, one a frame at
 most, and a lane's object then takes that lane's slot: the kernel draws one
 object a lane. A new run starts with one segment made and catches up on
@@ -93,6 +103,7 @@ NAMES = ["plain", "gap", "beam", "junction up", "junction down", "lantern", "gem
 HOLES = (GAP, GAP2)
 FROM = {PLAIN: 0, GAP: 8, LANTERN: 8, GEM: 8, BEAM: 24, GAP2: 24, JUP: 48, JDOWN: 48, BARRICADE: 56}
 FIRST_JUNCTION, QUIET, LAST_PLAIN = 40, (36, 44), 4
+SLIPPED_WAIT = 1                                        # 1: an upper-lane pit waits for the lane under it (for --mutate)
 
 # Each kind's picture: where it starts in its segment, and its NUSIZ1. A
 # player twice or four times as wide is drawn a pixel right of its place.
@@ -144,31 +155,52 @@ class Gen:
     def next(self, cap=True, n=LINE):
         s = self.seg
         self.lo, self.hi = lo, hi = rand16(self.lo, self.hi)
-        kinds = [lo & 7, (lo >> 3) & 7, ((lo >> 6) | (hi << 2)) & 7]
-        for ln in range(LANES):
-            k = kinds[ln]
-            if k == GAP and hi & 2:
-                k = GAP2
-            if k == LANTERN and not hi & 4:
-                k = PLAIN
-            if cap and (s < FROM[k] or s >= n - LAST_PLAIN or QUIET[0] <= s <= QUIET[1]):
-                k = PLAIN
-            if (k == JUP and ln == 0) or (k == JDOWN and ln == LANES - 1):
-                k = PLAIN
-            if self.since[ln] < SPACING or self.far[ln]:
-                k = PLAIN
-            if k == BARRICADE and not (self.jok[ln] and self.since[ln] <= BARRICADE_AFTER):
-                k = PLAIN
-            kinds[ln] = k
-        if cap and s == FIRST_JUNCTION:
+        in_quiet = cap and (s >= n - LAST_PLAIN or QUIET[0] <= s <= QUIET[1])
+        if in_quiet:
             kinds = [PLAIN] * LANES
-            kinds[START_LANE] = JUP if hi & 8 else JDOWN
+            if s == FIRST_JUNCTION:
+                kinds[START_LANE] = JUP if hi & 8 else JDOWN
+        else:
+            kinds = [lo & 7, (lo >> 3) & 7, ((lo >> 6) | (hi << 2)) & 7]
+            for ln in range(LANES):
+                k = kinds[ln]
+                if k == BEAM:                           # nothing hangs unless a pit is above it
+                    k = PLAIN
+                if k == GAP and hi & 2:
+                    k = GAP2
+                if k == LANTERN and not hi & 4:
+                    k = PLAIN
+                if cap and (s < FROM[k] or (ln == 0 and k == GAP and s < FROM[BEAM])):
+                    k = PLAIN
+                if (k == JUP and ln == 0) or (k == JDOWN and ln == LANES - 1):
+                    k = PLAIN
+                if self.since[ln] < SPACING or self.far[ln]:
+                    k = PLAIN
+                if k == BARRICADE and not ((self.jok[ln] & 1) and self.since[ln] <= BARRICADE_AFTER):
+                    k = PLAIN
+                if k in HOLES and ln < LANES - 1:       # upper-lane pit waits for the lane under it
+                    if SLIPPED_WAIT and not (self.jok[ln] & 0x80):
+                        self.jok[ln] |= 0x80 | (k << 1)
+                    k = PLAIN
+                kinds[ln] = k
+            for ln in (1, 0):                           # keep a waiting pair's two lanes clear
+                if self.jok[ln] & 0x80:
+                    kinds[ln] = PLAIN
+                    kinds[ln + 1] = PLAIN
         entered = [False] * LANES
         for ln in range(LANES):                         # a junction's far end is plain rail
             if kinds[ln] in (JUP, JDOWN):
                 to = ln - 1 if kinds[ln] == JUP else ln + 1
                 kinds[to] = PLAIN
                 entered[to] = True
+        if not in_quiet:                                # fire a waiting pair when both lanes are clear
+            s4 = sum(1 << ln for ln in range(LANES) if entered[ln])
+            for ln in (1, 0):
+                if (self.jok[ln] & 0x80) and self.since[ln] >= SPACING and self.since[ln + 1] >= SPACING \
+                        and not (self.far[ln] | self.far[ln + 1] | kinds[ln + 1] | s4):
+                    kinds[ln] = (self.jok[ln] & 0x7E) >> 1
+                    kinds[ln + 1] = BEAM
+                    self.jok[ln] = 0
         for ln in range(LANES):
             if self.far[ln]:
                 self.far[ln] -= 1
@@ -177,9 +209,9 @@ class Gen:
             k = kinds[ln]
             if k != PLAIN:
                 self.since[ln] = 0
-                self.jok[ln] = 1 if k in (JUP, JDOWN) else 0
+                self.jok[ln] = (self.jok[ln] & 0xFE) | (1 if k in (JUP, JDOWN) else 0)
             if entered[ln]:
-                self.jok[ln] = 0
+                self.jok[ln] &= 0xFE
             self.since[ln] = min(255, self.since[ln] + 1)
         self.seg += 1
         return kinds
