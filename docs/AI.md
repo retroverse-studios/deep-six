@@ -1,0 +1,43 @@
+# How generative AI is used in The Deep Six
+
+The Deep Six is made with the help of generative AI models. This page says what they did, what the author did, and how the work is checked, so that anyone can judge the games with the facts in front of them.
+
+## What the author does
+
+The series idea, the story, the six game concepts and the hero are Michael Borck's. He decides what goes into each game and what is cut. He plays every build, tunes how each game feels, looks at every picture before it is approved, and signs off each decision in `docs/decisions.md`. Nothing goes into a game without his approval.
+
+## What the AI models do
+
+Working under his direction, generative AI models help with:
+
+- the specs and design documents, drafted from his ideas and revised with him;
+- the 6502 assembly code of the cartridges;
+- the sound and music data;
+- the test tools and the Python models of each game;
+- much of the writing in the manuals and on the web pages;
+- the paintings on the boxes and the web pages, made with a generative image model from descriptions he approved.
+
+He reviews, edits and approves all of it.
+
+## How the work is checked
+
+AI models make confident mistakes, so no build is trusted on its look or on anyone's word. Programs written for this project check every build, and `make` fails if any check fails. `docs/04-verification-spec.md` describes them in full. In short:
+
+1. The cartridge is exactly 4K and uses only documented 6502 instructions.
+2. Every frame is 262 lines, over at least 100,000 frames of random input.
+3. Every write to the video chip on every line lands in its allowed cycle window. This is the check that catches tearing.
+4. Every generated room, row or track is proved passable, by a search of the whole world.
+5. The cartridge is run beside a Python model of the game, frame by frame, and the two must agree exactly. The proofs are made on the model, so this check is what makes them true of the cartridge.
+6. Named scenes are rendered in an emulator and compared with pictures a person approved.
+
+Two checks need a person. Before release a game must run on a real console through a flash cart, and the author must play it and sign off on its feel.
+
+These checks prove that a game keeps time, draws cleanly and can be finished. They cannot prove it is fun. That judgement is the author's.
+
+## Where to see it
+
+The source, the tools, the specs and the full decision log are public in this repository. Every claim on this page can be checked by building a game and running its gates.
+
+## Why this page exists
+
+Many people in the Atari 2600 community care how a homebrew game was made, and some object to AI help. They should not have to guess. This page and the shorter notes in the README, the manuals and on each game's web page say the same thing.

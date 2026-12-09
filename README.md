@@ -64,7 +64,7 @@ games/
 
 ## How this is made
 
-The series idea and the game concepts are Michael Borck's. The specs, the code and the test tools are developed with the help of generative AI models, working under his direction. He reviews, edits and approves all of it, and decides what goes into the games.
+The series idea and the game concepts are Michael Borck's. The specs, the code, the test tools and the paintings are developed with the help of generative AI models, working under his direction. He reviews, edits and approves all of it, and decides what goes into the games. `docs/AI.md` says in full what the models did and how the work is checked.
 
 Programs written for this project check every build. They count the cycles of every scanline, play every screen without a television, and prove that every generated room, row and track can be passed. None of them ships in a cartridge. The source, the tools and the decision log are meant to be public so that anyone can check these claims.
 
