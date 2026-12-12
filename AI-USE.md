@@ -4,7 +4,7 @@ The Deep Six is made with the help of generative AI models. This page says what 
 
 ## What the author does
 
-The series idea, the story, the six game concepts and the hero are Michael Borck's. He decides what goes into each game and what is cut. He plays every build, tunes how each game feels, looks at every picture before it is approved, and signs off each decision in `docs/decisions.md`. Nothing goes into a game without his approval.
+The series idea, the story, the six game concepts and the hero are Michael Borck's. He decides what goes into each game and what is cut. He checks the work by playing it: he plays every build, tunes how each game feels, looks at every picture before it is approved, and signs off each decision in `docs/decisions.md`. Nothing goes into a game without his approval. He does not review the code line by line; the automated checks do that job.
 
 ## What the AI models do
 
@@ -21,6 +21,8 @@ He reviews, edits and approves all of it.
 
 ## How the work is checked
 
+He has played the games built so far in Stella, in the browser, and from a Harmony cartridge on a real Atari 2600, at each stage as they were built. He also has an UnoCart and a Wi-Fi cartridge, and will test on those next.
+
 AI models make confident mistakes, so no build is trusted on its look or on anyone's word. Programs written for this project check every build, and `make` fails if any check fails. `docs/04-verification-spec.md` describes them in full. In short:
 
 1. The cartridge is exactly 4K and uses only documented 6502 instructions.
@@ -33,6 +35,8 @@ AI models make confident mistakes, so no build is trusted on its look or on anyo
 Two checks need a person. Before release a game must run on a real console through a flash cart, and the author must play it and sign off on its feel.
 
 These checks prove that a game keeps time, draws cleanly and can be finished. They cannot prove it is fun. That judgement is the author's.
+
+Mistakes may remain. If you find one, please [open an issue](https://github.com/retroverse-studios/deep-six/issues) or send a pull request.
 
 ## Where to see it
 
