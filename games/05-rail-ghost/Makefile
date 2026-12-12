@@ -7,18 +7,18 @@ LST     := build/railghost.lst
 SWEEP   := build/sweep.bin
 SHARED  := ../../shared
 DASM_INC := $(shell dirname $$(dirname $$(readlink -f $$(which dasm))))/machines/atari2600
-SRC     := $(wildcard src/*.asm src/*.inc) $(wildcard $(SHARED)/*.inc) src/objects.inc src/tables.inc
+SRC     := $(wildcard src/*.asm src/*.inc) $(wildcard $(SHARED)/*.inc) src/objects.inc src/tables.inc src/beam.inc
 DASM    = dasm src/main.asm -Isrc -I$(SHARED) -I$(DASM_INC) -f3 -v0
 PY      := python3
 GATES   := $(PY) $(SHARED)/tools/gates.py --rules tools/timing.py
 ON_ROM  := --rom $(ROM) --sym $(SYM) --lst $(LST)
 ON_SWEEP := --rom $(SWEEP) --sym build/sweep.sym --lst build/sweep.lst
 
-all: $(ROM) $(SWEEP) gates proof ride gate8
+all: $(ROM) $(SWEEP) gates proof ride by_ear gate8
 
-# The lane objects' pictures, and the jump's arc and the slide from tune.inc.
-src/objects.inc src/tables.inc: tools/make_tables.py src/tune.inc
-	$(PY) tools/make_tables.py src/objects.inc src/tables.inc
+# The objects' pictures, and the jump's arc and the beam's rows from tune.inc.
+src/objects.inc src/tables.inc src/beam.inc: tools/make_tables.py src/tune.inc
+	$(PY) tools/make_tables.py src/objects.inc src/tables.inc src/beam.inc
 
 # Gate 1 is here: the ROM must be exactly 4,096 bytes, and its code and
 # tables must end by $FFDF. The second check reads the symbol file.
@@ -58,15 +58,16 @@ pictures: $(ROM) $(SWEEP)
 	$(PY) $(SHARED)/tools/scenes.py --rom $(ROM) --scenes tools/scenes.txt --out build/scenes
 	$(PY) $(SHARED)/tools/scenes.py --rom $(SWEEP) --scenes tools/scenes-sweep.txt --out build/scenes
 
-# The kernel's test: random lanes drawn by Gopher2600 and compared, pixel by
-# pixel, with what the RAM says the picture should be, and the collision
+# The kernel's test: random screens drawn by Gopher2600 and compared, pixel
+# by pixel, with what the RAM says the picture should be, and the collision
 # latches with what the picture's pixels say.
 sweep: $(SWEEP)
-	$(PY) tools/lane_sweep.py $(SWEEP) build/sweep.sym --samples 300
+	$(PY) tools/lane_sweep.py $(SWEEP) build/sweep.sym --samples 800
 
-# Gate 7, on the model: each game's line can be ridden, from every lane the
-# cart can be in, with no barricade reached without its junction and no
-# lane needing two objects on the screen. It keeps a way through each line.
+# Gate 7, on the model: each game's line can be ridden to daylight, ahead of
+# the ghost, and from every place the cart can be riding something survives
+# the next eight segments, with never two things in the air or two pits on
+# the screen. It keeps a way through each line.
 proof:
 	$(PY) tools/prove_track.py --route build/routes
 
@@ -74,9 +75,14 @@ proof:
 walk:
 	$(PY) tools/prove_track.py --route build/routes --walk
 
-# Each way through ridden on the model, and again with every press early.
+# Each way through ridden on the model, and again with every jump over a pit
+# early and late.
 ride: proof
 	$(PY) tools/ride_route.py build/routes
+
+# Play-by-ear test: lamp forced to empty, acting only on Channel 0 warnings.
+by_ear:
+	$(PY) tools/by_ear.py
 
 # Gate 8: the ROM against the model, byte for byte, every frame.
 gate8: $(ROM) proof
@@ -87,8 +93,8 @@ track: proof
 	$(PY) tools/track_pictures.py track build/routes
 
 run: $(ROM)
-	@echo "Stella keys: Space starts a run and takes a junction, up jumps, down ducks."
+	@echo "Stella keys: Space starts a run, up jumps, down ducks, left and right nudge."
 	@echo "F1 picks the game, F2 starts again (Fn held on a Mac laptop)."
 	stella $(ROM)
 
-.PHONY: all gates quick pictures sweep proof walk ride gate8 track run
+.PHONY: all gates quick pictures sweep proof walk ride by_ear gate8 track run

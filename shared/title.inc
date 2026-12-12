@@ -65,9 +65,11 @@ TitleCard                       ; early in line 40, A = 0
         sta COLUP0
         lda #TITLE_RELIC_COL
         sta COLUP1
+        IFNCONST TITLE_NO_REFP  ; a game that never reflects a player names this
         lda #0
         sta REFP0
         sta REFP1
+        ENDIF
         sta HMCLR               ; 24 cycles after HMOVE and more
         ldy #TITLE_TOP-43       ; to the start of line 102
         ELSE

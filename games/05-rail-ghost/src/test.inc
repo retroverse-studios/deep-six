@@ -1,27 +1,33 @@
-; test.inc: M1's test logic. No game. See main.asm.
+; test.inc: the kernel's test, built with SWEEP. No game. See main.asm.
 ;
-; Up and down move the cart a pair a frame, from its wheels on lane 0's
-; reposition pair to only its helmet showing at the foot of lane 2. Left
-; and right turn the lantern down and up a level every 16 frames. The
-; lanes' light follows it: the cart's lane at the lantern's level, the next
-; one level darker, the one beyond two. Fire ducks. The objects scroll left
-; a pixel a frame. SELECT held keeps everything still, the frame count too,
-; so a picture can be set up with or without the ghost. RESET brings back
-; the first screen.
+; Up and down move the cart a pair a frame, from its wheels on the
+; reposition pair to only its helmet showing at the foot of the band. Left
+; and right turn the lantern down and up a level every 16 frames, and the
+; track's light follows it. The pit scrolls left a pixel a frame, and the
+; roof's teeth a column every four. SELECT held keeps everything still, the
+; frame count too, so a picture can be set up. RESET brings back the first
+; screen.
 ;
-; Built with SWEEP, fire makes everything again at random every frame it is
-; held: the cart's height and pose, the ghost's lane, the rock's colour, and
-; each lane's object, its x, kind, copies and mask.
+; Fire makes everything again at random every frame it is held: the cart's
+; height, x and pose, the sleepers, the lamp's lit columns and fuel, the
+; rock's colour, the roof's teeth, the thing in the air: its x, kind,
+; copies, picture (a bat's two flaps at every height among them) and light,
+; and the pit: its x and picture.
 
 ; Start: at power-on.
         SUBROUTINE
 Start
         lda #$5D                ; any seed but zero
         sta randLo
+        sta roofR
+        ldy #32                 ; the roof's teeth, across the screen
+.teeth
+        jsr RoofStep
+        dey
+        bne .teeth
                                 ; and into Scene
-; Scene: the first screen. The cart riding in lane 1 with the lantern full,
-; a gap coming in its lane, a beam in lane 0 with the ghost under it, and a
-; lantern in lane 2.
+; Scene: the first screen. The cart riding with the lantern full and a gap
+; coming.
 Scene
         lda #4
         sta light
@@ -33,12 +39,15 @@ Scene
         bpl .copy
         jmp Lights
 SceneData
-        .byte 28+RIDE           ; cartG: riding in lane 1
-        .byte CART_X, 0         ; cartX, sleep
-        .byte 0, 0              ; pose, ghostLane
+        .byte RIDE              ; cartG: riding
+        .byte CART_X+NUDGE_REST, 0      ; cartX, sleep
+        .byte 0, 31             ; litLo, litHi (full width)
+        .byte 0                 ; pose
         .byte COL_ROCK          ; rockCol
-        .byte 120, 90, 60       ; objX
-        .byte 2<<3|7, 1<<3|7, 5<<3|0    ; laneK: a beam and a gap four wide, a lantern
+        .byte 0, 0              ; objX, laneK: nothing in the air
+        .byte <ObjBlank         ; objPtr
+        .byte 90                ; pitX
+        .byte <ObjGap           ; pitPtr
 SceneEnd
 
 ; Logic: overscan.
@@ -53,37 +62,27 @@ Logic
         jmp Digits              ; SELECT held: nothing moves, for the picture gate
 .go
         inc frameCnt
-        IFCONST SWEEP
         bit INPT4
         bmi .play
         jmp Random              ; fire: everything at random, every frame
 .play
-        ENDIF
-        ldx #LANES-1            ; the objects scroll
-.scroll
-        dec objX,x
-        lda objX,x
+        dec pitX                ; the pit scrolls
+        lda pitX
         cmp #160
         bcc .on
         lda #159
-        sta objX,x
+        sta pitX
 .on
-        dex
-        bpl .scroll
-        lda objX                ; the sleepers run with the objects
-        eor #$FF
+        eor #$FF                ; the sleepers run with it
         lsr
         lsr
         and #3
         sta sleep
-        IFNCONST SWEEP
-        lda INPT4               ; fire ducks
-        asl
-        lda #0
-        rol
-        eor #1
-        sta pose
-        ENDIF
+        lda pitX                ; and the roof's teeth
+        and #3
+        bne .roof
+        jsr RoofStep
+.roof
         lda SWCHA
         asl                     ; right: lighter
         bcs .notR
@@ -123,43 +122,13 @@ Logic
         beq Lights
         dec cartG
                                 ; and into Lights
-; Lights: each lane's mask, from the lantern and how far the lane is from
-; the cart's. M4 replaces this with the game's.
+; Lights: the track's mask, from the lantern.
 Lights
-        ldx #LANES-1
-.lane
-        lda cartG               ; the cart's lane: its wheels' pair / 28, at most 2
-        ldy #0
-.div
-        cmp #28
-        bcc .lane0
-        sbc #28
-        iny
-        cpy #LANES-1
-        bcc .div
-.lane0
-        sty tmp
-        txa
-        sec
-        sbc tmp                 ; how far: lane - the cart's lane, made positive
-        bcs .far
-        eor #$FF
-        adc #1
-.far
-        sta tmp
-        lda light
-        sec
-        sbc tmp
-        bcs .lit
-        lda #0
-.lit
-        tay
+        ldy light
         lda LightMask,y
-        sta mask,x
-        dex
-        bpl .lane
+        sta mask
                                 ; and into Digits
-; Digits: the strip's characters: the cart's pair, the lantern, the ghost's lane.
+; Digits: the strip's characters: the cart's pair and the lantern.
         SUBROUTINE
 Digits
         lda cartG
@@ -176,66 +145,113 @@ Digits
         lda #GLYPH_BLANK
         sta digs+2
         sta digs+4
+        sta digs+5
         lda light
         sta digs+3
-        lda ghostLane
-        sta digs+5
         rts
 
-LightMask                       ; the five levels of light, as in the spec
-        .byte $00, $F1, $F3, $F7, $FF
-
-        IFCONST SWEEP
 ; Random: everything the kernel draws from, at random, but for the cart's
-; height and each object's x. Those step by a number that shares no factor
-; with their range, so 93 frames show every height and 160 every x.
+; height and the object's x. Those step by a number that shares no factor
+; with their range, so 37 frames show every height and 160 every x.
         SUBROUTINE
 Random
         lda cartG
         clc
-        adc #41
+        adc #17
         cmp #G_MAX+1
         bcc .g
         sbc #G_MAX+1
 .g
         sta cartG
-        jsr Rand16              ; the cart nudged 0 to 31 pixels, and the sleepers' phase
-        and #$1F
+        jsr Rand16              ; the cart nudged 0 to 64 pixels, and the sleepers' phase:
+        eor randHi              ; both bytes, as the low one alone never makes some
+        and #$7F
+        cmp #65
+        bcc .n
+        sbc #64
+.n
         clc
         adc #CART_X
         sta cartX
         jsr Rand16
         and #3
         sta sleep
+        jsr Rand16              ; litLo <= litHi, both 0 to 31
+        and #$1F
+        sta litLo
+        jsr Rand16
+        and #$1F
+        cmp litLo
+        bcs .litOk
+        ldy litLo
+        sta litLo
+        tya
+.litOk
+        sta litHi
         jsr Rand16
         and #1
         sta pose
-        jsr Rand16
-        and #3
-        sta ghostLane
         jsr Rand16
         and #$FE
         sta rockCol
         jsr Rand16
         and #3                  ; the lantern, for the strip only
         sta light
-        ldx #LANES-1
-.lane
-        lda objX,x
+        jsr Rand16              ; the fuel, for the beam's colour
+        sta fuel
+        ldx #15                 ; the roof's teeth, and the bar's bytes with them
+.pf
+        jsr Rand16
+        eor randHi
+        sta pfA,x
+        dex
+        bpl .pf
+        lda pitX                ; the pit: its x, and a gap, a double gap or none
         clc
-        adc .step,x
+        adc #91
+        cmp #160
+        bcc .px
+        sbc #160
+.px
+        sta pitX
+        jsr Rand16
+        lda randHi
+        and #3
+        tay
+        lda .pits,y
+        sta pitPtr
+        lda objX
+        clc
+        adc #67
         cmp #160
         bcc .x
         sbc #160
 .x
-        sta objX,x
-        jsr Rand16              ; a kind, 0 to 8, and any NUSIZ1
-        and #$7F
-        cmp #$48
-        bcc .k
+        sta objX
+        jsr Rand16              ; a kind, 0 to 7, and any NUSIZ1
         and #$3F
-.k
-        sta laneK,x
+        sta laneK
+        lsr                     ; its picture, or for a bat either flap at any of
+        lsr                     ; its 10 heights
+        lsr
+        tay
+        lda .pics,y
+        cpy #3
+        bcc .p
+        cpy #5
+        bcs .p
+        jsr Rand16              ; the high byte, which owes nothing to the kind's bits
+        lda randHi
+        and #7
+        sta tmp
+        lda randLo
+        and #1
+        tay
+        lda .flaps,y
+        sec
+        sbc tmp
+.p
+        sta objPtr
         jsr Rand16
         and #7
         cmp #5
@@ -244,10 +260,11 @@ Random
 .m
         tay
         lda LightMask,y
-        sta mask,x
-        dex
-        bpl .lane
+        sta mask
         jmp Digits
-.step
-        .byte 67, 71, 73
-        ENDIF
+.pics
+        .byte <ObjBlank, <ObjGap, <ObjLow, <ObjBlank, <ObjBlank, <ObjGapDouble, <ObjGem, <ObjCanopy
+.flaps
+        .byte <BatA, <BatB
+.pits
+        .byte <ObjBlank, <ObjGap, <ObjGapDouble, <ObjGap
