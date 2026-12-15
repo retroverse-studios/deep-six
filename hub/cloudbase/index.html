@@ -1,0 +1,202 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cloudbase · The Deep Six</title>
+<meta name="description" content="Cloudbase, game 6 of The Deep Six: climb out of a gorge under a paraglider, finding rising air you cannot see by the sound of a variometer. A 4K Atari 2600 game, in early release. Play it in the browser or download the cartridge.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 16 16%27%3E%3Crect width=%2716%27 height=%2716%27 fill=%27%2308080c%27/%3E%3Ccircle cx=%278%27 cy=%278%27 r=%275%27 fill=%27none%27 stroke=%27%232424c8%27 stroke-width=%272%27/%3E%3Ccircle cx=%2713%27 cy=%278%27 r=%272%27 fill=%27%23fcfc54%27/%3E%3C/svg%3E">
+<link rel="stylesheet" href="../assets/site.css">
+</head>
+<body>
+
+<header class="bar"><div class="wrap">
+  <a class="brand" href="../">The Deep Six</a>
+  <nav>
+    <a href="#play" aria-current="page">Play</a>
+    <a href="#download">Download</a>
+    <a href="#series">The series</a>
+  </nav>
+</div></header>
+
+<main class="wrap">
+
+<section class="hero">
+  <div>
+    <p class="over">The Deep Six · Game 6 of 6 · The sky · Early release</p>
+    <h1>Cloudbase</h1>
+    <p class="lede">The mine opens in daylight, under a sky you have never stood beneath. A canopy lies folded at the mine mouth, as if someone meant to come back for it. The air is rising.</p>
+    <p>You hang under a wing with no engine. Everywhere the air sinks, except in narrow columns where it rises, and you cannot see them. You find them by the beeping of a variometer and the tilt of your wing, and climb out of the gorge, through the open sky and the eagles, and up through the cloud before the sun goes down.</p>
+    <p class="keys">Early release: Cloudbase is still being built. The whole climb can be flown now. The title card, most of the sound and the ending above the cloud are still to come, so reaching the top simply stops the game for now.</p>
+    <div class="buttons">
+      <a class="btn primary" href="#play">Play in the browser</a>
+      <a class="btn" href="#download">Download</a>
+    </div>
+  </div>
+  <img class="box" src="pictures/box-front.jpg" width="900" height="1200" alt="The box: CLOUDBASE over a painting of a figure in yellow under a red paraglider, rising out of a gorge into a bright sky">
+</section>
+
+<section id="play">
+  <p class="over">Game 6 · The sky · Up</p>
+  <h2>Fly in the browser</h2>
+  <p>Climb from the mine mouth to the top of the cloud before the daylight runs out. The bar under the screen fills as you climb; the thinner bar under it is the daylight.</p>
+  <div class="player">
+    <div class="screen" id="screen" tabindex="0" aria-label="The game screen. Click it, then use the arrow keys and Space.">
+      <canvas id="tv"></canvas>
+      <div class="cover" id="cover">
+        <img src="pictures/waiting.png" width="800" height="642" alt="">
+        <button class="btn primary" id="power" type="button">Switch on</button>
+        <span class="keys" id="status">The cartridge runs in a 2600 emulator in your browser.</span>
+      </div>
+    </div>
+    <div class="side">
+      <h3>Controls</h3>
+      <table class="controls">
+        <tr><td><kbd>←</kbd> <kbd>→</kbd></td><td>Turn to fly that way. The wing never stops</td></tr>
+        <tr><td><kbd>↑</kbd></td><td>Brake: fly slower and sink less. Hold it to climb in a column</td></tr>
+        <tr><td><kbd>↓</kbd></td><td>Speed bar: fly faster to cross between columns</td></tr>
+        <tr><td><kbd>Space</kbd>, held</td><td>Big ears: sink fast. The wing cannot collapse, and an eagle cannot touch you</td></tr>
+        <tr><td><kbd>Space</kbd> at the start</td><td>Take off</td></tr>
+      </table>
+      <p class="keys">Click the screen first, so the keys go to the game. A gamepad works too.</p>
+      <h3>Console</h3>
+      <div class="switches" role="group" aria-label="Console switches">
+        <button class="btn" id="select" type="button" disabled>SELECT</button>
+        <button class="btn" id="reset" type="button" disabled>RESET</button>
+        <button class="btn" id="diff" type="button" aria-pressed="false" disabled>LEFT DIFFICULTY: B</button>
+      </div>
+      <p class="keys">SELECT steps through games 1 to 3, which give 7:00, 5:30 and 4:00 of daylight. In game 1 a cloud you have reached is a floor you cannot fall below. RESET starts again at any time. The left difficulty at A makes the columns above the gorge narrower.</p>
+      <p class="keys">Turn the sound up. The variometer beeps faster and higher as you climb faster, and drones as you sink. Hold the brake and turn back and forth where it beeps.</p>
+    </div>
+  </div>
+</section>
+
+<section>
+  <h2>What the cartridge shows you</h2>
+  <p>The cartridge draws the sky in 4,096 bytes: a red wing with its pilot in yellow, black birds that circle in the rising air, and a sky whose colour tells your height and reddens as the day runs out.</p>
+  <div class="shots">
+    <figure><img src="pictures/gorge.png" width="800" height="642" alt="The wing climbing between the brown walls of the gorge"><figcaption>The gorge teaches. Its lift is wide and strong, close to the rock.</figcaption></figure>
+    <figure><img src="pictures/valley.png" width="800" height="642" alt="The wing in a pale blue sky with birds and a small cloud"><figcaption>Birds circle where the air rises. Follow them up.</figcaption></figure>
+    <figure><img src="pictures/eagle.png" width="800" height="642" alt="The wing in a blue sky with an eagle flying at it"><figcaption>Some columns have an eagle, and it does not share. Big ears keep you safe.</figcaption></figure>
+    <figure><img src="pictures/cloud.png" width="800" height="642" alt="The wing below white cloud wisps at the top of the sky"><figcaption>Inside the cloud the wisps hide your wing. The variometer is all you have.</figcaption></figure>
+  </div>
+  <ul class="facts">
+    <li><b>Fly by ear</b>The variometer, the instrument real pilots use, is the main way to find the air.</li>
+    <li><b>176 bands of sky</b>The same every game, so the climb can be learned.</li>
+    <li><b>Every band proved</b>A program flies the whole sky on the game's own physics before every build, and the cartridge is checked against it frame by frame.</li>
+    <li><b>4,096 bytes</b>No extra chips, no bank switching, 128 bytes of memory. It runs on a real 2600.</li>
+  </ul>
+</section>
+
+<section id="download">
+  <h2>Download</h2>
+  <p>The cartridge file runs in any 2600 emulator, such as Stella, or on a real console through a flash cartridge. This is an early release, a build still in progress. It will change before it is finished.</p>
+  <div class="buttons">
+    <a class="btn primary" href="cloudbase.bin" download>Cartridge file <small>cloudbase.bin · 4 KB</small></a>
+    <a class="btn" href="https://github.com/retroverse-studios/deep-six/tree/main/games/06-cloudbase">Source <small>MIT</small></a>
+  </div>
+  <p class="keys">In Stella: <kbd>Space</kbd> is fire and starts a game, the arrow keys move, <kbd>F1</kbd> is SELECT and <kbd>F2</kbd> is RESET.</p>
+</section>
+
+<section id="series">
+  <h2>Where it fits in The Deep Six</h2>
+  <p>Cloudbase is the sixth and last of six games that tell one journey, down through the world and out the far side. You do not need the others to play it. Play them all in number order and the story runs straight through.</p>
+  <ol class="fits">
+    <li><span class="no">1</span><b><a href="../soundings/">Soundings</a></b><span>The sea · down</span></li>
+    <li><span class="no">2</span><b><a href="../downclimb/">Downclimb</a></b><span>The shaft · down and back</span></li>
+    <li><span class="no">3</span><b><a href="../undercut/">Undercut</a></b><span>The rock · down</span></li>
+    <li><span class="no">4</span><b><a href="../piton/">Piton</a></b><span>The Hollow · round</span></li>
+    <li><span class="no">5</span><b><a href="../rail-ghost/">Rail Ghost</a></b><span>The mine · out</span></li>
+    <li class="here" aria-current="true"><span class="no">6</span><b>Cloudbase</b><span>The sky · up</span><em>You are here</em></li>
+  </ol>
+  <ul class="facts">
+    <li><b>Before Cloudbase</b><a href="../rail-ghost/">Rail Ghost</a> ends at the mine mouth in daylight, with a canopy folded beside the rail.</li>
+    <li><b>At the top</b>Above the cloud, something is taking a sounding. The last game hands the trip back to the first, <a href="../soundings/">Soundings</a>.</li>
+  </ul>
+  <div class="buttons">
+    <a class="btn" href="../">See the whole series</a>
+  </div>
+</section>
+
+</main>
+
+<footer><div class="wrap">
+  <p>The story, the series and the game concepts are Michael Borck's. The code, the physics and the test tools were developed with the help of generative AI models, working under his direction. He reviewed, edited and approved all of it.</p>
+  <p>The box painting was made with a generative image model on his own computer. Code under the MIT licence. Story, text and paintings © Michael Borck, CC BY-NC 4.0. The browser player is <a href="https://github.com/6502ts/6502.ts">6502.ts</a> by Christian Speckner, MIT licence. Atari and Atari 2600 are trademarks of Atari Interactive, Inc. This is an independent project, not made or endorsed by Atari.</p>
+  <p><a href="https://retroverse.studio">RetroVerse Studios</a></p>
+</div></footer>
+
+<script src="../player/player.js"></script>
+<script>
+(function () {
+  var screen = document.getElementById('screen');
+  var cover = document.getElementById('cover');
+  var power = document.getElementById('power');
+  var status = document.getElementById('status');
+  var reset = document.getElementById('reset');
+  var select = document.getElementById('select');
+  var diff = document.getElementById('diff');
+  if (!window.DeepSixPlayer) {            // the player's script did not arrive
+    power.disabled = true;
+    status.textContent = 'The player did not load. Reload the page to try again.';
+    return;
+  }
+  var player = window.DeepSixPlayer.mount({
+    canvas: document.getElementById('tv'),
+    rom: 'cloudbase.bin',
+    worker: '../player/worker.js',
+    keys: screen
+  });
+
+  power.addEventListener('click', function () {
+    power.disabled = true;
+    status.textContent = 'Loading...';
+    player.start().then(function () {
+      cover.hidden = true;
+      [reset, select, diff].forEach(function (b) { b.disabled = false; });
+      screen.focus();
+    }).catch(function (e) {
+      power.disabled = false;
+      status.textContent = 'The emulator could not start: ' + e.message;
+    });
+  });
+
+  // RESET and SELECT are held while the button is down, as on the console,
+  // and for a tenth of a second at least: the game reads them once a frame,
+  // and a quick click could fall between two reads.
+  function hold(button, set) {
+    var since = 0, isDown = false;
+    function down(e) { e.preventDefault(); if (!isDown) { isDown = true; since = Date.now(); set(true); } }
+    function up() {
+      if (!isDown) return;
+      isDown = false;
+      setTimeout(function () { set(false); }, Math.max(0, 100 - (Date.now() - since)));
+      screen.focus();
+    }
+    button.addEventListener('pointerdown', down);
+    button.addEventListener('pointerup', up);
+    button.addEventListener('pointerleave', up);
+    button.addEventListener('keydown', function (e) { if (e.key === ' ' || e.key === 'Enter') down(e); });
+    button.addEventListener('keyup', function (e) { if (e.key === ' ' || e.key === 'Enter') up(); });
+  }
+  hold(reset, player.reset);
+  hold(select, player.select);
+
+  diff.addEventListener('click', function () {
+    var a = diff.getAttribute('aria-pressed') !== 'true';
+    diff.setAttribute('aria-pressed', String(a));
+    diff.textContent = 'LEFT DIFFICULTY: ' + (a ? 'A' : 'B');
+    player.leftDifficulty(a);
+    screen.focus();
+  });
+
+  // Keep the arrow keys and Space for the game while the screen has focus.
+  screen.addEventListener('keydown', function (e) {
+    if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', ' '].indexOf(e.key) >= 0) e.preventDefault();
+  });
+  screen.addEventListener('click', function () { screen.focus(); });
+  window.addEventListener('resize', function () { player.resize(); });
+})();
+</script>
+</body>
+</html>

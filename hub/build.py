@@ -4,7 +4,8 @@
     python3 hub/build.py
 
 For each released game: its manual page, from the game's MANUAL.md; the
-manual's pictures; and the cartridge file, from the game's build. Run the
+manual's pictures; and the cartridge file, from the game's build. An early
+release, in EARLY, has no manual yet: its pictures come from gate 6. Run the
 game's `make` and `make manual` first. The pages themselves, index.html
 in hub/ and in each game's folder, are written by hand.
 
@@ -27,6 +28,17 @@ GAMES = {                       # site folder: (game folder, cartridge, title)
     "downclimb": ("games/02-downclimb", "build/downclimb.bin", "Downclimb"),
     "undercut": ("games/03-undercut", "build/undercut.bin", "Undercut"),
     "piton": ("games/04-piton", "build/piton.bin", "Piton"),
+    "rail-ghost": ("games/05-rail-ghost", "build/railghost.bin", "Rail Ghost"),
+    "cloudbase": ("games/06-cloudbase", "build/cloudbase.bin", "Cloudbase"),
+}
+
+# Early releases have no manual yet. Their page's pictures are gate 6's
+# approved frames, scaled 5 across and 3 down as the manuals' are.
+EARLY = {                       # site folder: {picture name: gate 6 scene}
+    "rail-ghost": {"waiting": "m72-title", "lamp": "m72-beam-full", "low-bat": "m72-low-bat-jump",
+                   "ghost": "m72-high-bats", "daylight": "m72-daylight"},
+    "cloudbase": {"waiting": "m5-wait", "gorge": "m5-gorge", "valley": "m5-valley",
+                  "eagle": "m5-eagle", "cloud": "m5-cloud-edge"},
 }
 
 PAGE = """<!doctype html>
@@ -80,20 +92,27 @@ def main():
         src = os.path.join(REPO, folder)
         out = os.path.join(HUB, site)
         os.makedirs(os.path.join(out, "pictures"), exist_ok=True)
-        with open(os.path.join(out, "manual.html"), "w", encoding="utf-8") as f:
-            f.write(manual_page(os.path.join(src, "MANUAL.md"), title))
         art(os.path.join(src, "art", "box-front.png"), os.path.join(out, "pictures", "box-front.jpg"), 900)
-        pics = os.path.join(src, "manual", "pictures")
         n = 0
-        for name in sorted(os.listdir(pics)):
-            if name.endswith(".png") and not name.startswith("._"):
-                shutil.copyfile(os.path.join(pics, name), os.path.join(out, "pictures", name))
+        if site in EARLY:
+            from PIL import Image
+            for name, scene in EARLY[site].items():
+                im = Image.open(os.path.join(src, "tools", "scenes", scene + ".png")).convert("RGB")
+                im.resize((im.width * 5, im.height * 3), Image.NEAREST).save(os.path.join(out, "pictures", name + ".png"))
                 n += 1
+        else:
+            with open(os.path.join(out, "manual.html"), "w", encoding="utf-8") as f:
+                f.write(manual_page(os.path.join(src, "MANUAL.md"), title))
+            pics = os.path.join(src, "manual", "pictures")
+            for name in sorted(os.listdir(pics)):
+                if name.endswith(".png") and not name.startswith("._"):
+                    shutil.copyfile(os.path.join(pics, name), os.path.join(out, "pictures", name))
+                    n += 1
         rom_path = os.path.join(src, rom)
         if not os.path.exists(rom_path) or os.path.getsize(rom_path) != 4096:
             sys.exit(f"{rom_path}: build the game first, and it must be 4,096 bytes")
         shutil.copyfile(rom_path, os.path.join(out, os.path.basename(rom)))
-        print(f"{site}: manual.html, {n} pictures, {os.path.basename(rom)}")
+        print(f"{site}: {'' if site in EARLY else 'manual.html, '}{n} pictures, {os.path.basename(rom)}")
 
 
 if __name__ == "__main__":

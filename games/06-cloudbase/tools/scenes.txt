@@ -1,0 +1,268 @@
+# Gate 6 scenes for Cloudbase's M5 build. The cartridge waits at power-on,
+# so each scene sets the waiting screen's band, line and wing by POKE, with
+# its best band so that it has not fallen, and anything else it shows, then
+# waits 12 frames: when the band jumps the slots are made again, one a
+# frame. Waiting, nothing moves but the birds and eagles.
+
+# One second after power-on: waiting at the mine mouth in band 3
+[m5-wait]
+BREAK FR 60
+RUN
+
+# The gorge, band 30: both walls, their spurs the same on each side
+[m5-gorge]
+BREAK FR 20
+RUN
+POKE {band} $1E
+POKE {best} $1E
+POKE {line} $00
+POKE {pilotX} $3C
+STEP FRAME
+STEP FRAME
+STEP FRAME
+STEP FRAME
+STEP FRAME
+STEP FRAME
+STEP FRAME
+STEP FRAME
+STEP FRAME
+STEP FRAME
+STEP FRAME
+STEP FRAME
+
+# The same, the rock flashing as it pushes the wing off
+[m5-rock]
+BREAK FR 20
+RUN
+POKE {band} $1E
+POKE {best} $1E
+POKE {line} $00
+POKE {pilotX} $3C
+POKE {bump} $0A
+STEP FRAME
+STEP FRAME
+STEP FRAME
+STEP FRAME
+STEP FRAME
+STEP FRAME
+STEP FRAME
+STEP FRAME
+STEP FRAME
+STEP FRAME
+STEP FRAME
+STEP FRAME
+
+# The gorge's top, band 45: the walls end and the valley's clear sky starts
+[m5-gorge-top]
+BREAK FR 20
+RUN
+POKE {band} $2D
+POKE {best} $2D
+POKE {line} $0A
+POKE {pilotX} $3C
+STEP FRAME
+STEP FRAME
+STEP FRAME
+STEP FRAME
+STEP FRAME
+STEP FRAME
+STEP FRAME
+STEP FRAME
+STEP FRAME
+STEP FRAME
+STEP FRAME
+STEP FRAME
+
+# The valley, band 60: birds circling the column, and a cloud cap at band 63
+[m5-valley]
+BREAK FR 20
+RUN
+POKE {band} $3C
+POKE {best} $3C
+POKE {line} $00
+POKE {pilotX} $50
+STEP FRAME
+STEP FRAME
+STEP FRAME
+STEP FRAME
+STEP FRAME
+STEP FRAME
+STEP FRAME
+STEP FRAME
+STEP FRAME
+STEP FRAME
+STEP FRAME
+STEP FRAME
+
+# The same, scrolled so the screen's top pair is its band's reposition pair
+[m5-valley-repos]
+BREAK FR 20
+RUN
+POKE {band} $3C
+POKE {best} $3C
+POKE {line} $12
+POKE {pilotX} $50
+STEP FRAME
+STEP FRAME
+STEP FRAME
+STEP FRAME
+STEP FRAME
+STEP FRAME
+STEP FRAME
+STEP FRAME
+STEP FRAME
+STEP FRAME
+STEP FRAME
+STEP FRAME
+
+# The same, scrolled so the screen's top pair is a thing's row
+[m5-valley-thing]
+BREAK FR 20
+RUN
+POKE {band} $3C
+POKE {best} $3C
+POKE {line} $02
+POKE {pilotX} $50
+STEP FRAME
+STEP FRAME
+STEP FRAME
+STEP FRAME
+STEP FRAME
+STEP FRAME
+STEP FRAME
+STEP FRAME
+STEP FRAME
+STEP FRAME
+STEP FRAME
+STEP FRAME
+
+# The blue, band 96: a bird in one band of four
+[m5-blue]
+BREAK FR 20
+RUN
+POKE {band} $60
+POKE {best} $60
+POKE {line} $00
+POKE {pilotX} $50
+STEP FRAME
+STEP FRAME
+STEP FRAME
+STEP FRAME
+STEP FRAME
+STEP FRAME
+STEP FRAME
+STEP FRAME
+STEP FRAME
+STEP FRAME
+STEP FRAME
+STEP FRAME
+
+# The blue at dusk, 12 of the day's 32 columns left: step 5, the blues turned red
+[m5-dusk]
+BREAK FR 20
+RUN
+POKE {band} $60
+POKE {best} $60
+POKE {line} $00
+POKE {pilotX} $50
+POKE {dayP+1} $0C
+POKE {lastBand} $60
+POKE {todo} $09
+STEP FRAME
+STEP FRAME
+STEP FRAME
+STEP FRAME
+STEP FRAME
+STEP FRAME
+STEP FRAME
+STEP FRAME
+STEP FRAME
+STEP FRAME
+STEP FRAME
+STEP FRAME
+
+# The eagles' layer, band 120: birds, and band 124's eagle circling the far side of its column
+[m5-eagles]
+BREAK FR 20
+RUN
+POKE {band} $78
+POKE {best} $78
+POKE {line} $00
+POKE {pilotX} $50
+STEP FRAME
+STEP FRAME
+STEP FRAME
+STEP FRAME
+STEP FRAME
+STEP FRAME
+STEP FRAME
+STEP FRAME
+STEP FRAME
+STEP FRAME
+STEP FRAME
+STEP FRAME
+
+# Band 124, an eagle's band: its eagle flying at the wing, 30 pixels to its right
+[m5-eagle]
+BREAK FR 20
+RUN
+POKE {band} $7C
+POKE {best} $7C
+POKE {line} $06
+POKE {pilotX} $46
+POKE {eagX} $64
+POKE {eagB} $7C
+STEP FRAME
+STEP FRAME
+STEP FRAME
+STEP FRAME
+STEP FRAME
+STEP FRAME
+STEP FRAME
+STEP FRAME
+STEP FRAME
+STEP FRAME
+STEP FRAME
+STEP FRAME
+
+# Band 141: the cloud's wisps in the top bands, clear sky under them
+[m5-cloud-edge]
+BREAK FR 20
+RUN
+POKE {band} $8D
+POKE {best} $8D
+POKE {line} $08
+POKE {pilotX} $50
+STEP FRAME
+STEP FRAME
+STEP FRAME
+STEP FRAME
+STEP FRAME
+STEP FRAME
+STEP FRAME
+STEP FRAME
+STEP FRAME
+STEP FRAME
+STEP FRAME
+STEP FRAME
+
+# The valley, the wing at the screen's right edge, wrapping round to the left
+[m5-edge]
+BREAK FR 20
+RUN
+POKE {band} $46
+POKE {best} $46
+POKE {line} $00
+POKE {pilotX} $9D
+STEP FRAME
+STEP FRAME
+STEP FRAME
+STEP FRAME
+STEP FRAME
+STEP FRAME
+STEP FRAME
+STEP FRAME
+STEP FRAME
+STEP FRAME
+STEP FRAME
+STEP FRAME

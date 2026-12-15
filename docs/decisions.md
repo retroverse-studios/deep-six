@@ -1263,6 +1263,101 @@ What he asked for: solid ground under the track, with the jagged edge and cavern
 
 **Built, 2026-12-08.** ROM 5 bytes free of 4,064 and RAM 109 of 128, after two passes to make room. The game's own font has only the digits 1 to 3 and the six letters of its name. Gates 1 to 8, the sweep, the long walk, the rides and the play-by-ear test were run on 2026-12-12 before the commit. The build before decision 74 is kept outside the repository at `deep-six-archive/railghost-hearts-2026-12-08/`.
 
+## 75. Cloudbase: the author's flight review, cloud floors, and the sky proved
+
+**Status:** The author flew the model in the window, `tools/fly.py`, on 2026-12-09 to 2026-12-13. This is section 11's M2 review, and M3 built after it.
+
+What he found, in his words: "Flying feel a little hard". He could not get far out of the gorge at first, and asked how to fly. After the changes below, "That feels better". He climbed above 2,200 feet, found a column, and took the cloud cap at its top for a checkpoint. He liked the idea, and asked for it as the easy game.
+
+1. **The gorge's lift reaches further from the wall,** about a third of the way across, and its spurs are half as deep, 4 pixels. A simple pilot leaves the gorge in about 20 seconds.
+2. **The wing is slower sideways:** 1.0 pixels a frame hands off, 0.625 braked, 1.5 on the bar, 0.75 with big ears. Turns come round sooner and the walls come slower.
+3. **Rock pushes the wing off.** Touching a wall or a spur turns the wing away and drops it 8 lines, `ROCK_DROP`, and the rock flashes. There is no crash and no daylight lost. Rock was the only crash, so the CRASH state goes.
+4. **Cloud floors in game 1.** A cloud cap once reached is a floor 5 bands under it, at the base of the next column: the wing skims there until it finds lift. `FLOOR_GAMES` is 1. Games 2 and 3 fall as before.
+5. **The proof, M3.** `tools/prove_air.py` is gate 7. A reference pilot climbs every band of every column, makes every crossing from the top two bands of a column with at least 63 lines to spare, and flies the whole sky in 128 seconds in every game, 53 percent of the hard game's 4:00. The gorge is never narrower than 120 pixels. Every band comes out the same from below and above.
+6. **The sky.** `tools/find_sky.py` tried every constant. 70 stage constants of 256 pass and give a mix of short, middling and long crossings. `HASH_STAGE` is `$10`: four of each kind of crossing, the wind turning 7 times on the way up, and eagles in stages 11 and 13, apart. `HASH_BAND` is `$F5`: birds in half the bands that have them, spurs in 22 gorge bands.
+
+Still to prove: the left difficulty switch's narrower columns, once the model has them.
+
+## 76. Cloudbase: the screen, M1
+
+**Status:** Built 2026-12-13. Gates 1 to 6 pass. The author has not flown it yet: the build is a screen test, with the stick moving the view.
+
+1. **A two-line kernel in bands of 12 pairs.** The sky is 90 pairs, lines 42 to 221, and shows nine bands at once. Each pair of a band has one job on its first line: the band's playfield, the thing's place, its reposition, its picture, the next band's playfield and sky colour. Line B jumps to the right one. `src/kernel.inc` lists them.
+2. **The slots are kept.** What is fixed in a band, its sky colour, playfield and thing, is made once when the view reaches it and kept while it is on screen. Climbing a band moves the slots down one and makes the new top one. Only the birds' places are worked out every frame. Making all nine slots each frame took longer than both blanks together. After a restart the slots are made three a frame, and the stick does nothing until they are done.
+3. **One thing a band.** A band shows at most one bird or one cloud cap, drawn with player 1. The wing is player 0, so it never disappears behind a cap. Things are placed between x 8 and 157, the range the reposition can reach. Caps are kept at x 127 or less, so the whole cap stays on screen.
+4. **Spurs the same on both walls.** The playfield is reflected, so a spur on one wall shows on the other too. The model's spurs were made the same on both sides to match, in decision 75's proof.
+5. **Playfield colour two pairs early.** A band's playfield colour goes to COLUPF on pair 10 of the band above it. Clear bands take the wisps' colour, so no band's playfield ever shows in the wrong colour.
+6. **The strip.** The height bar and the daylight bar are 32 columns each, drawn under the sky in Soundings' way.
+
+Accepted, for now: a band's playfield starts one line late.
+
+## 77. Cloudbase: the flight in the cartridge, M4
+
+**Status:** Built 2026-12-14. Gates 1 to 8 pass. The author has not flown the cartridge yet.
+
+1. **The model, written out.** `src/fly.inc` is the model's `Game.frame()`, `move()` and `push_off()`, step for step, with the model's names. The cartridge starts its game at power-on, like the model's `new_run(PLAY)`. RESET starts again, and SELECT moves to the next game. The title and the waiting state come in M5.
+2. **Gate 8.** `tools/gate8.py` plays the same input on the ROM and the model, and compares 19 values after every frame. It also checks every slot's pattern, thing and bird's column against the model's sky. Six kinds of player are run in all three games: random, the proof's pilot, rough air on the bar, flying at the gorge's walls, the day running out, and sinking to a cloud floor. Each says what it made happen, and a run where something never happens fails. Changing any of four model numbers makes it fail, so the gate can see a difference. It found five bugs that the other gates could not: the tilt, the wrap at the right edge, the rock's flash on the day's last frame, the gorge's spurs, and the band above the top.
+3. **Tables made from the model.** The lift under a wingtip, the stages' hashes and the low four bits of the bands' hashes are tables, written by `tools/make_lift.py` from the model. The hash routine is gone. That was faster, and it freed RAM.
+4. **Time.** The overscan flies the wing and moves the slots. Vertical blank makes the new slot and places the things. The wing's columns are kept while its band stays the same. After a restart the slots are made three on its own frame, then one a frame. The worst frame found leaves 3.4 lines spare.
+5. **Scratch in the kernel's bytes.** Overscan uses the kernel's variables, which vertical blank sets again before each picture, as scratch. 237 bytes of ROM are left.
+
+Not yet: the rock's flash on screen, the birds' and eagles' effects, the left difficulty switch, sound, the title and the ending. Those are M5 and M6.
+
+## 78. Cloudbase: the run, M5
+
+**Status:** Built 2026-12-14. Gates 1 to 8 pass. Gate 8 ran 178,291 frames in 42 runs, with 63 eagle hits, 8 tops and 5 marks of four pips; changing the eagle's reach, band or speed, or the mark's daylight, in the model makes it fail. The tightest frame leaves 4.8 lines in vertical blank and 2.8 in overscan.
+
+**After the first flight** (the author, 2026-12-14). The author climbed out of the gorge but read the birds as arrows marking rising and sinking air, which flipped too soon. A bird swapped its two pictures, a V and a ^, once a second, so each one held long enough to read as a sign. Birds now flap every 8 frames, so they read as birds. The change cost no bytes: a shorter way to pick the bird's or the eagle's picture paid for it, and 70 bytes are free. If bytes run short in M6, the slow flap comes back. The variometer, due in M6, is meant to be the main clue to lift.
+
+The author then found the birds high up hard to see: mid-grey birds on a dark blue sky differ in colour more than in brightness. Birds and the eagle are now near black, and wherever birds fly the sky is a middle brightness: the valley keeps its lighter half, and the eagles' layer turns pale blue again under the cloud. The blue, with no birds, stays dark. Dusk changes only the hue, so the contrast lasts all day. The change cost no bytes.
+
+1. **Room first.** M4 left 237 bytes, and M5 and M6 need more than that. A shrinking pass came first, with no change to play: gate 8 held the cartridge to the same model all through it. It found 220 bytes, and more time in each frame.
+   - The kernel's page moved to the top of the ROM. An `ALIGN` had been leaving 219 bytes of padding below it.
+   - The lift table is one signed byte an entry, multiplied by 8 as it is read. That holds while every core's lift is a whole number of 64ths, and `make_lift.py` stops the build if one is not.
+   - A column's lean and its base are worked out with shifts, in place of two tables.
+   - The daylight is kept as its seconds times the strip's columns a second, so the strip's bar needs no multiply each frame, and each bar is drawn again only when it changes, one a frame, never on a frame that makes a slot.
+   - The slots' shift moved from overscan to vertical blank, where there was room for it.
+2. **States.** The cartridge waits at the mine mouth at power-on. Fire starts a run, RESET starts one at any time, and SELECT moves to the next game and waits. A run ends on top of the cloud or when the day is out, and fire then starts the next.
+3. **Eagles.** A column whose stage's hash has bit 7 has one eagle, in its stage's band 12, the first of its weak bands. With this sky those are bands 188 and 220. While the wing is in that band the eagle flies at it from the far side of the screen, a pixel a frame, and within 6 pixels it collapses the wing unless big ears are held. It starts again from the far side whenever the wing comes into its band. Elsewhere it circles the far side of its column, brown and twice as wide as a bird. Two first tries were wrong:
+   - An eagle in every bird band of an eagle column put ten in stage 13: the pictures showed a flock, where the spec has one eagle.
+   - An eagle that followed the wing from band to band caught the reference pilot every time in bands 182 to 184, and it never got higher. Starting each time from the far side means a wing that climbs through is safe, and one that lingers in the eagle's band is not.
+4. **The rock's flash.** While the rock pushes the wing off, the rock's colour changes each frame for 16 frames.
+5. **Dusk.** Once an eighth of the day has gone, the sky's blues turn a step for every eighth more, through purple to red and orange. The gorge's haze and the cloud's grey stay. When the step changes, the slots are made again, one a frame, in the new colours.
+6. **The left difficulty switch.** At A, every column above the gorge is about a quarter narrower: the distance from its middle counts 1 5/16 times. A first try narrowed the gorge too, and its bands could not be climbed; the gorge is the lesson, so it stays as it is. Gate 7 now runs at both settings, with the eagles. At A the reference pilot reaches the top in 158 seconds, 65 percent of the shortest day; at B in 128.
+7. **The mark,** at `$80`, is 0 until a run reaches the top. Then it is one pip for the top, one for 8 or more of the strip's 32 daylight columns left, one for never falling more than 8 bands below the best height, and one for never collapsing.
+8. **Gate 8** compares the eagle and the mark too, and every slot's sky colour against the model's dusk. It has two more players, one held in an eagle's band and one flying at A, and the random player sets the switch at random. Gate 6 has 13 pictures of the waiting screen, with the rock's flash, the dusk, the eagles and the chasing eagle among them.
+
+**What is left, and the bytes for it.** 69 bytes are free. M6 needs the family title card with Text48, the variometer and channel 0's sounds, and the ending on top of the cloud: about 500 bytes, as the other games spent, with 32 kept free for the release. A second shrinking pass with no change to play could find about 440: the reposition table worked out, the bands' hash worked out, the lift table from its profiles, one copy of the strip's bar loop, and smaller flight code. That leaves about 100 short, so M6 may need a choice from the author, such as an ending with no digits.
+
+## 79. Cloudbase: the variometer before the rest of M6
+
+**Status:** Built 2026-12-14. Gates 1 to 8 pass. Gate 8 compares channel 1's volume, tone and pitch with the model's on every frame, and changing the quiet band or the beep's length in the model makes it fail. The author has not heard it yet.
+
+The author, flying M5 without sound, climbed out of the gorge and through the valley, then lost the lift where the birds stop. The blue has no birds by design: there the variometer and the wing are the clues, and without the variometer only the wing was left. So the variometer comes first, ahead of the title card, channel 0's sounds and the ending.
+
+1. **What it plays.** Climbing by an eighth of a line a frame or more, it beeps for 2 frames, at eight pitches that rise with the climb, and at four rates, one beep every 32, 16, 8 or 4 frames. Sinking by more than an eighth, it drones, louder as the sink gets worse, in four steps. Between, it is silent, as it is while waiting, after a run and from a restart.
+2. **No RAM of its own.** RAM was full. The beeps keep time with the frame counter, so there is no timer. That is why there are four rates in place of the spec's eight; the eight pitches remain. The quiet band and the beep's length are in `tune.inc`.
+3. **Bytes.** It takes 104 bytes, and 70 were free. The bands' hash table, 128 bytes, gave way to the hash worked out in 41, which is the model's own `hash8`. Working out PackT too was tried on paper and turned down: placing up to 9 things a frame that way would cost about 10 lines of vertical blank, and 4.8 were spare. 64 bytes are free.
+4. **Time.** The hash takes about 50 cycles more than the table did, and a restart's frame makes three slots. The tightest frame now leaves 3.8 lines in vertical blank and 0.5 in overscan. Channel 0's sounds in M6 will need time found for them in overscan.
+
+**Wider narrow columns** (after the author's second flight, 2026-12-14). With the sound working, the author still lost the climb partway up. Measured with the brake held and the wing turning, the gorge gives 123 pixels where the wing climbs, the valley 43, and the narrow columns, half the blue and all the eagles' layer, only 27. The reference pilot turns at the exact pixel; a person turns late and falls out of the side. The narrow profile is now as wide as the medium one where the wing climbs, 43 pixels, and 31 at A, while its strength 3 still climbs faster than the valley's. The top now takes 115 seconds at B and 122 at A. The author also found the steering felt reversed: the turn takes about 8 frames to reverse, and the wing's tilt, which shows the lift, reads as a bank into a turn. Holding the brake and turning back and forth, the author's own method, is the intended way to climb.
+
+**Columns away from the edges** (the author's third flight). The author saved a Stella state where stuck, and `tools/where.py`, new, read it: halfway up the blue, at the top of one column, with the next column's middle at x 10. Its lift crossed the screen's edge, so every turn inside it wrapped the wing from one side of the screen to the other. One column band in five did that. A column's middle now stays from x 24 to x 136: the lean, worked out modulo 224, folds back at the ends, so a column bends back before the edge. Gate 7 passes with the new sky, the top in 121 seconds at B. The tightest frame now leaves 2.8 lines in vertical blank and 0.2 in overscan, so M6 must find overscan time before it adds anything there. 53 bytes are free.
+
+## 80. Cloudbase: a shorter sky, and birds in the blue
+
+**Status:** Built 2026-12-14. Gates 1 to 8 pass, and gate 6's pictures were approved after a look in colour and in greyscale. The author has not flown it yet.
+
+The author's fourth flight ended halfway up the blue, 70 pixels east of a column that went on climbing. The column leans with the wind, about 4 pixels a band, and with nothing to see the author drifted out of its side. They also asked why the sky is so tall, and said that halfway was already a long way.
+
+1. **Why it was tall.** Bands cost no ROM: each is worked out from its number. 251 was the most that fits a byte, and the length was set so the reference pilot reaches the top in half the shortest day. That pilot never loses a column. A person does, so the climb was far longer for a person than for the check.
+2. **The shorter sky.** 176 bands, 11 stages. The gorge keeps its 3 stages, because it teaches. The valley, the blue and the eagles' layer have 2 stages each, and the cloud keeps its 27 bands. The top is now band 171, 8,064 feet, and cloudbase is at 6,800. The reference pilot takes 71 seconds at B, 29% of the shortest day.
+3. **A new sky.** With two stages, the old hashes gave the eagles' layer no eagle. `tools/find_sky.py` chose `HASH_STAGE` $E5, which has one eagle and varied crossings, and `HASH_BAND` $C3, which spaces the blue's birds best.
+4. **Birds in the blue.** One band in four, by bits 2 and 3 of the band's hash, against one in two elsewhere. The longest gap between them is 5 bands. The blue stays the layer where you mostly fly by ear, but a lost player can find the column again. The blue is now a middle brightness, $98 to $94, so its near-black birds stand out without colour (decision 78).
+5. **Two faults the new sky found.** The column's wobble lost its carry when the column sat exactly at its turning point, so a bird was drawn 224 pixels off. The old sky never put a column there. The flight code also had the layers' stage numbers written as numbers; they now come from the layer constants.
+
+58 bytes are free. The tightest frame leaves 5.8 lines in vertical blank and 0.6 in overscan. The author also asked for more cloud in the sky, because on a plain background only the sound shows the climb. Wisps in the blue are next.
+
 ## Open
 
 1. **Licence.** Settled by decision 31: MIT for code, CC BY-NC 4.0 for text.

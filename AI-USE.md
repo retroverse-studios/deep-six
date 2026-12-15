@@ -4,7 +4,7 @@ The Deep Six is made with the help of generative AI models. This page says what 
 
 ## What the author does
 
-The series idea, the story, the six game concepts and the hero are Michael Borck's. He decides what goes into each game and what is cut. He checks the work by playing it: he plays every build, tunes how each game feels, looks at every picture before it is approved, and signs off each decision in `docs/decisions.md`. Nothing goes into a game without his approval. He does not review the code line by line; the automated checks do that job.
+The series idea, the story, the six game concepts and the hero are Michael Borck's. He decides what goes into each game and what is cut. He checks the work by its results: he plays every build, tunes how each game feels, looks at every picture and painting before it is approved, and signs off each decision in `docs/decisions.md`. He reads a spec, a prompt or a test only when a result needs it. Nothing goes into a game without his approval. He does not review the code line by line; the automated checks do that job.
 
 ## What the AI models do
 
@@ -15,13 +15,13 @@ Working under his direction, generative AI models help with:
 - the sound and music data;
 - the test tools and the Python models of each game;
 - much of the writing in the manuals and on the web pages;
-- the paintings on the boxes and the web pages, made with a generative image model from descriptions he approved.
+- the paintings on the boxes and the web pages, made with a generative image model on his own computer. He judges each painting by looking at it, and it is made again until he is happy with it.
 
 He reviews, edits and approves all of it.
 
 ## How the work is checked
 
-He has played the games built so far in Stella, in the browser, and from a Harmony cartridge on a real Atari 2600, at each stage as they were built. He also has an UnoCart and a Wi-Fi cartridge, and will test on those next.
+He has played the games built so far in Stella, at each stage as they were built. He will test them next on a real Atari 2600, from a Harmony cartridge, an UnoCart and a Wi-Fi cartridge.
 
 AI models make confident mistakes, so no build is trusted on its look or on anyone's word. Programs written for this project check every build, and `make` fails if any check fails. `docs/04-verification-spec.md` describes them in full. In short:
 

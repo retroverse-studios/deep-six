@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rail Ghost · The Deep Six</title>
+<meta name="description" content="Rail Ghost, game 5 of The Deep Six: ride a mine cart through the dark with a lantern burning down and a ghost cart closing in. A 4K Atari 2600 game. Play it in the browser or download the cartridge.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 16 16%27%3E%3Crect width=%2716%27 height=%2716%27 fill=%27%2308080c%27/%3E%3Ccircle cx=%278%27 cy=%278%27 r=%275%27 fill=%27none%27 stroke=%27%232424c8%27 stroke-width=%272%27/%3E%3Ccircle cx=%2713%27 cy=%278%27 r=%272%27 fill=%27%23fcfc54%27/%3E%3C/svg%3E">
+<link rel="stylesheet" href="../assets/site.css">
+</head>
+<body>
+
+<header class="bar"><div class="wrap">
+  <a class="brand" href="../">The Deep Six</a>
+  <nav>
+    <a href="#play" aria-current="page">Play</a>
+    <a href="#download">Download</a>
+    <a href="#series">The series</a>
+  </nav>
+</div></header>
+
+<main class="wrap">
+
+<section class="hero">
+  <div>
+    <p class="over">The Deep Six · Game 5 of 6 · The mine · Early release</p>
+    <h1>Rail Ghost</h1>
+    <p class="lede">Someone dug down from the other side. They broke into the Hollow and stopped. Their rail still runs outward, and their carts still roll.</p>
+    <p>One rail runs 400 segments through the mine to daylight, and the cart will not stop. Jump the pits, duck where the roof dips, and dodge the bats. Your lantern is burning down, and behind you rolls a pale cart with no one in it. The darker it gets, the closer it comes.</p>
+    <p class="keys">Early release: the game is finished and plays from start to end. Its manual is still to come.</p>
+    <div class="buttons">
+      <a class="btn primary" href="#play">Play in the browser</a>
+      <a class="btn" href="#download">Download</a>
+    </div>
+  </div>
+  <img class="box" src="pictures/box-front.jpg" width="900" height="1200" alt="The box: RAIL GHOST over a painting of a rider in yellow in a mine cart with a lantern, a pale blue cart close behind">
+</section>
+
+<section id="play">
+  <p class="over">Game 5 · The mine · Out</p>
+  <h2>Ride in the browser</h2>
+  <p>Ride the line to the mine mouth with at least one heart left. Flames hanging over the track refill the lantern: jump into them.</p>
+  <div class="player">
+    <div class="screen" id="screen" tabindex="0" aria-label="The game screen. Click it, then use the arrow keys and Space.">
+      <canvas id="tv"></canvas>
+      <div class="cover" id="cover">
+        <img src="pictures/waiting.png" width="800" height="642" alt="">
+        <button class="btn primary" id="power" type="button">Switch on</button>
+        <span class="keys" id="status">The cartridge runs in a 2600 emulator in your browser.</span>
+      </div>
+    </div>
+    <div class="side">
+      <h3>Controls</h3>
+      <table class="controls">
+        <tr><td><kbd>↑</kbd></td><td>Jump: pits, and low violet bats</td></tr>
+        <tr><td><kbd>↓</kbd></td><td>Duck: dips in the roof, and high green bats</td></tr>
+        <tr><td><kbd>←</kbd> <kbd>→</kbd></td><td>Nudge the cart back and forward. Back is nearer the ghost</td></tr>
+        <tr><td><kbd>Space</kbd> on the title</td><td>Start a run</td></tr>
+      </table>
+      <p class="keys">Click the screen first, so the keys go to the game. A gamepad works too.</p>
+      <h3>Console</h3>
+      <div class="switches" role="group" aria-label="Console switches">
+        <button class="btn" id="select" type="button" disabled>SELECT</button>
+        <button class="btn" id="reset" type="button" disabled>RESET</button>
+        <button class="btn" id="diff" type="button" aria-pressed="false" disabled>LEFT DIFFICULTY: B</button>
+      </div>
+      <p class="keys">SELECT steps through games 1 to 3, easy, normal and hard. They give 3, 1 and no spare wicks to relight the lamp. RESET starts again at any time. The left difficulty at A silences the warning for a plain pit.</p>
+      <p class="keys">Turn the sound up: every hazard sounds a warning before it arrives, so you can ride by ear with the lamp out.</p>
+    </div>
+  </div>
+</section>
+
+<section>
+  <h2>What the cartridge shows you</h2>
+  <p>The painting is the mine as the story tells it. The cartridge draws it in 4,096 bytes: a yellow rider, a lantern's beam that shortens and reddens, and grey rock above and below the rail.</p>
+  <div class="shots">
+    <figure><img src="pictures/lamp.png" width="800" height="642" alt="The cart on the rail with its lantern beam opening ahead"><figcaption>The beam shows what is coming. It shortens as the lamp burns down.</figcaption></figure>
+    <figure><img src="pictures/low-bat.png" width="800" height="642" alt="The cart jumping a low violet bat"><figcaption>Jump the low bats and the pits. Duck the high bats and the dips.</figcaption></figure>
+    <figure><img src="pictures/ghost.png" width="800" height="642" alt="The pale blue ghost cart behind the rider, with green bats ahead"><figcaption>The ghost is always on the screen. It closes in while the lamp is low.</figcaption></figure>
+    <figure><img src="pictures/daylight.png" width="800" height="642" alt="Daylight at the mine mouth, with a red canopy beside the rail"><figcaption>Reach the daylight and a canopy is waiting beside the rail.</figcaption></figure>
+  </div>
+  <ul class="facts">
+    <li><b>A light you can watch run out</b>The lamp lasts about 21 seconds. Flames add a third of a full lamp.</li>
+    <li><b>Ride it by ear</b>Pits, dips and bats each sound their own warning before they reach you.</li>
+    <li><b>The same line every time</b>The same 400 segments every run, so the mine can be learned.</li>
+    <li><b>4,096 bytes</b>No extra chips, no bank switching, 128 bytes of memory. It runs on a real 2600.</li>
+  </ul>
+</section>
+
+<section id="download">
+  <h2>Download</h2>
+  <p>The cartridge file runs in any 2600 emulator, such as Stella, or on a real console through a flash cartridge. This is an early release: it is finished and playable, and its manual is still to be written.</p>
+  <div class="buttons">
+    <a class="btn primary" href="railghost.bin" download>Cartridge file <small>railghost.bin · 4 KB</small></a>
+    <a class="btn" href="https://github.com/retroverse-studios/deep-six/tree/main/games/05-rail-ghost">Source <small>MIT</small></a>
+  </div>
+  <p class="keys">In Stella: <kbd>Space</kbd> is fire and starts a game, the arrow keys move, <kbd>F1</kbd> is SELECT and <kbd>F2</kbd> is RESET.</p>
+</section>
+
+<section id="series">
+  <h2>Where it fits in The Deep Six</h2>
+  <p>Rail Ghost is the fifth of six games that tell one journey, down through the world and out the far side. You do not need the others to play it. Play them all in number order and the story runs straight through.</p>
+  <ol class="fits">
+    <li><span class="no">1</span><b><a href="../soundings/">Soundings</a></b><span>The sea · down</span></li>
+    <li><span class="no">2</span><b><a href="../downclimb/">Downclimb</a></b><span>The shaft · down and back</span></li>
+    <li><span class="no">3</span><b><a href="../undercut/">Undercut</a></b><span>The rock · down</span></li>
+    <li><span class="no">4</span><b><a href="../piton/">Piton</a></b><span>The Hollow · round</span></li>
+    <li class="here" aria-current="true"><span class="no">5</span><b>Rail Ghost</b><span>The mine · out</span><em>You are here</em></li>
+    <li><span class="no">6</span><b><a href="../cloudbase/">Cloudbase</a></b><span>The sky · up</span></li>
+  </ol>
+  <ul class="facts">
+    <li><b>Before Rail Ghost</b><a href="../piton/">Piton</a> ends at a rail end hanging from the roof of the Hollow. Climb it, and the mine begins.</li>
+    <li><b>After Rail Ghost</b>The canopy beside the rail at the mine mouth is the wing you fly in <a href="../cloudbase/">Cloudbase</a>.</li>
+  </ul>
+  <div class="buttons">
+    <a class="btn" href="../">See the whole series</a>
+  </div>
+</section>
+
+</main>
+
+<footer><div class="wrap">
+  <p>The story, the series and the game concepts are Michael Borck's. The code, the physics and the test tools were developed with the help of generative AI models, working under his direction. He reviewed, edited and approved all of it.</p>
+  <p>The box painting was made with a generative image model on his own computer. Code under the MIT licence. Story, text and paintings © Michael Borck, CC BY-NC 4.0. The browser player is <a href="https://github.com/6502ts/6502.ts">6502.ts</a> by Christian Speckner, MIT licence. Atari and Atari 2600 are trademarks of Atari Interactive, Inc. This is an independent project, not made or endorsed by Atari.</p>
+  <p><a href="https://retroverse.studio">RetroVerse Studios</a></p>
+</div></footer>
+
+<script src="../player/player.js"></script>
+<script>
+(function () {
+  var screen = document.getElementById('screen');
+  var cover = document.getElementById('cover');
+  var power = document.getElementById('power');
+  var status = document.getElementById('status');
+  var reset = document.getElementById('reset');
+  var select = document.getElementById('select');
+  var diff = document.getElementById('diff');
+  if (!window.DeepSixPlayer) {            // the player's script did not arrive
+    power.disabled = true;
+    status.textContent = 'The player did not load. Reload the page to try again.';
+    return;
+  }
+  var player = window.DeepSixPlayer.mount({
+    canvas: document.getElementById('tv'),
+    rom: 'railghost.bin',
+    worker: '../player/worker.js',
+    keys: screen
+  });
+
+  power.addEventListener('click', function () {
+    power.disabled = true;
+    status.textContent = 'Loading...';
+    player.start().then(function () {
+      cover.hidden = true;
+      [reset, select, diff].forEach(function (b) { b.disabled = false; });
+      screen.focus();
+    }).catch(function (e) {
+      power.disabled = false;
+      status.textContent = 'The emulator could not start: ' + e.message;
+    });
+  });
+
+  // RESET and SELECT are held while the button is down, as on the console,
+  // and for a tenth of a second at least: the game reads them once a frame,
+  // and a quick click could fall between two reads.
+  function hold(button, set) {
+    var since = 0, isDown = false;
+    function down(e) { e.preventDefault(); if (!isDown) { isDown = true; since = Date.now(); set(true); } }
+    function up() {
+      if (!isDown) return;
+      isDown = false;
+      setTimeout(function () { set(false); }, Math.max(0, 100 - (Date.now() - since)));
+      screen.focus();
+    }
+    button.addEventListener('pointerdown', down);
+    button.addEventListener('pointerup', up);
+    button.addEventListener('pointerleave', up);
+    button.addEventListener('keydown', function (e) { if (e.key === ' ' || e.key === 'Enter') down(e); });
+    button.addEventListener('keyup', function (e) { if (e.key === ' ' || e.key === 'Enter') up(); });
+  }
+  hold(reset, player.reset);
+  hold(select, player.select);
+
+  diff.addEventListener('click', function () {
+    var a = diff.getAttribute('aria-pressed') !== 'true';
+    diff.setAttribute('aria-pressed', String(a));
+    diff.textContent = 'LEFT DIFFICULTY: ' + (a ? 'A' : 'B');
+    player.leftDifficulty(a);
+    screen.focus();
+  });
+
+  // Keep the arrow keys and Space for the game while the screen has focus.
+  screen.addEventListener('keydown', function (e) {
+    if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', ' '].indexOf(e.key) >= 0) e.preventDefault();
+  });
+  screen.addEventListener('click', function () { screen.focus(); });
+  window.addEventListener('resize', function () { player.resize(); });
+})();
+</script>
+</body>
+</html>

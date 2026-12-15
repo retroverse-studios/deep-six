@@ -2,13 +2,70 @@
 
 Deep Six No. 6. Working title: Updraft.
 
-You hang under a canopy with no engine. Everywhere the air is sinking, except in a few narrow columns where it rises. You cannot see them. You find them by the sound of a variometer and the tilt of your own wing, and you climb 11,900 feet out of a gorge and through the cloud.
+You hang under a canopy with no engine. Everywhere the air is sinking, except in a few narrow columns where it rises. You cannot see them. You find them by the sound of a variometer and the tilt of your own wing, and you climb 8,100 feet out of a gorge and through the cloud.
 
-Cloudbase is the height where rising air turns into cloud. A glider pilot's climb usually stops there. In this game it is at 10,600 feet, and you keep going.
+Cloudbase is the height where rising air turns into cloud. A glider pilot's climb usually stops there. In this game it is at 6,800 feet, and you keep going.
 
 Read `docs/03-engine-spec.md` and `docs/04-verification-spec.md` first.
 
 This spec was written from the Low Pull spec, which is kept in `docs/reference/low-pull-spec.md`. Section 12 lists what was kept and what changed.
+
+## 0. Revised before building
+
+The handoff brief gives each later spec one pass before its game starts, to fold in what the games before it taught. This is that pass, made on 2026-12-08 (decision 73). Where a section below disagrees with this one, this one is right. The author accepted all of it the same day.
+
+**Plan for a full cartridge.**
+
+- A game has 4,064 bytes, not 4,096 (decision 27).
+- All five games used 1.8 to 2.0 times their spec's estimate, before the 30 percent margin.
+
+| Game | Spec's estimate | Used | Times |
+|---|---|---|---|
+| Soundings | 1,980 | 3,648 | 1.8 |
+| Downclimb | 1,965 | 3,862 | 2.0 |
+| Undercut | 2,122 | 3,825 | 1.8 |
+| Piton | 2,180 | 4,061 | 1.9 |
+| Rail Ghost | 2,050 | 4,056 | 2.0 |
+
+- Section 8's 2,050 comes to 3,700 to 4,100 at those rates, before the family title card with its two figures, about 180 bytes, and the ending with the sounding lead and the answered ping. Take section 10's stretch list as not fitting. Its first item is done another way: the family card opens every cart.
+- The claim is protected: the variometer and the fly-by-ear test go in before anything else that is optional, and their bytes are kept for them from M1.
+- RAM came out 6 to 30 bytes over each map, and the stack used 8 to 12. Section 7 leaves 39 free, which covers that.
+
+**Play it before it is built.** Every design change in Rail Ghost came from the author playing a build: the beam, the bats' speed, the hearts, the ghost always in view. Plots did not show any of it. So M2 is the model flown in a window on the Mac, from the keyboard, with the variometer sounding, drawn from the same Python the cartridge must match. The question for that review stays the one in section 11: is turning back and forth through a column you cannot see fun, or only fiddly. The model stays the source of truth, and the window only shows it.
+
+**Section 13's questions, answered as proposals.**
+
+1. **The wing always moves**, as section 2 says, and the brake is slow enough to turn tightly inside a core. If the window shows that is fiddly, widen the cores before letting the wing hover.
+2. **Daylight is the only meter, with no lives.** A miss already costs only time: you sink back into the column below and climb again. Rail Ghost's hearts answered a different problem, a crash that sent you back to the start, and nothing here does.
+3. **Birds are harmless.** Only the eagle and rough air collapse the wing.
+4. **Above the cloud is the sounding lead** (decision 57): a weight on a line, let down through the cloud. You come out on top beside it, take the line, and pull. The ping sounds, and it is answered. Who is sounding stays open, for the book.
+5. **Feet here and fathoms in Soundings.** Each cart measures its own world the way people there would.
+
+**Three games, not four.** Rail Ghost went to three, easy, normal and hard, and saved bytes. Daylight 7:00, 5:30 and 4:00.
+
+**Cloud floors in game 1** (the author, 2026-12-13). In the easy game a cloud cap, once reached, is a floor: the wing cannot sink below the base of the next column, 5 bands under the cap, and skims there until it finds lift. A mistake costs time, not the climb. `FLOOR_GAMES` in `tune.inc`.
+
+**The trip.**
+
+- The first screen is Rail Ghost's last: the mine mouth in the gorge wall, in daylight, and the canopy laid out on the ledge in Rail Ghost's red, `$46`. The pilot stands up into it at the start of a run.
+- The wing is that red all the way up. The figure under it is the series' yellow, `$1C`.
+- The title card is the family's, with the figure and the sounding lead on its top band.
+- The last screen is the top of the cloud: the lead hanging through it, the line pulled, the ping and its answer. The lead is Cloudbase's relic, which hands the circle back to Soundings.
+
+**What the author liked, kept for this one.**
+
+- Progress as a bar that fills, in place of a number counting. The strip shows the height as a bar filling toward the top of the cloud, and under it the daylight as a thinner bar emptying. The three digits of feet stay in the manual and on the ending screen.
+- Pressure you can see. The sky reddens as the day goes, as section 2 has it, from the first minute and not only in the last quarter.
+- A gentle start. The gorge teaches, and its lift is wide and strong enough that the first climb cannot be missed.
+
+**The screen.**
+
+- The status strip at the bottom, as in all five games.
+- HMOVE on every line, for an even bar down the left edge.
+- A sweep for the kernel from M1: random states drawn by Gopher2600 and checked pixel by pixel against the RAM (decision 35).
+- Gate 8 from M4, with players that make the costly frames meet: a collapse on a band change, a full slot refill while turning.
+
+**Decision 13's rules.** The gorge teaches each rule alone. A press a few frames early still counts for the turn. The sky's colour follows height. Nothing flickers: birds are copies of one player, and the eagle replaces them in its band.
 
 ## 1. Why this one, and what to stay clear of
 
@@ -31,7 +88,7 @@ The search could not open AtariAge's forums, its store catalogue or MobyGames. R
 
 Stay clear of Ewok Adventure in look: no forest, no creatures on the ground, nothing to drop or shoot. Stay clear of Sky Diver and Parachute: no aircraft, no landing pad.
 
-The claim to earn: a climb you can fly by ear, through 256 bands of air that are the same every time and scroll both ways, in 4,096 bytes.
+The claim to earn: a climb you can fly by ear, through 176 bands of air that are the same every time and scroll both ways, in 4,096 bytes.
 
 ## 2. Play
 
@@ -56,7 +113,7 @@ Paraglider pilots use all four of these, under the same names.
 - A column of rising air is a thermal. Inside one, the air rises faster than you sink, so you climb. The lift is strongest in the core and fades toward the edge.
 - Just outside the edge the air sinks harder than anywhere else.
 - The wing always flies forward. To stay in a column you turn back through it, again and again. A turn costs a little extra sink.
-- Wind pushes you sideways and leans every column downwind. The wind changes with height.
+- Wind pushes you sideways and leans every column downwind. The wind changes with height. A column never leans across the screen's edge: before it reaches the edge it bends back (decision 79).
 - No column goes all the way up. Each one weakens near its top, and the next one starts lower down and somewhere else. You leave one column and glide across sinking air to the next. Leave too low, or dawdle, and you arrive under its base and sink.
 - If you miss, nothing kills you. The column you left is still below you. Sink back into it and climb again. You have lost daylight.
 - Above the gorge the screen wraps. Fly off one side and you come in on the other.
@@ -74,10 +131,10 @@ You never see the air. You get three kinds of evidence.
 | Layer | Height above the mine | What changes |
 |---|---|---|
 | The gorge | 0 to 2,200 feet | Rock on both sides. The wind hits the walls and rises, so lift is strongest close to the rock. Touch the rock and you crash |
-| The valley air | 2,200 to 5,200 | Open sky. Birds mark every column. Light wind |
-| The blue | 5,200 to 8,300 | No birds. Only the variometer and the wing. More wind |
-| The eagles | 8,300 to 10,600 | Birds again. Some columns have an eagle, and it does not share. Cores are narrow and strong, with rough edges |
-| The cloud | 10,600 to 11,900 | Cloudbase is at 10,600 feet. Above it you are inside the cloud. Wisps pass in front of the wing and hide the tilt. The variometer is all you have. At 11,900 feet you come out on top |
+| The valley air | 2,200 to 3,700 | Open sky. Birds mark every column. Light wind |
+| The blue | 3,700 to 5,200 | A bird in one band of four, so that a player who loses the column can find it again. Mostly the variometer and the wing. More wind |
+| The eagles | 5,200 to 6,800 | Birds again. Some columns have an eagle, and it does not share. Cores are narrow and strong, with rough edges |
+| The cloud | 6,800 to 8,100 | Cloudbase is at 6,800 feet. Above it you are inside the cloud. Wisps pass in front of the wing and hide the tilt. The variometer is all you have. At 8,100 feet you come out on top |
 
 The gorge is the lesson. Its lift is wide, it does not move, and the rock shows you where it is.
 
@@ -85,8 +142,8 @@ The gorge is the lesson. Its lift is wide, it does not move, and the rock shows 
 
 | Thing | Where | Effect |
 |---|---|---|
-| Rock | The gorge | A crash. You lose 15 seconds of daylight and start again from the base of that part of the gorge |
-| Eagle | The eagles | It flies at you while you are in its band. A hit collapses the wing |
+| Rock | The gorge | The rock pushes the wing off: it turns away and drops 8 lines. Changed 2026-12-13 after the author found the gorge hard to learn |
+| Eagle | The eagles | An eagle column has one eagle, in its stage's band 12, where the column starts to weaken. While you are in that band it flies at you from the far side of the screen, a pixel a frame. A hit collapses the wing, unless you hold big ears. It starts again from the far side each time you come into its band, so climbing through is safe and lingering is not. Changed 2026-12-14 (decision 78) |
 | Rough air | The eagles and the cloud | Crossing the edge of a strong column on the speed bar collapses the wing. Come off the bar first, or hold big ears |
 
 A collapsed wing falls for about a second with no control and loses about four bands of height. It always reopens.
@@ -97,16 +154,15 @@ Birds are harmless.
 
 Daylight is the only meter. There are no lives.
 
-| Game | Daylight |
-|---|---|
-| 1 | 4:00 |
-| 2 | 5:00 |
-| 3 | 6:00 |
-| 4 | 7:00 |
+| Game | Daylight | Cloud floors |
+|---|---|---|
+| 1, easy | 7:00 | Yes |
+| 2, normal | 5:30 | No |
+| 3, hard | 4:00 | No |
 
-When a quarter of the day is left the sky starts to redden. When the sun is down the air stops rising, you sink, and the run ends.
+Once an eighth of the day has gone, the sky's blues start to turn, a step for every eighth more, through purple to red and orange (decision 78). When the sun is down the run ends.
 
-Left difficulty switch at A makes every column a quarter narrower.
+Left difficulty switch at A makes every column above the gorge about a quarter narrower. The gorge stays as it is, because it is the lesson (decision 78).
 
 The mark: one pip for coming out above the cloud. One more for a quarter of the daylight or more left. One more for never collapsing the wing. One more for never falling more than eight bands below your best height.
 
@@ -120,14 +176,14 @@ The play area is 90 line pairs. Bands are 12 pairs tall. Seven and a half are vi
 
 The pilot stays about two thirds of the way down, so that most of the screen shows where you are going. In a strong climb the pilot rides a few pairs higher, as if the camera were lagging.
 
-The sky is 256 bands from bottom to top.
+The sky is 176 bands from bottom to top (decision 80).
 
 | Bands | What is there |
 |---|---|
 | 0 to 2 | Solid rock, the floor of the gorge |
 | 3 | The mine mouth. The run starts here |
-| 3 to 250 | The climb. 247 bands, 5,928 scanlines, 11,856 feet at 2 feet a scanline |
-| 251 to 255 | Clear sky above the cloud. Seen from below as you finish, never entered |
+| 3 to 170 | The climb. 168 bands, 4,032 scanlines, 8,064 feet at 2 feet a scanline |
+| 171 to 175 | Clear sky above the cloud. Seen from below as you finish, never entered |
 
 Keeping rock below the start and clear sky above the finish means the scroll never has to stop at an end of the world.
 
@@ -138,7 +194,7 @@ The scrolling Band kernel, with one addition: it scrolls both ways.
 | Object | Use |
 |---|---|
 | Player 0 | The wing and the pilot. 16 lines: 8 of wing, 8 of lines and figure |
-| Player 1 | The thing in each band. Birds use `NUSIZ` copies. The eagle is a single |
+| Player 1 | The thing in each band. Birds are single copies. The eagle is one copy at double width |
 | Playfield | Rock in the gorge, a cap of cloud on some column tops, wisps in the cloud layer |
 | Background | The sky, one colour per band |
 
@@ -155,7 +211,7 @@ Whether the slots are shifted or indexed as a ring is for the build to decide. S
 
 ### The sky
 
-`COLUBK` is written once per band from a table indexed by band number. Brown haze in the gorge, pale blue above it, deeper blue higher, grey-white in the cloud, and a dark clear blue on top. A second value is added to the index as the day runs out, which moves the whole sky toward red.
+`COLUBK` is written once per band from a table indexed by band number. Brown haze in the gorge, pale blue above it, deeper blue in the blue, pale blue again in the eagles' layer, grey-white in the cloud, and a dark clear blue on top. Where birds fly the sky is a middle brightness and the birds and the eagle are near black, so they stand out by brightness and not by colour, for colour-blind players (decision 78). A second value is added to the index as the day runs out, which moves the whole sky toward red.
 
 ### Rock and cloud
 
@@ -173,7 +229,7 @@ Three poses: level, left tip high, right tip high. The tilted pose is one pictur
 
 ### Stages and columns
 
-The sky is 16 stages of 16 bands. A band's stage is its number divided by 16.
+The sky is 11 stages of 16 bands. A band's stage is its number divided by 16.
 
 Each stage owns one column of rising air. The column of stage `s` covers 22 bands: from 6 bands below the start of its stage to the top of it. So the bottom 6 bands of every column overlap the top 6 of the column below. That overlap is where you cross.
 
@@ -223,7 +279,7 @@ The best constant goes into the ROM. Downclimb finds its cave the same way.
 
 ### The proof
 
-`tools/prove_air.py` flies a reference pilot through the whole sky, for all four games and both switch settings. The reference pilot uses the model's own arithmetic.
+`tools/prove_air.py` flies a reference pilot through the whole sky, for all three games. The reference pilot uses the model's own arithmetic, climbs with the brake held, and turns back toward the column's middle when the lift falls below half of the best it found on that pass. The proof runs at both settings of the left difficulty switch, with the eagles flying (decision 78).
 
 - **Every crossing can be made.** Leaving from either of the top two bands of a column, on the speed bar, the pilot reaches the next column at least 12 scanlines above its base.
 - **Every column can be climbed.** A pilot who turns back each time the lift falls off gains height in every band of every column.
@@ -249,7 +305,7 @@ Vertical speeds are in scanlines a frame, and up is positive.
 | Wind push | 0.125 pixels a frame per unit of wind | |
 | Lean | 2 pixels a band per unit of wind | |
 | Collapse | -2.0 for 45 frames | 90 scanlines, a little under four bands |
-| Rock | 15 seconds of daylight | |
+| Rock | 8 lines of height, and the turn away | `ROCK_DROP` |
 
 Speeds are 8.8 fixed point.
 
@@ -263,9 +319,11 @@ It is an instrument, so its pitch may move. The rule from the engine spec about 
 
 | Vertical speed | Sound |
 |---|---|
-| Climbing | Beeps. Eight rates, from one every 32 frames to one every 4 |
+| Climbing | Beeps, two frames long. Eight pitches, rising with the climb, and four rates, one every 32, 16, 8 or 4 frames |
 | Within 0.125 of level | Silence |
 | Sinking | A low steady tone. Louder as the sink gets worse |
+
+The beeps keep time with the frame counter, so the variometer needs no byte of RAM of its own (decision 79).
 
 ## 7. RAM map
 
@@ -347,7 +405,7 @@ M2 goes to the author before any flight code is written in assembly. The questio
 
 | Low Pull | Cloudbase | Why |
 |---|---|---|
-| Fall 12,500 feet | Climb 11,900 | The series now comes out on the far side and ends going up |
+| Fall 12,500 feet | Climb 8,100 | The series now comes out on the far side and ends going up |
 | Free fall, tuck, ripcord | Gone | Two older skydiving games already had them |
 | Canopy flight with wind that changes by height | Kept. It is now the whole game | It was the part no older game had |
 | An audible altimeter | A variometer | The same idea, a clock you can hear, measuring rate where the altimeter measured height |
