@@ -93,10 +93,11 @@ PROFILE = [
 WOBBLE = [-4, 0, 4, 0]
 SKY = [0xF6, 0xF6, 0xF8, 0xF8, 0xFA, 0xFA,                 # by band / 8: the gorge's haze,
        0x9C, 0x9C, 0x9A, 0x98,                             # the valley,
-       0x98, 0x96, 0x96, 0x94,                             # the blue,
+       0x98, 0x96, 0x96, 0x96,                             # the blue,
        0x98, 0x98, 0x9A, 0x9A,                             # the eagles,
        0x0A, 0x0C, 0x0C, 0x0C, 0x0C]                       # the cloud, and above it to band 176
-DUSK = [0, 0x80, 0x70, 0x60, 0x50, 0x40, 0x30, 0x20, 0x20]  # the blues' hue, by dusk step
+DUSK_SUB = [0, 0x10, 0x20, 0x30, 0x42, 0x72, 0x72, 0x72, 0x72]  # taken from a blue, by dusk step
+DUSK_DIM = [0, 0, 0, 2, 2, 4, 4, 6, 6]                       # taken from the cloud's grey
 WIND = [-2, -1, 1, 2]
 
 # Variometer, channel 1: beeps while climbing, faster and higher as the climb
@@ -205,7 +206,9 @@ def sky_col(band, dusk):
     """The sky's colour in band at dusk step dusk, 0 to 8."""
     c = SKY[band >> 3]
     if dusk and c >> 4 in (8, 9):
-        c = DUSK[dusk] | (c & 15)
+        c -= DUSK_SUB[dusk]         # toward red, past the wing's, and darker
+    elif dusk and c < 0x80:
+        c -= DUSK_DIM[dusk]         # the cloud's grey darkens; the haze stays
     return c
 
 
@@ -256,6 +259,7 @@ class Game:
         self.eagX, self.eagB = NO_EAGLE, 0
         self.mark = 0
         self.audc1 = self.audf1 = self.audv1 = 0
+        self.audc0 = self.audv0 = 0
 
     # ---- a frame ----
     def frame(self, left=False, right=False, up=False, down=False, fire=False,
@@ -263,6 +267,7 @@ class Game:
         """One frame. reset and select are the switches pressed this frame,
         not held; fire is the button held."""
         self.frameCnt = (self.frameCnt + 1) & 0xFF
+        self.audv0 = 0                          # the tick lasts one frame
         pressed = fire and not self.fire_held
         self.fire_held = fire
         if reset:
@@ -381,6 +386,9 @@ class Game:
                 return
             self.dayS -= 1
             self.dayF = 60
+            d = self.dusk()
+            if d >= 6:                          # the last quarter: a tick each second,
+                self.audc0 = self.audv0 = d     # louder and harsher to the end
         self.dayF -= 1
 
     def vario(self, vy, on):

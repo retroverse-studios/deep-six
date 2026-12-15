@@ -132,7 +132,7 @@ You never see the air. You get three kinds of evidence.
 |---|---|---|
 | The gorge | 0 to 2,200 feet | Rock on both sides. The wind hits the walls and rises, so lift is strongest close to the rock. Touch the rock and you crash |
 | The valley air | 2,200 to 3,700 | Open sky. Birds mark every column. Light wind |
-| The blue | 3,700 to 5,200 | A bird in one band of four, so that a player who loses the column can find it again. Mostly the variometer and the wing. More wind |
+| The blue | 3,700 to 5,200 | A bird in one band of four, so that a player who loses the column can find it again. Wisps behind the wing show the climb. Mostly the variometer and the wing. More wind |
 | The eagles | 5,200 to 6,800 | Birds again. Some columns have an eagle, and it does not share. Cores are narrow and strong, with rough edges |
 | The cloud | 6,800 to 8,100 | Cloudbase is at 6,800 feet. Above it you are inside the cloud. Wisps pass in front of the wing and hide the tilt. The variometer is all you have. At 8,100 feet you come out on top |
 
@@ -160,7 +160,7 @@ Daylight is the only meter. There are no lives.
 | 2, normal | 5:30 | No |
 | 3, hard | 4:00 | No |
 
-Once an eighth of the day has gone, the sky's blues start to turn, a step for every eighth more, through purple to red and orange (decision 78). When the sun is down the run ends.
+Once an eighth of the day has gone, the sky's blues start to turn, a step for every eighth more, through purple to orange, and darken a step; the cloud's grey darkens by up to three (decisions 78 and 81). In the last quarter channel 0 ticks once a second, louder and harsher to the end. When the sun is down the run ends.
 
 Left difficulty switch at A makes every column above the gorge about a quarter narrower. The gorge stays as it is, because it is the lesson (decision 78).
 
@@ -195,7 +195,7 @@ The scrolling Band kernel, with one addition: it scrolls both ways.
 |---|---|
 | Player 0 | The wing and the pilot. 16 lines: 8 of wing, 8 of lines and figure |
 | Player 1 | The thing in each band. Birds are single copies. The eagle is one copy at double width |
-| Playfield | Rock in the gorge, a cap of cloud on some column tops, wisps in the cloud layer |
+| Playfield | Rock in the gorge, a cap of cloud on some column tops, wisps in the blue behind the wing and in the cloud layer in front |
 | Background | The sky, one colour per band |
 
 ### Scrolling both ways
@@ -220,6 +220,7 @@ Each band slot holds one playfield pattern number.
 - In the gorge the playfield is rock, behind the sprites, in reflect mode. PF0 is the wall on both sides. Some patterns add a spur in PF1.
 - A cap is a small cloud at the top of a column. `CTRLPF` puts the playfield in front of the players for that band, so you vanish as you pass through it. It tells you the column is ending.
 - In the cloud layer every band has a wisp pattern in front. Alternate bands switch between reflect and repeat mode so that the wisps do not line up.
+- In the blue, about half the bands have a wide, flat wisp behind the wing, so the climb shows. The band's parity picks its shape, so neighbours do not stack (decision 81).
 
 ### The wing's tilt
 

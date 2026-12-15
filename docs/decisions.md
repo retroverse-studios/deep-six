@@ -1358,6 +1358,21 @@ The author's fourth flight ended halfway up the blue, 70 pixels east of a column
 
 58 bytes are free. The tightest frame leaves 5.8 lines in vertical blank and 0.6 in overscan. The author also asked for more cloud in the sky, because on a plain background only the sound shows the climb. Wisps in the blue are next.
 
+## 81. Cloudbase: wisps in the blue, a darkening dusk, and a tick
+
+**Status:** Built 2026-12-15. Gates 1 to 5, 7 and 8 pass. Gate 6 has six pictures waiting for the author's look. The author has not flown it yet.
+
+The author asked how a player knows the day is running out, and whether the sky could darken, a sun could sink, or clouds could drift at different speeds. The order agreed: wisps in the blue, then a darker dusk, then a warning sound, then measure what is left for a sun.
+
+1. **Wisps in the blue.** Bands in the blue whose hash has bit 7 get a wisp, 18 of the 32. They are wide and flat, behind the wing so the tilt still shows, and the band's parity picks one of two shapes, so wisps in bands next to each other do not stack into pillars. They move down the screen as the wing climbs. The cartridge's band hash now keeps all eight bits; every user already masked the bits it needed.
+2. **Clouds drifting sideways: turned down.** The playfield moves in 4-pixel steps and its bytes would need reshuffling every frame. It would jump, and it would cost more than the ROM has.
+3. **A darker dusk.** The blues now go purple, then straight to orange, skipping the wing's red, and drop a step of brightness. The cloud's grey drops by up to three steps. The blue's darkest bands rose from $94 to $96, so that at dusk its near-black birds still sit on a sky of brightness 4 or more. In greyscale the blue's darkening is slight and the cloud's is clear; the change of colour is large.
+4. **A tick in the last quarter.** Once three quarters of the day are gone, channel 0 clicks once a second, louder and harsher to the end: tone 6, 7 and 8 at volume 6, 7 and 8. It lasts from the second's frame to the next frame's picture, about 4 milliseconds, because there is no RAM for a timer. Gate 8 compares it with the model.
+5. **A fault the wisps showed.** When the top of the screen starts on the last pair or two of a band, the kernel skips the pairs that read the next band's playfield, so the second band showed the top band's playfield for that frame. It made the cloud's wisps and the gorge's spurs flicker. Prepare now reads the next band's playfield from slot 1, in a loop over the four tables. The gorge's pictures change for this.
+6. **The sun: no room.** 3 bytes are free. A sinking sun needs the ball placed and drawn on its lines, tens of bytes and kernel time. The title card, channel 0's sounds and the ending still need bytes too, so M6 starts with a hunt for space.
+
+The tightest frame leaves 4.0 lines in vertical blank and 0.6 in overscan.
+
 ## Open
 
 1. **Licence.** Settled by decision 31: MIT for code, CC BY-NC 4.0 for text.

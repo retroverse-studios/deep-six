@@ -8,13 +8,16 @@ Swing   .byte 0, 3, 6, 8, 9, 8, 6, 3, 0, -3, -6, -8, -9, -8, -6, -3
 VxLo    .byte <VX_HANDS, <VX_BRAKE, <VX_BAR, <VX_EARS
 VxHi    .byte >VX_HANDS, >VX_BRAKE, >VX_BAR, >VX_EARS
 
-DuskHue .byte $80, $70, $60, $50, $40, $30, $20, $20    ; the blues' hue, dusk steps 1 to 8
+DuskSub .byte $10, $20, $30, $42, $72, $72, $72, $72    ; taken from a blue, dusk steps 1 to 8:
+                                ; its hue to purple, then straight to orange,
+                                ; past the wing's red, and its brightness down a step
+DuskDim .byte $00, $00, $02, $02, $04, $04, $06, $06    ; taken from the cloud's grey
 Wobble  .byte -4, 0, 4, 0
 
 SkyCol                          ; by band / 8. Its page also holds PilCol,
         .byte $F6, $F6, $F8, $F8, $FA, $FA                      ; the gorge's haze
         .byte $9C, $9C, $9A, $98                                ; the valley
-        .byte $98, $96, $96, $94                                ; the blue
+        .byte $98, $96, $96, $96                                ; the blue
         .byte $98, $98, $9A, $9A                                ; the eagles
         .byte $0A, $0C, $0C, $0C, $0C                           ; the cloud, and above it to band 176
 PilCol                          ; the wing's colours, pairs 23 to 30: read through
@@ -37,12 +40,14 @@ PAT_CLEAR       = 0             ; the open sky, in the wisps' colour
 PAT_ROCK        = 1
 PAT_WALL        = 2             ; 2 the wall, 3 with a spur
 PAT_WISP        = 4             ; 4, 5 reflected; 6, 7 repeated
-PatPF0  .byte $00, $FF, $F0, $F0, $00, $30, $00, $C0
-PatPF1  .byte $00, $FF, $00, $80, $0F, $00, $E0, $03
-PatPF2  .byte $00, $FF, $00, $00, $00, $78, $0E, $00
-PatCtl  .byte $01, $01, $01, $01, $05, $05, $04, $04         ; reflect; wisps in front
-PatCol  .byte COL_WISP, COL_ROCK, COL_ROCK, COL_ROCK, COL_WISP, COL_WISP, COL_WISP, COL_WISP
-        IF (PatPF0 / 256) != ((PatCol + 7) / 256)
+PAT_HAZE        = 8             ; the blue's wisps, behind the wing, wide and flat: 8 at x 28
+                                ; and 108, reflected; 9 at x 60 and 140, repeated, wrapping to x 8
+PatPF0  .byte $00, $FF, $F0, $F0, $00, $30, $00, $C0, $00, $C0
+PatPF1  .byte $00, $FF, $00, $80, $0F, $00, $E0, $03, $1F, $00
+PatPF2  .byte $00, $FF, $00, $00, $00, $78, $0E, $00, $01, $F8
+PatCtl  .byte $01, $01, $01, $01, $05, $05, $04, $04, $01, $00   ; reflect; wisps in front
+PatCol  .byte COL_WISP, COL_ROCK, COL_ROCK, COL_ROCK, COL_WISP, COL_WISP, COL_WISP, COL_WISP, COL_WISP, COL_WISP
+        IF (PatPF0 / 256) != ((PatCol + 9) / 256)
             ECHO "a pattern table crosses a page: the kernel reads them with X"
             ERR
         ENDIF

@@ -181,6 +181,54 @@ STEP FRAME
 STEP FRAME
 STEP FRAME
 
+# The blue late at dusk, 2 columns left: step 7, orange and a step darker
+[m5-dusk-late]
+BREAK FR 20
+RUN
+POKE {band} $60
+POKE {best} $60
+POKE {line} $00
+POKE {pilotX} $50
+POKE {dayP+1} $02
+POKE {lastBand} $60
+POKE {todo} $09
+STEP FRAME
+STEP FRAME
+STEP FRAME
+STEP FRAME
+STEP FRAME
+STEP FRAME
+STEP FRAME
+STEP FRAME
+STEP FRAME
+STEP FRAME
+STEP FRAME
+STEP FRAME
+
+# The cloud late at dusk, 2 columns left: its grey three steps darker
+[m5-cloud-dusk]
+BREAK FR 20
+RUN
+POKE {band} $98
+POKE {best} $98
+POKE {line} $00
+POKE {pilotX} $50
+POKE {dayP+1} $02
+POKE {lastBand} $98
+POKE {todo} $09
+STEP FRAME
+STEP FRAME
+STEP FRAME
+STEP FRAME
+STEP FRAME
+STEP FRAME
+STEP FRAME
+STEP FRAME
+STEP FRAME
+STEP FRAME
+STEP FRAME
+STEP FRAME
+
 # The eagles' layer, band 120: birds, and band 124's eagle circling the far side of its column
 [m5-eagles]
 BREAK FR 20

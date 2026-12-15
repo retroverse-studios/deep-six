@@ -125,7 +125,7 @@ tmp2            ds 1
 ; before every picture. fly.inc has more.
 slotI           = g1p           ; the slot being made
 bnd             = c0p           ; and its band
-bHash           = p0p           ; the band's hash's low four bits
+bHash           = p0p           ; the band's hash
 sh              = npfc          ; the stage's hash
 cmY             = bandIdx       ; ColMid keeps Y here
 slotEnd         = pairsLeft
@@ -190,6 +190,7 @@ MainLoop
         FRAME_START
         jsr Prepare
         VBLANK_END
+        sta AUDV0               ; A is 0: the day's tick, from overscan to here
         jmp Kernel
 KernelDone
         OVERSCAN_START
@@ -345,7 +346,7 @@ MakeSlot
 .none
         rts
 
-; BandHash: A = a band -> A = the low four bits of hash8(band, HASH_BAND),
+; BandHash: A = a band -> A = hash8(band, HASH_BAND),
 ; air_model's hash, worked out. Uses tmp and tmp2: its callers hold
 ; nothing in them.
         SUBROUTINE
@@ -367,7 +368,6 @@ BandHash
         lsr
         lsr
         eor tmp
-        and #15
         rts
 .times5                         ; A * 5, mod 256, with C clear
         sta tmp
@@ -409,17 +409,22 @@ SlotStatic
         lsr
         lsr
         tay
-        lda SkyCol,y            ; the sky: its blues turn toward red at dusk
-        sta sBg,x
-        and #$E0
-        cmp #$80
-        bne .sky
-        jsr Dusk
+        lda SkyCol,y            ; the sky: at dusk its blues turn toward red
+        sta sBg,x               ; and darken, and the cloud's grey darkens.
+        jsr Dusk                ; The gorge's haze stays
         beq .sky
         tay
         lda sBg,x
-        and #$0F
-        ora DuskHue-1,y
+        bmi .blue               ; the blues and the haze; the grey is positive
+        sec
+        sbc DuskDim-1,y
+        bcs .dark               ; the cloud is $0A or more: no borrow
+.blue
+        cmp #$A0
+        bcs .sky                ; the haze, $F6 to $FA
+        sec
+        sbc DuskSub-1,y         ; never borrows: a blue's brightness is 6 or more
+.dark
         sta sBg,x
 .sky
         lda #0
@@ -463,6 +468,17 @@ SlotStatic
         adc #PAT_WISP
         bne .pat
 .open
+        cpy #VALLEY_TOP         ; the blue: a wisp behind the wing in the
+        bcc .clear              ; bands whose hash has bit 7, so that the
+        cpy #EAGLES_BOT         ; climb shows; C is clear
+        bcs .clear
+        bit bHash
+        bpl .clear
+        tya                     ; which by the band's parity, so that wisps
+        and #1                  ; in the bands next to each other do not stack
+        adc #PAT_HAZE
+        bne .pat
+.clear
         lda #PAT_CLEAR
 .pat
         sta sPf,x
@@ -622,19 +638,23 @@ Prepare
         sta COLUP1
         lda KNus,x
         sta NUSIZ1
-        ldx sPf                 ; the top band's playfield, now and next
-        lda PatPF0,x
-        sta pf0
-        sta npf0
-        lda PatPF1,x
-        sta pf1
-        sta npf1
-        lda PatPF2,x
-        sta pf2
-        sta npf2
-        lda PatCtl,x
-        sta ctrl
-        sta nctrl
+        ldx #3                  ; the top band's playfield, and the next band's:
+.pf                             ; a screen that starts on pair 10 or 11 misses
+        lda PatOff,x            ; the pairs that read it
+        clc
+        adc sPf
+        tay
+        lda PatPF0,y
+        sta pf0,x
+        lda PatOff,x
+        clc
+        adc sPf+1
+        tay
+        lda PatPF0,y
+        sta npf0,x
+        dex
+        bpl .pf
+        ldx sPf
         lda PatCol,x
         eor bump                ; the rock flashes while it pushes the wing off
         sta npfc
@@ -1002,6 +1022,13 @@ Shift
         lda #SLOTS
         sta todo
         rts
+
+; Prepare's: the four pattern tables' offsets, here for want of room below the kernel
+PatOff  .byte 0, PatPF1-PatPF0, PatPF2-PatPF0, PatCtl-PatPF0 ; for Prepare, with pf0 to ctrl in order
+        IF (pf1 != pf0+1) || (pf2 != pf0+2) || (ctrl != pf0+3) || (npf1 != npf0+1) || (npf2 != npf0+2) || (nctrl != npf0+3)
+            ECHO "Prepare needs pf0 to ctrl, and npf0 to nctrl, in order"
+            ERR
+        ENDIF
 
 CodeEnd
         ECHO "ROM bytes free:", [KERNEL_PAGE - Code1End + $FFE0 - CodeEnd]d, "below $FFE0:", [KERNEL_PAGE - Code1End]d, "below the kernel and", [$FFE0 - CodeEnd]d, "above it"

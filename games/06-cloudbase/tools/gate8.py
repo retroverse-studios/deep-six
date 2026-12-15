@@ -88,6 +88,7 @@ def rom_state(run, sym):
         "fell": at("fell"), "dayP": at("dayP") | at("dayP", 1) << 8, "dayF": at("dayF"),
         "eagle": (at("eagX"), at("eagB")) if at("eagX") != 0xFF else None, "mark": at("mark"),
         "vario": vario(run.m.tia[0x1A] & 15, run.m.tia[0x16] & 15, run.m.tia[0x18] & 31),
+        "tick": vario(run.m.tia[0x19] & 15, run.m.tia[0x15] & 15, 0),
     }
 
 
@@ -105,10 +106,11 @@ def model_state(g):
         "fell": int(g.fell) | int(g.collapsed) << 1, "dayP": g.dayS * m.DAYMUL[g.variation],
         "dayF": g.dayF, "eagle": (g.eagX, g.eagB) if g.eagX != m.NO_EAGLE else None, "mark": g.mark,
         "vario": vario(g.audv1, g.audc1, g.audf1),
+        "tick": vario(g.audv0, g.audc0, 0),
     }
 
 
-PAT_CLEAR, PAT_ROCK, PAT_WALL, PAT_WISP = 0, 1, 2, 4
+PAT_CLEAR, PAT_ROCK, PAT_WALL, PAT_WISP, PAT_HAZE = 0, 1, 2, 4, 8
 
 
 def slot_faults(run, sym, g):
@@ -130,6 +132,8 @@ def slot_faults(run, sym, g):
             pat = PAT_CLEAR
         elif b < m.GORGE_TOP:
             pat = PAT_WALL + (1 if m.spurs(b)[0] else 0)
+        elif m.VALLEY_TOP <= b < m.BLUE_TOP and h & 0x80:
+            pat = PAT_HAZE + (b & 1)
         elif b < m.EAGLES_TOP:
             pat = PAT_CLEAR
         else:
@@ -170,7 +174,7 @@ class Pair:
         self.frames = 0
         self.seen = {"push-offs": 0, "collapses": 0, "eagle hits": 0, "floors": 0, "tops": 0,
                      "marks of 4": 0, "overs": 0, "starts": 0, "restarts": 0, "wraps": 0,
-                     "beeps": 0, "top-rate beeps": 0, "drones": 0}
+                     "beeps": 0, "top-rate beeps": 0, "drones": 0, "ticks": 0}
         self.bad = None
         for _ in range(variation):              # SELECT to the game, two frames a press
             self.step(select=True)
@@ -203,6 +207,7 @@ class Pair:
         s["beeps"] += g.audv1 > 0 and g.audc1 == 4
         s["top-rate beeps"] += g.audv1 > 0 and g.audc1 == 4 and g.audf1 <= 8
         s["drones"] += g.audv1 > 0 and g.audc1 == 12
+        s["ticks"] += g.audv0 > 0
         a, b = rom_state(self.run, self.sym), model_state(g)
         inp = dict(stick=stick, fire=fire, reset=reset, select=select)
         if a != b and not self.bad:

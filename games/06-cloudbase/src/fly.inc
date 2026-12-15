@@ -65,8 +65,14 @@ Fly
         bcs .lo
         dec dayP+1
 .lo
-        jsr Dusk                ; a new dusk step: the sky's slots made again
-        cmp tmp                 ; in its colours, one a frame
+        jsr Dusk                ; the last quarter of the day: a tick on channel 0
+        cmp #6                  ; each second, 6, 7 and 8 its volume and its tone,
+        bcc .noTick             ; from a click to a hiss. Main clears it
+        sta AUDC0
+        sta AUDV0
+.noTick
+        cmp tmp                 ; a new dusk step: the sky's slots made again
+                                ; in its colours, one a frame
         beq .sameSky
         lda band
         sta lastBand
