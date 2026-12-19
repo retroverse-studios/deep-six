@@ -19,6 +19,10 @@ Working under his direction, generative AI models help with:
 
 He reviews, edits and approves all of it.
 
+## The songs
+
+The songs on the games' pages, *Listen to the Hull* for Soundings, *One for Home* for Downclimb, *Dig On Down* for Undercut, *Grey Rock Will Hold* for Piton, *Keep It Lit* for Rail Ghost and *Above the Cloud* for Cloudbase, are not in the cartridges. Generative AI models wrote their words, each from its game's own documents, and made their music and singing. Michael Borck picked each one by ear from three takes. [How the songs were made](https://third-voice.retroverse.studio/making-of.html) is told in the Third Voice project, which keeps a song for each game.
+
 ## How the work is checked
 
 He has played the games built so far in Stella, at each stage as they were built. He will test them next on a real Atari 2600, from a Harmony cartridge, an UnoCart and a Wi-Fi cartridge.
