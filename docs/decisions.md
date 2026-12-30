@@ -1360,7 +1360,7 @@ The author's fourth flight ended halfway up the blue, 70 pixels east of a column
 
 ## 81. Cloudbase: wisps in the blue, a darkening dusk, and a tick
 
-**Status:** Built 2026-12-15. Gates 1 to 5, 7 and 8 pass. Gate 6 has six pictures waiting for the author's look. The author has not flown it yet.
+**Status:** Built 2026-12-15. Gates 1 to 8 pass. The author looked at the six changed pictures in colour and greyscale and approved them on 2026-12-31.
 
 The author asked how a player knows the day is running out, and whether the sky could darken, a sun could sink, or clouds could drift at different speeds. The order agreed: wisps in the blue, then a darker dusk, then a warning sound, then measure what is left for a sun.
 
