@@ -117,7 +117,7 @@ RamEnd
         include "rand.inc"
 
         ALIGN 256
-T48_LINES       = 1             ; Page sets Text48's height: 49 lines for the code
+T48_LINES       = 1             ; the callers set Text48's height in T48Line
         include "text48.inc"    ; Text48's loops and the font
         include "font.inc"
 ; The title, SOUNDINGS, as six more glyphs straight after the font: codes 12
@@ -133,9 +133,8 @@ Logo
 LogoEnd
         SAME_PAGE Font, LogoEnd-1
         IFNCONST SWEEP
-PhaseShow                       ; the wait's eight turns: the title, the trench,
-        .byte 1, 0, PAGE_HOW, PAGE_HOW  ; HOW TO PLAY, the manual's code, the trench
-        .byte PAGE_CODE, PAGE_CODE, PAGE_CODE, 0
+PhaseShow                       ; the wait's eight turns: the title and the trench
+        .byte 1, 0, 1, 0, 1, 0, 1, 0    ; in turn
         ENDIF
 
 ; Touch: what the submarine touched in the trench, from the collision
@@ -153,13 +152,14 @@ Touch
 
         ALIGN 256
         include "kernel2.inc"   ; the way in, the oxygen gauge, line 219
-        include "pages.inc"     ; the pages' numbers; their glyphs go at $FF00
 
         IFNCONST SWEEP
-; Choose: in vertical blank, what this frame shows, in X: 0 the trench, 1
-; the title card, or a page's offset in PageData. A dive shows the trench.
+; Choose: in vertical blank, what this frame shows, in X: 0 the trench or
+; 1 the title card. A dive shows the trench.
 ; The wait goes round eight turns of 128 frames, by PhaseShow. After a dive
-; that reached the floor, every other turn shows the ending.
+; that reached the floor, every other turn shows the ending: the card again,
+; with the words that hand on to Downclimb and the hatch for its relic, set
+; by Ending. Otherwise MainLoop points the card's relic at the title's.
         SUBROUTINE
 Choose
         ldx #0
@@ -183,8 +183,7 @@ Choose
         lda depthHi             ; 6,000 fathoms: only the floor, where End sets it
         cmp #$60
         bne .rts
-        ldx #PAGE_END
-        rts
+        jmp Ending              ; beside the card's pictures: Choose keeps to its page
         ENDIF
 
         ALIGN 256
@@ -297,7 +296,7 @@ MainLoop
         jsr Strip               ; the strip's six characters
         jsr T48Prep
         IFNCONST SWEEP
-        jsr Choose              ; X: the trench, the title or a page
+        jsr Choose              ; X: the trench or the title card
         dex
         bpl .notTrench
         ENDIF
@@ -305,9 +304,15 @@ MainLoop
         jmp BandKernel          ; lines 40 to 231
         IFNCONST SWEEP
 .notTrench
+        bit gState              ; over: the ending, whose relic Ending chose.
+        bmi .relic              ; Else the title's: the sounding lead, which
+        lda #<TitleLead         ; Cloudbase hands on. pf0 is the trench's, and
+        sta pf0                 ; no trench is drawn this frame
+        lda #>TitleLead
+        sta pf0+1
+.relic
         VBLANK_END              ; A = 0
-        inx                     ; Choose's X again
-        jsr Page                ; or the title card: lines 40 to 230, early in 231
+        jsr TitleCard           ; lines 40 to 230, early in 231
         sta WSYNC               ; line 232
         jsr Touch               ; 30: what the footer reads, so that hit is the same
                                 ; on every frame. Overscan starts where the strip's does
@@ -678,8 +683,9 @@ RowOf
 
         include "pos.inc"
 
-; The title card's figure and relic: the series' figure, as in Downclimb and
-; Piton, ten rows with the boots first, and the hatch from the trench floor.
+; The title card's figure and relics: the series' figure, as in Downclimb and
+; Piton, ten rows with the boots first; on the title the sounding lead, as
+; Cloudbase draws it; at the end the hatch from the trench floor.
 Figure
         .byte %01100110         ; boots
         .byte %00100100         ; legs
@@ -691,108 +697,55 @@ Figure
         .byte %00100100         ; arms
         .byte %00100100
         .byte %00011000         ; hands
-TITLE_HERO      = Figure
-TITLE_RELIC     = SHatch        ; and the four blank rows after it
-TITLE_RELIC_COL = $0E
-TITLE_COUNT     = frameCnt
-        include "title.inc"     ; the series' title card
+TitleLead
+        .byte $7C,$7C,$7C,$38,$38,$38,$10,$10,$10,$10
+; The ending's words, TO THE SHAFT, where Downclimb begins: in the series'
+; narrow letters (shared/tools/end_words.py). Choose puts them in Text48's
+; pointers itself.
+EndText
+        .byte $27,$25,$25,$25,$77
+        .byte $02,$02,$02,$02,$07
+        .byte $57,$54,$76,$54,$57
+        .byte $06,$01,$02,$04,$03
+        .byte $55,$55,$77,$55,$52
+        .byte $42,$42,$62,$42,$77
+EndTextEnd
+        SAME_PAGE EndText, EndTextEnd-1
 
-        IFNCONST SWEEP
-; Page: the page whose offset in PageData is X, in place of a kernel, or the
-; title card when X is 1. Early in line 40 with A = 0, it returns early in
-; line 231, as TitleCard does.
-; pages.inc says how PageData is laid out. The timer, set here, ends the
-; page, so its lines need not be counted. Uses A, X, Y, tmp and Text48's
-; bytes: none of them matters to the trench in a frame that shows a page.
-PAGE_TIM        = 226           ; 226 * 64 cycles: to about cycle 48 of line 230
-QR_QUIET        = 8             ; light lines above and below the code
-QR_LIGHT        = $0E
+; Ending: for Choose, the card as the ending: the hatch for its relic, and
+; the words in Text48's pointers, the last glyph first. -> X = 1, the card.
         SUBROUTINE
-Page
-        cpx #1
-        bne .page
-        jmp TitleCard
-.page
-        sta COLUBK              ; black
-        ldy #PAGE_TIM
-        sty TIM64T
-        lda #>Glyphs            ; every glyph is in the one page
+Ending
+        lda #<SHatch
+        sta pf0
+        lda #>SHatch
+        sta pf0+1
+        ldx #>EndText
         ldy #10
-.hi
-        sta T48Ptr+1,y
-        dey
-        dey
-        bpl .hi
-        ldy PageData,x          ; the top margin
-        stx tmp                 ; where it is in PageData: Text48 uses X
-        jsr Wait
-.next
-        ldx tmp
-.line
-        dex
-        lda PageData,x          ; the line's height, or 0 at the end
-        beq .done
-        sta T48Line
-        ldy #10
+        lda #<(EndText+25)
+        sec
 .glyph
-        dex
-        lda PageData,x          ; its glyphs, the last first
-        sta T48Ptr,y
+        sta.w T48Ptr,y
+        stx T48Ptr+1,y
+        sbc #5                  ; never borrows
         dey
         dey
         bpl .glyph
-        stx tmp
-        lda T48Line
-        cmp #9
-        bne .code
-        sta WSYNC
-        bit $80                 ; 3
-        lda #COL_TEXT           ; 5
-        jsr Text48              ; 11  twelve lines, and early in the 13th
-        ldy #2
-        jsr Wait
-        beq .next               ; Wait leaves Z set
-.code
-        sta WSYNC               ; the code: dark squares on light, light all
-        lda #QR_LIGHT           ; across, with light lines above and below
-        sta COLUBK
-        ldy #QR_QUIET
-        jsr Wait
-        sta WSYNC
-        bit $80                 ; 3
-        lda #0                  ; 5
-        jsr Text48              ; 11  52 lines, and early in the 53rd
-        ldy #QR_QUIET
-        jsr Wait
-        sty COLUBK              ; Y is 0: black again, in the blanking
-        beq .next
-.done
-        bit TIMINT
-        bpl .done
-        sta WSYNC
+        ldx #1
         rts
-        PAGEDATA                ; read with X: one page, so no read costs a cycle more
-        SAME_PAGE PageData, PageDataEnd-1
-        ENDIF
-PageCodeEnd
+TITLE_HERO      = Figure
+TITLE_RELIC_PTR = pf0           ; the lead, or SHatch and the four blank rows
+                                ; after it: Choose points it. The kernel's
+                                ; scratch, made again before every picture
+TITLE_RELIC_COL = $0E           ; both white
+TITLE_COUNT     = frameCnt
+        include "title.inc"     ; the series' title card
 
-        IFNCONST SWEEP
-        ALIGN 256
-        GLYPHS                  ; Text48 reads them with (zp),y: one page
-        IF Glyphs != $FF00
-            ECHO "the glyphs are not at $FF00"
-            ERR
-        ENDIF
-        ENDIF
 CodeEnd
 
 ; Nothing may read $FFE0 to $FFF9, where bankswitched cartridges keep their
 ; switches: gate 1. The Makefile stops the build if CodeEnd is past $FFE0.
-        IFCONST SWEEP
         ECHO "ROM bytes free:", [$FFE0 - CodeEnd]d, "below $FFE0"
-        ELSE
-        ECHO "ROM bytes free:", [$FF00 - PageCodeEnd + $FFE0 - CodeEnd]d, "below $FFE0:", [$FF00 - PageCodeEnd]d, "before the glyphs and", [$FFE0 - CodeEnd]d, "after them"
-        ENDIF
         ECHO "RAM bytes used:", [RamEnd - $80]d, "of 128, plus the stack"
 
         ORG $FFFA

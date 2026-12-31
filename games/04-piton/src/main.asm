@@ -90,7 +90,6 @@ ropeTopX        ds 1
 ropeTopP        ds 1
 ropeBotX        ds 1
 ropeBotP        ds 1
-ballX           ds 1
 ballSize        ds 1
 ropeLeft        ds 1
 ropeWhole       ds 1
@@ -101,7 +100,6 @@ ropeTopX        = T48Ptr
 ropeTopP        = T48Ptr+1
 ropeBotX        = T48Ptr+2
 ropeBotP        = T48Ptr+3
-ballX           = T48Ptr+4
 ballSize        = T48Ptr+5
 ropeLeft        = T48Ptr+6
 ropeWhole       = T48Ptr+7
@@ -113,13 +111,14 @@ mulLo           ds 1
 mulHi           ds 1
 mulTmp          ds 1
 divisor         ds 1
-; objects
+; objects: the five x's in PosObject's order, for PlaceObjects' loop
 climbX          ds 1
-climbP          ds 1            ; pair of the climber's top row, from the top
 creatX          ds 1
-creatP          ds 1
 m0x             ds 1
 m1x             ds 1
+ballX           ds 1            ; rope.inc's
+climbP          ds 1            ; pair of the climber's top row, from the top
+creatP          ds 1
         IFCONST ROPETEST
 testTop         ds 1            ; M1's test: counters for the test points
 testBot         ds 1
@@ -196,21 +195,7 @@ RamEnd
 ; The rest of the code follows them with no gaps.
         include "kernel.inc"    ; $F000: line 40, the roof and the cave
 
-; PosMB: PosObject for a missile or the ball, which the TIA draws one pixel
-; left of where the same strobe puts a player.
-        SUBROUTINE
-PosMB
-        clc
-        adc #MB_ADJ
-        cmp #160
-        bcc PosObject
-        sbc #160
-PosMBEnd                        ; fall into PosObject
         include "pos.inc"
-        IF PosObject != PosMBEnd
-            ECHO "PosMB must fall into PosObject"
-            ERR
-        ENDIF
         IFNCONST ROPETEST
         include "fill0.inc"     ; the smallest helpers fill the gaps
         ENDIF
@@ -237,9 +222,18 @@ Logo
         .byte $22,$22,$22,$A2,$2F   ; P, I, T
         .byte $19,$25,$25,$25,$99   ; T, O, N
         .byte $20,$20,$60,$A0,$20   ; N
+; The ending's words, THE RAILS, where Rail Ghost begins: codes 16 to 21,
+; in the series' narrow letters (shared/tools/end_words.py). Code 16 is
+; blank, and is the name's blank on the right as well.
+GLYPH_END       = 17
+        .byte $00,$00,$00,$00,$00
+        .byte $4A,$4A,$4E,$4A,$EA
+        .byte $E0,$80,$C0,$80,$E0
+        .byte $AA,$AA,$CE,$AA,$C4
+        .byte $4E,$48,$48,$48,$48
+        .byte $C0,$20,$40,$80,$60
 LogoEnd
         SAME_PAGE Font, LogoEnd-1
-        include "fill2.inc"
         ENDIF
         PAGE_FITS $F300
 
@@ -329,20 +323,33 @@ MainLoop
         jsr Strip               ; the six characters, last: their bytes are the
                                 ; rope set-up's until PlaceObjects is done. Strip
                                 ; leaves Y at 3 or more
-        lda gState              ; waiting, with the count's top bit clear: the
-        lsr                     ; title card. The name goes in Text48's
-        bcc .noCard             ; pointers, and Y = 0 says so after VBLANK_END
-        inc cardCnt             ; it counts only while waiting
-        bmi .noCard
-        ldy #10
-        lda #GLYPH_BLANK
-        sta T48Ptr
-.name
-        sta T48Ptr,y            ; character 5 blank, then 4 to 1 the name's
-                                ; glyphs, GLYPH_LOGO+3 down to GLYPH_LOGO
-        tya
+        lda gState              ; the title card: waiting, with the count's top
+        beq .noCard             ; bit clear, with the piton Undercut hands on.
+        ldx #GLYPH_LOGO+4       ; Or the ending: over, with the echo reached,
+        ldy #<TitlePiton        ; and the lantern and THE RAILS. The words go
+        lsr                     ; in Text48's pointers, and Y = 0 says so
+        bcc .over               ; after VBLANK_END
+        inc cardCnt             ; waiting: up one a frame
+        bcs .count              ; C is set: WAIT
+.over
+        lda cardCnt             ; bit 0: End set it if the echo was reached
         lsr
-        adc #GLYPH_LOGO-2       ; C is clear: Y is even
+        bcc .noCard
+        ldx #GLYPH_END+4
+        ldy #<Lantern
+        dec cardCnt             ; down two a frame from 1: the run's last
+        dec cardCnt             ; picture first, then the card, 64 frames each
+.count
+        bmi .noCard             ; Y is never 0 here: the relics are not at the
+        sty mask1               ; start of a page. mask1 is the creature's,
+        lda #>Lantern           ; made again before every picture
+        sta mask1+1
+        lda #GLYPH_BLANK        ; character 0 blank, then 5 to 1 from X down
+        sta T48Ptr
+        ldy #10
+.name
+        stx T48Ptr,y
+        dex
         dey
         dey
         bne .name
@@ -474,18 +481,9 @@ FrameSetup
         jsr RopeHeld            ; keeps A
         bcc .rope
 .noRope
-        lda ancY                ; no rope: no span
-.rope
+        lda ancY                ; no rope: no span, and RopeSetup does not
+.rope                           ; read ropeBotX
         sta ropeBotP
-        jmp .placed
-.off
-        lda #0
-        sta climbX
-        sta ropeBotX
-        lda #89                 ; pair 89 is off the screen
-        sta climbP
-        bne .noRope
-.placed
         ENDIF
         lda frameCnt            ; the pit's colour cycles
         lsr
@@ -496,24 +494,33 @@ FrameSetup
 
         jsr RopeSetup
         jmp SetPointers
+        IFNCONST ROPETEST
+.off
+        lda #0
+        sta climbX
+        lda #89                 ; pair 89 is off the screen
+        sta climbP
+        bne .noRope
+        ENDIF
 
         SUBROUTINE
+        IF MB_ADJ != 1 || creatX != climbX+1 || m0x != climbX+2 || m1x != climbX+3 || ballX != climbX+4
+            ECHO "PlaceObjects assumes MB_ADJ is 1 and the five x's in a row"
+            ERR
+        ENDIF
 PlaceObjects
-        lda climbX              ; place the five objects: five lines. PosObject
-        ldx #0                  ; and PosMB keep X
-        jsr PosObject
-        lda creatX
-        inx
-        jsr PosObject
-        lda m0x
-        inx
-        jsr PosMB
-        lda m1x
-        inx
-        jsr PosMB
-        lda ballX
-        inx
-        jsr PosMB
+        ldx #4                  ; place the five objects, the ball first: five
+.place                          ; lines. The TIA draws the missiles and the
+        lda climbX,x            ; ball a pixel left of where the same strobe
+        cpx #2                  ; puts a player: C set for them adds 1
+        adc #0
+        cmp #160
+        bcc .x
+        sbc #160
+.x
+        jsr PosObject           ; keeps X
+        dex
+        bpl .place
         sta WSYNC
         sta HMOVE               ; 3
         lda #1                  ; 5
@@ -571,15 +578,15 @@ NewScene
         sta m1x
         ENDIF
         IFNCONST ROPETEST
-        lda #$FF                ; no rock in flight
-        sta m1y
+        ldx #$FF                ; no rock in flight
+        stx m1y
+        dex
+        stx roomIndex           ; 254
         lda #START_ROOM_BACK    ; the model's new_game(): one room back from
         sta roomSeed            ; the first with a change pending, so the
         lda #1                  ; first frame builds it like any other
         sta roomChange
         sta entry
-        lda #254
-        sta roomIndex
         lda #40                 ; a 40-pair rope
         sta ropeL
         lda #LIVES
@@ -731,20 +738,6 @@ SetPointers
         rts
 
         IFNCONST ROPETEST
-; RopeHeld: C clear if the rope is held: on it, or standing tied on.
-; Uses Y.
-        SUBROUTINE
-        IF ROPE != 2 || TIED != 3
-            ECHO "RopeHeld assumes ROPE is 2 and TIED 3"
-            ERR
-        ENDIF
-RopeHeld
-        ldy pMode               ; ROPE 2 and TIED 3 less 2 are under 2
-        dey
-        dey
-        cpy #2
-        rts
-
 ; StepPose: Y = the climber's top row: ClimberStride's while walking on the
 ; second half of every 8 pixels, a two-pose walk from x and no RAM.
         SUBROUTINE
@@ -900,14 +893,19 @@ KMul
         IFNCONST ROPETEST
 TITLE_COUNT     = cardCnt       ; the title card's rainbow rolls with its own count
 TITLE_HERO      = Climber       ; the figure, from the boots
-TITLE_RELIC     = Lantern       ; the lantern, Piton's relic for Rail Ghost
-TITLE_RELIC_COL = COL_LANTERN
+TITLE_RELIC_PTR = mask1         ; the piton, or the lantern: vertical blank points it
         include "title.inc"     ; the series' title card
+        include "fill2.inc"
         ENDIF
         IFNCONST ROPETEST
-; Lantern: the title card's relic, Piton's for Rail Ghost. Ten rows, the
-; bottom first: a ring, a bail, a hood, three panes and a base, and two
-; blank rows on top, so it stands on the band beside the figure.
+; The card's relics, ten rows each, the bottom first, then each one's
+; colour. On the title, the piton he catches at the bottom of Undercut,
+; driven through a coil of its rope, as Undercut draws it.
+TitlePiton
+        .byte $3C,$42,$99,$A5,$99,$42,$3C,$40,$80,0, $2A
+; At the end, the lantern, Piton's relic for Rail Ghost: a ring, a bail, a
+; hood, three panes and a base, and two blank rows on top, so it stands on
+; the band beside the figure.
 Lantern
         .byte %00111100
         .byte %01111110
@@ -917,8 +915,14 @@ Lantern
         .byte %01111110
         .byte %00100100
         .byte %00011000
-        .byte 0, 0
+        .byte 0, 0, COL_LANTERN
+        IF (TitlePiton / 256) != (Lantern / 256) || (TitlePiton & $FF) == 0
+            ECHO "the card's relics share a page, and neither starts one"
+            ERR
         ENDIF
+        ENDIF
+BallSizeTab     .byte $00, $10, $20, $20, $30, $30, $30   ; 1, 2, 4, 4, 8, 8, 8 pixels
+BallHalfTab     .byte 0, 1, 2, 2, 4, 4, 4
         include "tables.inc"    ; made from the model: constants and tables, last,
                                 ; so that changing them moves no code
 

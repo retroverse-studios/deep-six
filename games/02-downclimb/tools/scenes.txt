@@ -149,17 +149,8 @@ POKE {flags} $80
 STEP FRAME
 STEP FRAME
 
-# HOW TO PLAY, the third turn of the wait: frameCnt's top bit and pgCnt pick it
-[g-how]
-BREAK FR 20
-RUN
-POKE {pgCnt} $01
-POKE {frameCnt} $00
-STEP FRAME
-STEP FRAME
-
-# The ending, every other turn after a game won with the shovel: out of the
-# hatch with it, the way into Undercut
+# The ending, every other turn after a game won with the shovel: the card,
+# with the shovel and the words that hand on to Undercut (decision 87)
 [g-end]
 BREAK FR 20
 RUN

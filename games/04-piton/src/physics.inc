@@ -44,6 +44,42 @@ STICK_U         = $10
             ERR
         ENDIF
 
+; ApplyChange: a side was crossed last frame: the next or last room, built.
+        SUBROUTINE
+ApplyChange
+        lda roomChange
+        sta entry
+        jsr ChangeRoom          ; the room byte, a step either way
+        lda roomIndex           ; and the index, 0 to 254 round
+        clc
+        adc entry
+        cmp #255
+        bne .index
+        clc                     ; 255: from 254 going right, from 0 going
+        adc entry               ; left
+.index
+        sta roomIndex
+        lda echoIndex           ; the ping. The byte's sign is the side the echo
+        sec                     ; lies on by the shorter way round. Turned over
+        sbc roomIndex           ; if you came in going left, its bit 7 is clear
+        ldy #PING               ; when you are heading for the echo
+        sty AUDC1               ; PING is the tone and the count in one
+        eor entry
+        bpl .toward
+        eor #$FF
+        ldy #PING/2             ; heading away: one note and no answer
+.toward
+        sty snd1
+        lsr                     ; the higher, the nearer
+        lsr
+        sta AUDF1
+        ldx #0
+        stx roomChange
+        stx pDir                ; a piton in flight is lost
+        dex
+        stx m1y                 ; and a falling rock
+        jmp BuildRoom
+
 ; Fail: the run is over and the echo not reached. The life-lost buzz, twice,
 ; which also keeps fire from starting the next run for half a second.
 ; End: A = 1 if the echo was reached. The mark: that, and one each for two
@@ -54,6 +90,7 @@ Fail
         jsr Snd2
         lda #0
 End
+        sta cardCnt             ; bit 0: the echo reached, for the ending's card
         ldx secHi
         cpx #2
         adc #0
@@ -69,6 +106,7 @@ End
         sta mark
         lda #OVER
         sta gState
+EndRts
         rts
 
         SUBROUTINE
@@ -85,21 +123,17 @@ Physics
         inc tick                ; s.frame += 1
 
         lda roomChange          ; a side was crossed last frame: the new room,
-        beq .noChange           ; and nothing else this frame
-        jmp ApplyChange
-.noChange
+        bne ApplyChange         ; and nothing else this frame
         lda pMode
         cmp #DEAD
         bne .alive
         inc deadTime
         lda deadTime
         cmp #RESPAWN
-        bcc .rts
+        bcc EndRts
         lda lives
         beq Fail                ; out of lives
         jmp StartClimber        ; stand again on the ledge you came in by
-.rts
-        rts
 
 ; ---- the piton in flight ---------------------------------------------
 .alive
@@ -148,8 +182,8 @@ Physics
         sbc pyHi
         sta m1y
         lda #SND_BREAK
-        jsr Snd
-        jmp .throw
+        jsr Snd                 ; Z clear: Snd ends with ldx #15
+        bne .throw
 .solid
         lda pMode               ; it holds
         cmp #ROPE
@@ -225,11 +259,10 @@ GroundMode
         jsr Walk
         lda cxHi                ; across a side: 160 or -1
         jsr WrapIf
-        ldx cxHi
-        jsr FloorAt
+        jsr FloorHere
         bne TiedRts
-        lda #AIR                ; walked off the floor: fall
-        sta pMode
+        ldx #AIR                ; walked off the floor: fall. A = 0 from
+        stx pMode               ; FloorHere
         jmp ZeroV
 
 ; ---- standing, tied on -------------------------------------------------
@@ -262,23 +295,20 @@ TiedRts
         lda #0
         sta vxHi
 .floor
-        ldx cxHi
-        jsr FloorAt
+        jsr FloorHere
         beq .swing              ; walked off the ledge: swing
         lda stick
         and #STICK_U
-        beq .rts
+        beq TiedRts
         lda tick
         lsr
-        bcs .rts
+        bcs TiedRts
         lda ropeL
         cmp #L_MIN+1
-        bcc .rts
+        bcc TiedRts
         dec ropeL               ; climbing lifts you off the floor
 .swing
         jmp ToRope
-.rts
-        rts
 
 ; ---- in the air ------------------------------------------------------
         SUBROUTINE
@@ -287,15 +317,11 @@ AirMode
         ldy #0
         ldx #vyLo
         jsr Add16
-        lda vxLo                ; x += vx, across a side
-        ldy vxHi
-        ldx #cxLo
-        jsr Add16
+        ldx #cxLo               ; x += vx, across a side
+        jsr AddV
         jsr WrapIf
-        lda vyLo                ; y += vy
-        ldy vyHi
-        ldx #cyLo
-        jsr Add16
+        ldx #cyLo               ; y += vy
+        jsr AddV
         lda vyHi                ; going up: the hands in rock, or out of the
         bpl .feet               ; top: stopped under that row
         ldx cxHi
@@ -311,9 +337,7 @@ AirMode
         sta cyHi
         lda #0
         sta cyLo
-        sta vyLo
-        sta vyHi
-        rts
+        jmp ZeroVy
 .feet
         lda cyHi
         clc
@@ -330,8 +354,7 @@ AirMode
         sbc vyHi
         cmp #FLOOR_TOP
         bcs .pit
-        ldx cxHi
-        jsr FloorAt
+        jsr FloorHere
         beq .pit
         lda #SND_LAND           ; any landing on floor is safe (decision 28)
         jsr Snd
@@ -481,15 +504,12 @@ RopeMode
         clc
         adc #HEIGHT
         cmp #FLOOR_TOP
-        bcc .side
-        ldx cxHi
-        jsr FloorAt
-        beq .side
+        bcc VRts
+        jsr FloorHere
+        beq VRts
         lda #TIED
         sta pMode
-        jmp Stand
-.side
-        rts
+        bne Stand               ; A = TIED
 
 ; ---------------------------------------------------------------------
 ; Helpers. The smallest live in fill0.inc, fill1.inc and fill2.inc, in the
@@ -511,17 +531,18 @@ StartClimber
         stx cxHi
 ; Stand: on the floor, still.
 Stand
+        ldx #STAND_Y
+        stx cyHi
         lda #0
         sta cyLo
-        lda #STAND_Y
-        sta cyHi
-; ZeroV: vx = vy = 0.
+; ZeroV: vx = vy = 0, A = 0. ZeroVy: vy = 0.
 ZeroV
-        lda #0
         sta vxLo
         sta vxHi
+ZeroVy
         sta vyLo
         sta vyHi
+VRts
         rts
 
 ; ToRope: onto the rope from where the climber is. The angle from the
@@ -593,13 +614,8 @@ PlaceOnRope
         rol mulHi               ; 2 L |sin|
         bit angHi
         bpl .right
-        lda #0                  ; left of the anchor: minus that
-        sec
-        sbc mulLo
-        sta mulLo
-        lda #0
-        sbc mulHi
-        sta mulHi
+        ldx #mulLo              ; left of the anchor: minus that
+        jsr Neg16
 .right
         lda mulLo
         sta cxLo
@@ -635,17 +651,15 @@ AbsU
         lda #64
 .r
         rts
-SinMag
-        jsr AbsU
-        lsr
-        tay
-        lda SinTab,y
-        rts
 CosMag
         jsr AbsU
         eor #$FF
         sec
-        adc #64                 ; 64 - |u|
+        adc #64                 ; 64 - |u|, and C set: |u| is at most 64
+        bcs SinTab2
+SinMag
+        jsr AbsU
+SinTab2
         lsr
         tay
         lda SinTab,y
@@ -728,9 +742,8 @@ WFromVx
         jsr Shr16               ; Z: the high byte is 0
         beq .byte
         lda #255
-        sta vxLo
 .byte
-        ldx vxLo
+        tax
         jsr KMul
         ldx #mulLo
         ldy #4
@@ -743,15 +756,22 @@ WFromVx
         jsr Add16               ; + m >> 5
         jmp NegIf               ; the sign of vx. X is still wLo
 
-; Shr16: the 16 bits at X shifted right Y times, Y at least 1. Returns
-; them in A, the low byte, and Y, the high, with Z set if that is 0.
-Shr16
-        lsr 1,x
-        ror 0,x
-        dey
-        bne Shr16
-        lda 0,x
-        ldy 1,x
+; AddV: x += vx or y += vy, X = cxLo or cyLo: the speed is 4 bytes on.
+; Add16: the 16 bits at X += Y:A.
+        IF vxLo != cxLo + 4 || vyLo != cyLo + 4
+            ECHO "AddV assumes vx and vy are 4 bytes after x and y"
+            ERR
+        ENDIF
+AddV
+        lda 4,x
+        ldy 5,x
+Add16
+        clc
+        adc 0,x
+        sta 0,x
+        tya
+        adc 1,x
+        sta 1,x
         rts
 
 ; AsrW: Y:A = asr(w, 4), and X = wLo, which sets N.
@@ -809,20 +829,7 @@ Clamp16
 ; larger offset plus 3/8 of the smaller.
         SUBROUTINE
 RopeTo
-        sec
-        sbc cxHi
-        bcs .dx
-        eor #$FF
-        adc #1
-.dx
-        sta t0
-        tya
-        sec
-        sbc cyHi
-        bcs .dy
-        eor #$FF
-        adc #1
-.dy
+        jsr Dist
         cmp t0
         bcc .swap
         ldx t0                  ; A is the larger
@@ -880,7 +887,10 @@ PFLook
         rts
 
 ; FloorAt: X = pixel -> A nonzero, Z clear, if there is floor there.
+; FloorHere: the same at the hands, x.
         SUBROUTINE
+FloorHere
+        ldx cxHi
 FloorAt
         cpx #160
         bcs .no
@@ -923,8 +933,7 @@ Walk
         dec cxHi
         lda #$FF
         bne .set
-.notL
-        bit stick
+.notL                           ; N is still stick's bit 7
         bpl .rts
         inc cxHi
         lda #1
@@ -1133,6 +1142,7 @@ BatX
 .p
         clc
         adc #16
+BatRts
         rts
 
 ; Objects: after the climber moves: the falling rock, then the rail end in
@@ -1140,35 +1150,33 @@ BatX
         SUBROUTINE
 Objects
         lda gState
-        bne .rts                ; the run has just ended
+        bne BatRts                ; the run has just ended
         jsr Rock
         lda pMode
         cmp #DEAD
-        beq .rts
+        beq BatRts
         lda roomChange
-        bne .rts
+        bne BatRts
         lda cxHi
         cmp #160
-        bcs .rts
+        bcs BatRts
         lda roomIndex
         cmp echoIndex
         bne .relic
         ldy #RAIL_P
         jsr TouchMid
-        bcs .rts
+        bcs BatRts
         lda #SND_ECHO
         jsr Snd2
         lda #1                  ; the far side of the world
         jmp End
 .relic
         jsr RelicHere
-        bcc .rts
+        bcc BatRts
         sta t1
-        stx t2
         ldy #RELIC_P
-        jsr TouchMid
-        bcs .rts
-        ldx t2
+        jsr TouchMid            ; keeps X
+        bcs BatRts
         lda relicBits,x
         ora t1
         sta relicBits,x
@@ -1179,8 +1187,6 @@ Objects
         cld
         lda #SND_RELIC
         jmp Snd2
-.rts
-        rts
 
 ; Touch: A = x, Y = pair -> C clear if the hands are within TOUCH_X pixels
 ; and TOUCH_P pairs of it. TouchMid: x is RELIC_X, where the relic and the
@@ -1193,60 +1199,33 @@ Objects
 TouchMid
         lda #RELIC_X
 Touch
-        sec
-        sbc cxHi
-        bcs .x
-        eor #$FF
-        adc #1
-.x
-        cmp #TOUCH_X+1
-        bcs .rts
-        tya
-        sec
-        sbc cyHi
-        bcs .y
-        eor #$FF
-        adc #1
-.y
+        jsr Dist
         cmp #TOUCH_P+1
+        bcs .rts
+        lda t0
+        cmp #TOUCH_X+1
 .rts
         rts
 
-; ApplyChange: a side was crossed last frame: the next or last room, built.
+; Dist: A = x, Y = pair -> t0 = |x - the hands' x|, A = |pair - theirs|.
         SUBROUTINE
-ApplyChange
-        lda roomChange
-        sta entry
-        jsr ChangeRoom          ; the room byte, a step either way
-        lda roomIndex           ; and the index, 0 to 254 round
-        clc
-        adc entry
-        cmp #255
-        bne .index
-        clc                     ; 255: from 254 going right, from 0 going
-        adc entry               ; left
-.index
-        sta roomIndex
-        lda echoIndex           ; the ping. The byte's sign is the side the echo
-        sec                     ; lies on by the shorter way round. Turned over
-        sbc roomIndex           ; if you came in going left, its bit 7 is clear
-        ldy #PING               ; when you are heading for the echo
-        sty AUDC1               ; PING is the tone and the count in one
-        eor entry
-        bpl .toward
+Dist
+        sec
+        sbc cxHi
+        bcs .dx
         eor #$FF
-        ldy #PING/2             ; heading away: one note and no answer
-.toward
-        sty snd1
-        lsr                     ; the higher, the nearer
-        lsr
-        sta AUDF1
-        lda #0
-        sta roomChange
-        sta pDir                ; a piton in flight is lost
-        lda #$FF
-        sta m1y                 ; and a falling rock
-        jmp BuildRoom
+        adc #1
+.dx
+        sta t0
+        tya
+        sec
+        sbc cyHi
+        bcs .dy
+        eor #$FF
+        adc #1
+.dy
+        rts
+
 
 ; ChangeRoom: N set: PrevRoom, else NextRoom, which rand.inc puts next.
 ChangeRoom

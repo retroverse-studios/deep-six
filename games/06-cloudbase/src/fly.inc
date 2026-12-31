@@ -30,8 +30,8 @@ vyLo            = p0p           ; this frame's climb, up positive: the pointers'
 vyHi            = c0p           ; low bytes, free once Columns is done with them
 m1Lo            = g0            ; LiftAt's first column's lift, once the
 m1Hi            = c0            ; target speed is done with
-; The strip's bars, hA and dA, are not scratch: Bars draws them again only
-; when they change.
+; The strip's bar, dA, is not scratch: Bars draws it again only
+; when it changes.
 
 HANDS           = 0
 BRAKE           = 1
@@ -55,8 +55,6 @@ Fly
         sta gState
         bne .bump
 .more
-        jsr Dusk
-        sta tmp
         ldx variation           ; a second less: DayMul less
         lda dayP
         sec
@@ -65,15 +63,12 @@ Fly
         bcs .lo
         dec dayP+1
 .lo
-        jsr Dusk                ; the last quarter of the day: a tick on channel 0
+        jsr DayStep             ; the last quarter of the day: a tick on channel 0
         cmp #6                  ; each second, 6, 7 and 8 its volume and its tone,
         bcc .noTick             ; from a click to a hiss. Main clears it
         sta AUDC0
         sta AUDV0
 .noTick
-        cmp tmp                 ; a new dusk step: the sky's slots made again
-                                ; in its colours, one a frame
-        beq .sameSky
         lda band
         sta lastBand
         lda #SLOTS
@@ -133,66 +128,52 @@ Fly
         sta pose
         jmp .move
 
-.flying                         ; the sideways speed: toward heading * VX[mode]
-        lda heading
-        bmi .west
-        clc
-        lda VxLo,x
-        adc #<VX_STILL
+.flying                         ; the sideways speed: toward heading * VX[mode],
+        txa                     ; from Target, east then west, by mode
+        bit heading
+        bpl .east
+        ora #4
+.east
+        tay
+        lda TargetLo,y
         sta tgtLo
-        lda VxHi,x
-        adc #>VX_STILL
+        lda TargetHi,y
         sta tgtHi
-        jmp .target
-.west
+        ldy #1                  ; turning: the speed is not yet the target's
         sec
-        lda #<VX_STILL
-        sbc VxLo,x
-        sta tgtLo
-        lda #>VX_STILL
-        sbc VxHi,x
-        sta tgtHi
-.target
-        ldy #0                  ; turning: the speed is not yet the target's
-        lda vxLo
-        cmp tgtLo
+        lda vxLo                ; d = vx - target
+        sbc tgtLo
+        tax
         lda vxHi
         sbc tgtHi
-        bcs .notBelow
-        iny                     ; below it: up by TURN_ACC, no further than it
-        lda vxLo
-        adc #TURN_ACC           ; C is clear
-        sta vxLo
-        bcc .up
-        inc vxHi
-.up
-        lda tgtLo
-        cmp vxLo
-        lda tgtHi
-        sbc vxHi
-        bcs .speed
-        bcc .toTarget
-.notBelow
-        lda vxLo
-        cmp tgtLo
-        bne .above
-        lda vxHi
-        cmp tgtHi
+        bmi .below
+        bne .down               ; 256 or more above it
+        txa
+        bne .near
+        dey                     ; there already: not turning
         beq .speed
-.above
-        iny                     ; above it: down by TURN_ACC, no further than it
+.near
+        cpx #TURN_ACC+1         ; within TURN_ACC above it: to it
+        bcc .toTarget
+.down                           ; C is set: down by TURN_ACC
         lda vxLo
-        sec
         sbc #TURN_ACC
         sta vxLo
-        bcs .down
-        dec vxHi
-.down
-        lda vxLo
-        cmp tgtLo
-        lda vxHi
-        sbc tgtHi
         bcs .speed
+        dec vxHi
+        bcc .speed
+.below
+        cmp #$FF
+        bne .up                 ; 257 or more below it
+        cpx #256-TURN_ACC       ; within TURN_ACC below it: to it
+        bcs .toTarget
+.up                             ; C is clear: up by TURN_ACC
+        lda vxLo
+        adc #TURN_ACC
+        sta vxLo
+        bcc .speed
+        inc vxHi                ; never 0: the speed is held plus $200
+        bne .speed
 .toTarget
         lda tgtLo
         sta vxLo
@@ -200,6 +181,7 @@ Fly
         sta vxHi
 .speed
         sty turning
+        ldx mode
         lda SinkLo,x            ; sink = SINK[mode], more while turning
         sta sinkLo
         lda SinkHi,x
@@ -248,55 +230,6 @@ Fly
         ror
         sta resHi
         ror resLo
-        lda band                ; rough air: in the eagles' layer and above,
-        cmp #EAGLES_BOT         ; on the bar, where the lift changes sign by
-        bcc .smooth             ; a strong core's edge, the wing collapses
-        lda mode
-        cmp #BAR
-        bne .smooth
-        jsr Positive            ; this frame's lift above 0, and last frame's
-        sta tmp
-        lda liftLo
-        sta resLo
-        lda liftHi
-        sta resHi
-        jsr Positive
-        eor tmp
-        beq .sameSign
-        lda llHi                ; max(ll, lr) >= CORE_3 / 2
-        eor #$80
-        sta tipX
-        lda llLo
-        cmp #<[CORE_3 >> 1]
-        lda tipX
-        sbc #>[[CORE_3 >> 1] ^ $8000]
-        bcs .collapse
-        lda lrHi
-        eor #$80
-        sta tipX
-        lda lrLo
-        cmp #<[CORE_3 >> 1]
-        lda tipX
-        sbc #>[[CORE_3 >> 1] ^ $8000]
-        bcc .sameSign
-.collapse
-        jsr Collapse
-        lda #0
-        sta resLo
-        sta resHi
-        beq .lift
-.sameSign                       ; Positive spoilt resLo and resHi: again
-        clc
-        lda llLo
-        adc lrLo
-        sta resLo
-        lda llHi
-        adc lrHi
-        cmp #$80
-        ror
-        sta resHi
-        ror resLo
-.smooth
 .lift
         lda resLo
         sta liftLo
@@ -332,12 +265,12 @@ Fly
         lda liftHi
         sbc sinkHi
         sta vyHi
+        jsr Eagle               ; before the move: Columns made cM0 for this band
 .move
         jsr Move
         lda gState
         cmp #G_PLAY
         bne Quiet
-        jsr Eagle
                                 ; and on into Vario
 
 ; Vario: vario(vy), channel 1. Climbing by VARIO_QUIET or more, it beeps
@@ -429,97 +362,60 @@ Collapse
         rts
 
 ; Eagle: eagle(). In an eagle's band, band EAGLE_ROW of an eagle column,
-; the eagle flies at the wing, from the far side when the wing has just
-; come into the band, and within EAGLE_HIT it collapses the wing unless
-; big ears are held. Out of it, no eagle.
-        IF EAGLE_STEP != 1
-            ECHO "Eagle moves one pixel a frame: EAGLE_STEP must be 1"
-            ERR
-        ENDIF
+; the eagle circles the far side of the column, where SlotMove draws it:
+; cM0 + 80 + Swing[(frame / 4 + band * 5) & 15]. A wing within EAGLE_HIT of
+; it collapses, unless big ears are held or it has collapsed already.
+; Before the move, so cM0 is this band's.
         SUBROUTINE
 Eagle
-        lda band                ; eagle_band(band)
+        lda band
         cmp #EAGLES_BOT
-        bcc .none
+        bcc .done
         cmp #EAGLES_TOP
-        bcs .none
+        bcs .done
         and #15
         cmp #EAGLE_ROW
-        bne .none
-        lda band
-        lsr
-        lsr
-        lsr
-        lsr
-        tax
-        lda StageH,x
-        bmi .eagle
-.none
-        lda #$FF
-        sta eagX
-        rts
-.eagle
-        lda eagX
-        cmp #$FF
-        beq .new
-        lda eagB
-        cmp band
-        beq .fly
-.new
-        lda band                ; from the far side
-        sta eagB
-        lda pilotX
-        clc
-        adc #80
-        cmp #160
-        bcc .start
-        sbc #160
-.start
-        sta eagX
-.fly
-        jsr Apart               ; (x - eagX) mod 160
-        beq .near
-        cmp #81
-        bcs .west
-        inc eagX                ; the wing is east of it
-        lda eagX
-        cmp #160
-        bcc .near
-        lda #0
-        beq .moved
-.west
-        ldx eagX                ; west, round the screen
-        bne .w
-        ldx #160
-.w
-        dex
-        txa
-.moved
-        sta eagX
-.near
-        jsr Apart
-        cmp #EAGLE_HIT+1
-        bcc .hit
-        cmp #160-EAGLE_HIT
-        bcc .done
-.hit
+        bne .done
+        jsr StageHash
+        bpl .done               ; not an eagle column
         lda collapse
         bne .done
         lda mode
         cmp #EARS
         beq .done
-        jmp Collapse
-.done
-        rts
-
-; Apart: A = (pilotX - eagX) mod 160, Z set if 0.
-        SUBROUTINE
-Apart
-        lda pilotX
-        sec
-        sbc eagX
-        bcs .done
+        lda frameCnt            ; the phase: frame / 4 + band * 5
+        lsr
+        lsr
+        sta tmp
+        lda band
+        asl
+        asl
+        clc
+        adc band
+        clc
+        adc tmp
+        and #15
+        tay
+        lda Swing,y             ; -9 to 9: 71 to 89 with the 80, and no
+        clc                     ; more than 248 with the middle
+        adc #80
+        clc
+        adc cM0
+        cmp #160
+        bcc .x
+        sbc #160
+.x
+        sec                     ; its distance from the wing, round the screen
+        sbc pilotX
+        bcs .d
         adc #160
+.d
+        cmp #EAGLE_HIT+1
+        bcc .hit
+        cmp #160-EAGLE_HIT
+        bcc .done
+.hit
+        jmp Collapse
 .done
         rts
 
@@ -527,17 +423,11 @@ Apart
 ; Move: move(). The wind, by the stage, and the climb.
         SUBROUTINE
 Move
-        ldy #0                  ; the wind's push: none in the gorge's stages
+        jsr StageHash           ; the wind's push: none in the gorge's stages
+        ldy #0
+        cpx #3
         ldx #0
-        lda band
-        lsr
-        lsr
-        lsr
-        lsr
-        cmp #3
         bcc .calm
-        tax
-        lda StageH,x
         lsr
         lsr
         lsr
@@ -603,19 +493,6 @@ Move
         bcc .notBest
         beq .notBest
         sta best
-        ldx variation
-        cpx #FLOOR_GAMES
-        bcs .notBest
-        cmp #3*16
-        bcc .notBest
-        tax
-        and #15
-        cmp #15
-        bne .notBest
-        txa                     ; a cap reached: its next column's base is a floor
-        sec
-        sbc #5
-        sta floor
 .notBest
         lda best                ; fallen more than 8 bands from the best
         sec
@@ -632,7 +509,7 @@ Move
         lda #G_TOP
         sta gState
         ldy #1                  ; the mark: a pip for the top,
-        DAY_COLS
+        jsr DayCols
         cmp #MARK_DAY
         bcc .dark
         iny                     ; one for a quarter of the day left,
@@ -689,18 +566,16 @@ Move
 .done
         rts
 
-; Floor: the wing no lower than its floor band's bottom line.
+; StageHash: X = the wing's stage, band / 16, and A its hash, N its bit 7.
         SUBROUTINE
-Floor
+StageHash
         lda band
-        cmp floor
-        bcs .ok
-        lda floor
-        sta band
-        lda #0
-        sta line
-        sta hf
-.ok
+        lsr
+        lsr
+        lsr
+        lsr
+        tax
+        lda StageH,x
         rts
 
 ; Spurs: in_rock's limits for the wing's band: the wing's middle may go
@@ -712,12 +587,10 @@ Spurs
         lda band
         cmp #16
         bcc .none
-        jsr BandHash
-        ldx #23
-        ldy #135
+        jsr BandHash            ; keeps X and Y
         and #8
         beq .none
-        ldx #23+4
+        ldx #23+4               ; a spur: 4 in from each wall
         ldy #135-4
 .none
         stx spurL
@@ -737,19 +610,6 @@ InRock
         rts
 .rock
         sec
-        rts
-
-; Positive: A = 1 if resHi:resLo is above 0, else 0.
-        SUBROUTINE
-Positive
-        lda resHi
-        bmi .no
-        ora resLo
-        beq .no
-        lda #1
-        rts
-.no
-        lda #0
         rts
 
 ; ---------------------------------------------------------------------
@@ -902,11 +762,24 @@ LiftAt
         sec
         adc #160
 .near
-        bit SWCHB               ; the left difficulty at A: above the gorge,
-        bvc .wide               ; the distance counts 1 5/16 times
-        ldx band
+        ldx band                ; the gorge stays as it is: it is the lesson
         cpx #GORGE_TOP
         bcc .wide
+        ldx variation           ; the games to WIDE_GAMES: the distance counts
+        cpx #WIDE_GAMES         ; 3/4, the columns wider. The left difficulty
+        bit SWCHB               ; at A: it counts 1 5/16 times. Both: about
+        bcs .normal             ; 1, so neither. BIT keeps C
+        bvs .wide
+        tax
+        lsr
+        lsr
+        sta tmp
+        txa
+        sec
+        sbc tmp
+        bcs .wide               ; always: d - d/4 does not borrow
+.normal
+        bvc .wide
         tax
         lsr
         lsr

@@ -23,7 +23,7 @@ cycle 25.3. The playfield is reflected or repeated, never changed mid-line.
 
 WALK: the scripted session for gates 3 and 4: (frames, inputs) pairs.
 """
-from windows import ANY, HM_LATE, HMOVE_LINE_EARLY as EARLY
+from windows import ANY, HM_LATE, HMOVE_LINE_EARLY as EARLY, TEXT48
 
 BAND = {
     "WSYNC": ANY, "HMOVE": [(3, 3)],
@@ -50,9 +50,10 @@ KERNELS = {
     "line B": ("LineB", "LineBEnd", BAND),
     "lines 40 and 41": ("Kernel", "Footer", WAY_IN),
     "line 222 and the bars": ("Footer", "KernelEnd", FOOT),
+    "the title card's name": ("Text48", "Text48End", TEXT48),
 }
 
-STACK_RESERVED = 10         # Prepare, MakeSlot, StaticAt, Dusk or ColMid: four calls deep
+STACK_RESERVED = 10         # Prepare, MakeSlot, StaticAt or ColMid: four calls deep
 
 WALK = [
     (60, {}), (1, {"fire": True}), (5, {}),

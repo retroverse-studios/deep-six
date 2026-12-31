@@ -77,13 +77,12 @@ RopeSetup
         lda ropeWhole
         cmp #7
         bcc .notSteep
-        lda #6
-        sta ropeWhole
         lda #255
         sta ropeFrac
+        lda #6
+        sta ropeWhole
 .notSteep
-
-        lda ropeWhole           ; the two HM values, 16 apart. Leaning left,
+                                ; A = whole: the two HM values, 16 apart. Leaning left,
         ldx ropeLeft            ; whole * 16 in ropeHmA and 16 more in ropeHmB.
         bne .hm                 ; Leaning right, their negatives: -whole * 16
         eor #$FF                ; in ropeHmA and 16 less, -(whole + 1) * 16,
@@ -103,25 +102,25 @@ RopeSetup
         lda BallSizeTab,x
         sta ballSize
 
-        lda ropeFrac            ; the slope, 8.8, times p + 1. The top is an
-        sta ropeOffLo           ; anchor, the underside of solid rock, so p
-        lda ropeWhole           ; is 4 or 8: shift twice or three times, and
-        sta ropeOffHi           ; add once
-        lda ropeTopP
-        lsr
-        lsr
-        tax
+        lda ropeTopP            ; the slope, 8.8, times p + 1. The top is an
+        lsr                     ; anchor, the underside of solid rock, so p
+        lsr                     ; is 4 or 8: shift twice or three times, and
+        tax                     ; add once. The high byte stays in A
         inx
+        lda ropeFrac
+        sta ropeOffLo
+        lda ropeWhole
 .shift
         asl ropeOffLo
-        rol ropeOffHi
+        rol
         dex
         bne .shift
+        tay
         lda ropeOffLo
         clc
         adc ropeFrac
         sta ropeOffLo
-        lda ropeOffHi
+        tya
         adc ropeWhole
         tay                     ; at most 9 * 7 = 63 pixels: C is clear
         lda #129                ; less the carry's 1
@@ -158,5 +157,5 @@ RopeSetup
         sta ballX
         rts
 
-BallSizeTab     .byte $00, $10, $20, $20, $30, $30, $30   ; 1, 2, 4, 4, 8, 8, 8 pixels
-BallHalfTab     .byte 0, 1, 2, 2, 4, 4, 4
+; BallSizeTab and BallHalfTab are in main.asm, after the title's Lantern,
+; which shares a byte with them.

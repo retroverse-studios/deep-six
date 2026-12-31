@@ -79,14 +79,44 @@ RamEnd
         ORG $F000
 
         include "kernel.inc"    ; $F000: the Grid kernel, in one page
-        include "pages.inc"     ; the pages' numbers
-        IFNCONST SWEEP
-        GLYPHS                  ; the pages' letters and the QR code's squares, in
-        SAME_PAGE Glyphs, GlyphsEnd-1   ; the room the kernel's page leaves
+        IFNCONST SWEEP          ; the card's relics and words, in the room the
+                                ; kernel's page leaves
+; The title card's relics, ten rows each, the bottom first, and each one's
+; colour. On the title, the shovel Downclimb hands on, as Downclimb draws it.
+; At the end, the piton he catches at the bottom, driven through a coil of
+; its rope.
+TitleRelics
+TitleShovel
+        .byte $18,$3C,$3C,$3C,$18,$18,$18,$18,$3C,0, $0E
+TitlePiton
+        .byte %00111100
+        .byte %01000010
+        .byte %10011001
+        .byte %10100101
+        .byte %10011001
+        .byte %01000010
+        .byte %00111100
+        .byte %01000000
+        .byte %10000000
+        .byte %00000000
+        .byte $2A
+TitleRelicsEnd
+        SAME_PAGE TitleRelics, TitleRelicsEnd-1
+; The ending's words, THE HOLLOW, where Piton begins: in the series' narrow
+; letters (shared/tools/end_words.py).
+EndText
+        .byte $01,$01,$01,$01,$03
+        .byte $2B,$2A,$3B,$2A,$AB
+        .byte $82,$02,$03,$02,$82
+        .byte $BB,$AA,$AA,$AA,$BA
+        .byte $BB,$22,$22,$22,$23
+        .byte $A8,$B8,$B8,$A8,$A8
+EndTextEnd
+        SAME_PAGE EndText, EndTextEnd-1
         ENDIF
 
         ALIGN 256
-T48_LINES       = 1             ; Page sets Text48's height: 49 lines for the code
+T48_LINES       = 1             ; the callers set Text48's height in T48Line
         include "text48.inc"    ; Text48's loops and the font
         include "font.inc"
 PickGlyph                       ; the pick in the strip, rows bottom first. Read
@@ -104,9 +134,8 @@ Name
 NameEnd
         SAME_PAGE Font, NameEnd-1
         IFNCONST SWEEP
-PhaseShow                       ; the wait's eight turns of 128 frames: the title, the
-        .byte 1, 0, PAGE_HOW, PAGE_HOW  ; shaft, HOW TO PLAY, the manual's code, the shaft
-        .byte PAGE_CODE, PAGE_CODE, PAGE_CODE, 0
+PhaseShow                       ; the wait's eight turns of 128 frames: the title and
+        .byte 1, 0, 1, 0, 1, 0, 1, 0    ; the shaft in turn
         ENDIF
 
         ALIGN 256
@@ -376,22 +405,9 @@ BarR
         include "pos.inc"
         include "switches.inc"
         include "rand.inc"
-; The title card's relic: the piton he catches at the bottom, driven through
-; a coil of its rope. Ten rows, the bottom first.
-TitlePiton
-        .byte %00111100
-        .byte %01000010
-        .byte %10011001
-        .byte %10100101
-        .byte %10011001
-        .byte %01000010
-        .byte %00111100
-        .byte %01000000
-        .byte %10000000
-        .byte %00000000
 TITLE_HERO      = Digger+2      ; the figure's ten rows, from the boots
-TITLE_RELIC     = TitlePiton
-TITLE_RELIC_COL = $2A
+TITLE_RELIC_PTR = gfx0          ; the shovel, or the piton: TitleFrame points it.
+                                ; The kernel's, made again before every picture
 TITLE_COUNT     = frameCnt
         include "title.inc"     ; the series' title card
 

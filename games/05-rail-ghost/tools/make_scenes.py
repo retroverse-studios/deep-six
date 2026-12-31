@@ -102,7 +102,12 @@ def main():
         ("m72-high-bats", "Late in the run: high bats in company, the rider ducking, the bar most of the way\n"
                           "# along", ride_to(route, group)),
         ("m72-two", "Late in the run: a pit and a thing in the air on the track together", ride_to(route, both)),
-        ("m72-daylight", "The mouth of the tunnel: daylight, the bar full, and the canopy hanging there", ride_to(route, len(route) + 5)),
+        ("m72-daylight", "The mouth of the tunnel: daylight, the bar full, and the canopy hanging there. On\n"
+                         "# daylight's turn: the ending's card takes the other 128 frames of every 256",
+         ride_to(route, len(route) + 5 + 128)),
+        ("m72-end", "The ending, which takes turns with daylight after a run that rides out with a heart left:\n"
+                    "# the card, with the canopy and the words that hand on to Cloudbase (decision 87)",
+         ride_to(route, len(route) + 5, poke=[("frameCnt", 0x00)])),
         ("m72-ghost", "The ghost close behind (gap 40, shown 5 pixels back) with the lamp out: a pale cart, drawn\n"
                       "# on this odd frame in place of the cart",
          START + ["BREAK FR 118", "RUN", "POKE {fuel} $00", "POKE {ghostD} $28", "STEP FRAME", "STEP FRAME",

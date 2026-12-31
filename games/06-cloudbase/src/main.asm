@@ -46,7 +46,6 @@ BAND_LINES      = 24
 
 COL_ROCK        = $F4           ; the gorge's rock, brown
 COL_WISP        = $0E           ; the cloud's wisps
-COL_BAR         = $1A           ; the height bar: the series' yellow
 COL_DAY         = $46           ; the daylight bar: the canopy's red
 COL_EAGLE       = $20           ; an eagle, near black, brown in colour
 
@@ -60,31 +59,29 @@ frameCnt        ds 1
 band            ds 1            ; the wing's height: band, 3 to 250
 line            ds 1            ; and scanline in the band, 0 to 23
 pilotX          ds 1            ; the wing's middle, 0 to 159
-pose            ds 1            ; 0 level, 1 left tip high, 2 right tip high
 gState          ds 1            ; fly.inc: G_WAIT, G_PLAY, G_TOP or G_OVER, the model's states
-hf              ds 1            ; the height's 256ths of a line
-xf              ds 1            ; the wing's place's 256ths of a pixel
 heading         ds 1            ; 1 east, $FF west
 vxLo            ds 1            ; the sideways speed, 256ths, plus $200
 vxHi            ds 1
+best            ds 1            ; the highest band reached
+dayP            ds 2            ; the daylight left: its whole seconds times DayMul
+; Restart clears these, pose to dayF, in one loop
+pose            ds 1            ; 0 level, 1 left tip high, 2 right tip high
+hf              ds 1            ; the height's 256ths of a line
+xf              ds 1            ; the wing's place's 256ths of a pixel
 liftLo          ds 1            ; the lift under the wing, last frame
 liftHi          ds 1
 collapse        ds 1            ; frames left of a collapse
 bump            ds 1            ; frames left of the rock's flash
-best            ds 1            ; the highest band reached
-floor           ds 1            ; the lowest band the wing can sink to
 fell            ds 1            ; bit 0 once the wing has fallen 9 bands from its best,
                                 ; bit 1 once it has collapsed: for the mark
-dayP            ds 2            ; the daylight left: its whole seconds times DayMul
-dayF            ds 1            ; and frames of this one
+dayF            ds 1            ; and frames of this second of daylight
 colBand         ds 1            ; the band the wing's columns were found for
 cM0             ds 1            ; the columns in it: middle,
 cR0             ds 1            ; and LiftK's row, or $FF for none
 cM1             ds 1
 cR1             ds 1
 pend            ds 1            ; the slot MakeSlot is to make, or $FF
-eagX            ds 1            ; the eagle in the wing's band: its x, or $FF for none
-eagB            ds 1            ; and that band
 ; The band slots, 0 the top of the screen. Bg and Pf have a byte past
 ; the ninth: the kernel reads the next band's as it ends each band.
 sBg             ds SLOTS+1      ; the sky's colour
@@ -114,10 +111,8 @@ p0p             ds 2            ; the wing's rows, by the pair count Y
 c0p             ds 2            ; its colours, one pair ahead
 g1p             ds 2            ; the band's thing's rows
 ev              ds 2            ; the next line A's address
-hA              ds 5            ; the height bar's five playfield bytes
-dA              ds 5            ; the daylight bar's
-hBar            ds 1            ; the columns hA shows
-dBar            ds 1            ; and dA
+dA              ds 5            ; the daylight bar's five playfield bytes
+dBar            ds 1            ; the columns dA shows
 ; Scratch, for vertical blank and overscan
 tmp             ds 1
 tmp2            ds 1
@@ -131,21 +126,21 @@ cmY             = bandIdx       ; ColMid keeps Y here
 slotEnd         = pairsLeft
 thingX          = g0            ; vertical blank's: slot 0's thing's x, before Prepare sets g0
 busy            = ev            ; and 1 if this frame makes a slot, for Bars
-barX            = ev            ; Bar's place in hA and dA
+; The title card's: Text48's six pointers are twelve of the kernel's bytes,
+; pf0 to p0p's low byte, which Prepare sets again before every picture.
+T48Ptr          = pf0
+T48Line         = tmp
+T48Tmp          = tmp2
+        IF p0p != pf0 + 11
+            ECHO "the title card's pointers need pf0 to p0p in a row"
+            ERR
+        ENDIF
 RamEnd
         IF RamEnd > $F6
             ECHO "RAM overflows the stack's 10 bytes"
             ERR
         ENDIF
 
-; DAY_COLS: A = the daylight bar's columns, min(32, dayP / 256).
-        MAC DAY_COLS
-        lda dayP+1
-        cmp #33
-        bcc .dc
-        lda #32
-.dc
-        ENDM
 
 ; ---------------------------------------------------------------------
         SEG code
@@ -170,28 +165,68 @@ Reset
         sta ev+1
         lda #G_WAIT             ; power-on waits for fire
         jsr Restart
-        lda #0                  ; the first frame's slots, all of them, before it starts
+        lda #SLOTS              ; the first frame's slots, all of them, before it
+        sta todo                ; starts. Prepare copies the byte past the last
 .first
-        pha
-        jsr StaticAt
-        pla
-        clc
-        adc #1
-        cmp #SLOTS
+        jsr MakeSlot
+        lda todo
         bne .first
-        lda #0
-        sta todo
-        lda sPf+SLOTS-1
-        sta sPf+SLOTS
-        lda sBg+SLOTS-1
-        sta sBg+SLOTS
 
 MainLoop
         FRAME_START
         jsr Prepare
-        VBLANK_END
-        sta AUDV0               ; A is 0: the day's tick, from overscan to here
-        jmp Kernel
+        ldx #0                  ; X: 0 the sky, or $FE the card
+        lda gState
+        beq .wait
+        cmp #G_TOP              ; on top: the card with the words that hand on
+        bne .game               ; to Soundings, turn about with the top of the
+        lda frameCnt            ; cloud, 128 frames each
+        bpl .game
+        lda #<TitleLead         ; and the relic Soundings takes up
+        sta g0
+        lda #<(EndText+25)      ; six glyphs, the last first
+        bne .text               ; never 0: EndText does not start a page
+.wait                           ; waiting: the card with the name, turn about
+        lda frameCnt            ; with the sky
+        bmi .game
+        lda #<TitleCanopy       ; and the relic flown here
+        sta g0
+        lda #<(Logo+20)
+.text                           ; the six glyphs into Text48's pointers
+        ldy #>Logo              ; the relic's page too
+        sty g0+1
+        ldx #10
+.name
+        sta T48Ptr,x
+        sty T48Ptr+1,x          ; Y is >Logo
+        sec
+        sbc #5
+        dex
+        dex
+        bpl .name               ; X is $FE again
+.game                           ; VBLANK_END's wait, with X tested before the
+.vbWait                         ; line ends: the stores keep the flags, so the
+        bit TIMINT              ; game reaches the kernel 6 cycles into line
+        bpl .vbWait             ; 40, as it did before the card
+        IF (.vbWait / 256) != ((.vbWait+5) / 256)
+            ECHO "the VBLANK wait crosses a page"
+            ERR
+        ENDIF
+        lda #0
+        cpx #0
+        sta AUDV0               ; the day's tick, from overscan to here
+        sta WSYNC
+        sta VBLANK              ; picture on, early in line 40
+        beq .kernel             ; 3 cycles
+        jsr TitleCard           ; lines 40 to 230, and early in 231
+        sta WSYNC               ; line 232, as the bar ends
+        jmp KernelDone
+.kernel
+        jmp Kernel              ; 3
+        IF (.kernel / 256) != ((.kernel-8) / 256) ; from the byte after the beq
+            ECHO "the branch to the kernel crosses a page"
+            ERR
+        ENDIF
 KernelDone
         OVERSCAN_START
         jsr Logic
@@ -211,21 +246,16 @@ Restart
         lda DayHi,x
         sta dayP+1
         lda #0
-        sta dayF
-        sta hf
-        sta xf
-        sta pose
-        sta liftLo
-        sta liftHi
-        sta collapse
-        sta bump
-        sta fell
+        ldx #dayF-pose
+.clear
+        sta pose,x              ; pose to dayF
+        dex
+        bpl .clear
         sta mark
         sta AUDV1               ; the variometer silent
         lda #START_BAND
         sta band
         sta best
-        sta floor
         sta lastBand
         lda #4
         sta line
@@ -242,7 +272,6 @@ Restart
         lda #$FF
         sta colBand             ; the columns found again
         sta pend
-        sta eagX                ; no eagle
         rts
 
 ; ---------------------------------------------------------------------
@@ -265,8 +294,9 @@ Logic
         tya
         lsr
         bcc .noReset
+.play
         lda #G_PLAY
-        jmp Restart
+        bne Restart
 .noReset
         lsr
         bcc .noSelect
@@ -278,19 +308,16 @@ Logic
 .game
         stx variation
         lda #G_WAIT
-        jmp Restart
+        beq Restart
 .noSelect
         lda gState
         cmp #G_PLAY
-        bne .idle
-        jmp Fly
+        beq Fly                 ; fly.inc, just below
 .idle                           ; waiting, or over: fire pressed starts a run
         bit tmp
         bmi .done
         bit swPrev
-        bpl .done
-        lda #G_PLAY
-        jmp Restart
+        bmi .play               ; held now, and not last frame: a run
 .done
         rts
 
@@ -322,33 +349,26 @@ Slots
 ; MakeSlot, in vertical blank after Shift: the slot Shift moved the
 ; others for, or one of a restart's.
         SUBROUTINE
-MakeSlot
+MakeSlot                        ; Prepare then copies the byte past the last slot
         lda todo
         beq .pend
         lda #SLOTS
         sec
         sbc todo
-        jsr StaticAt
-        dec todo
-        beq .made
-        rts
+        dec todo                ; StaticAt does not read it
+        jmp StaticAt
 .pend
         lda pend
         bmi .none
-        jsr StaticAt
-        lda #$FF
-        sta pend
-.made
-        lda sPf+SLOTS-1         ; the byte past the last slot: never shown
-        sta sPf+SLOTS
-        lda sBg+SLOTS-1
-        sta sBg+SLOTS
+        ldx #$FF
+        stx pend
+        jmp StaticAt
 .none
         rts
 
 ; BandHash: A = a band -> A = hash8(band, HASH_BAND),
 ; air_model's hash, worked out. Uses tmp and tmp2: its callers hold
-; nothing in them.
+; nothing in them. Keeps X and Y: SlotStatic and Spurs count on it.
         SUBROUTINE
 BandHash
         sta tmp2                ; n
@@ -409,24 +429,8 @@ SlotStatic
         lsr
         lsr
         tay
-        lda SkyCol,y            ; the sky: at dusk its blues turn toward red
-        sta sBg,x               ; and darken, and the cloud's grey darkens.
-        jsr Dusk                ; The gorge's haze stays
-        beq .sky
-        tay
-        lda sBg,x
-        bmi .blue               ; the blues and the haze; the grey is positive
-        sec
-        sbc DuskDim-1,y
-        bcs .dark               ; the cloud is $0A or more: no borrow
-.blue
-        cmp #$A0
-        bcs .sky                ; the haze, $F6 to $FA
-        sec
-        sbc DuskSub-1,y         ; never borrows: a blue's brightness is 6 or more
-.dark
+        lda SkyCol,y            ; the sky, one colour a layer all day
         sta sBg,x
-.sky
         lda #0
         sta sKind,x
         lda #2                  ; no thing: the reposition still lands in its window
@@ -439,14 +443,12 @@ SlotStatic
         cpy #TOP_BAND
         bcs .pat                ; over the cloud: clear sky
         tya
-        jsr BandHash            ; the band's hash: its spur or wisp, wobble and bird
-        sta bHash
-        ldx slotI
+        jsr BandHash            ; the band's hash: its spur or wisp, wobble and bird.
+        sta bHash               ; It keeps X, slotI, and Y, bnd
         lsr
         lsr
         lsr
         and #1                  ; bit 3: a spur, as SPUR's 0, 4, 0, 4; or which wisp
-        ldy bnd
         cpy #GORGE_TOP
         bcs .notGorge
         cpy #16
@@ -481,9 +483,8 @@ SlotStatic
 .clear
         lda #PAT_CLEAR
 .pat
-        sta sPf,x
-        ldy bnd                 ; things live from the valley to the eagles
-        cpy #GORGE_TOP
+        sta sPf,x               ; Y is bnd on every way here.
+        cpy #GORGE_TOP          ; Things live from the valley to the eagles
         bcc .out
         cpy #EAGLES_TOP
         bcc .things
@@ -551,16 +552,174 @@ SlotStatic
 .none
         rts
 
-; Dusk: A = the sky's dusk step, (32 - the daylight's columns) / 4, 0 to 8,
-; and Z set for 0. Keeps X and Y.
+; DayStep: A = the day's step, (32 - the daylight's columns) / 4, 0 to 8:
+; 6 and more is the last quarter, which ticks. Keeps X and Y.
         SUBROUTINE
-Dusk
-        DAY_COLS
+DayStep
+        jsr DayCols
         eor #$FF
         sec
         adc #32
         lsr
         lsr
+        rts
+
+; Shift, at the start of vertical blank: keep the slots in step with the
+; band. It moves them, and MakeSlot then makes the new one.
+        SUBROUTINE
+Shift
+        lda todo
+        bne .done
+        lda band
+        sec
+        sbc lastBand            ; band - lastBand
+        beq .done
+        ldx band                ; every way on, the slots follow the band
+        stx lastBand
+        cmp #1
+        beq .climbed
+        cmp #$FF
+        beq .sank
+        lda #SLOTS              ; more than a band at once: make them all again
+        sta todo
+.done
+        rts
+.climbed
+        ldx #SLOTS-1            ; up a band: each slot takes the one above's
+.down
+        lda sBg-1,x
+        sta sBg,x
+        lda sPf-1,x
+        sta sPf,x
+        lda sMid-1,x
+        sta sMid,x
+        lda sKind-1,x
+        sta sKind,x
+        lda sPos-1,x
+        sta sPos,x
+        dex
+        bne .down
+        txa                     ; 0: slot 0 is made
+        beq .make
+.sank
+        ldx #0                  ; down a band: each slot takes the one below's
+.up
+        lda sBg+1,x
+        sta sBg,x
+        lda sPf+1,x
+        sta sPf,x
+        lda sMid+1,x
+        sta sMid,x
+        lda sKind+1,x
+        sta sKind,x
+        lda sPos+1,x
+        sta sPos,x
+        inx
+        cpx #SLOTS-1
+        bne .up                 ; X: slot 8 is made
+        txa
+.make
+        sta pend
+        rts
+
+; The name, CLOUDBASE, in letters 3 pixels wide, two to a glyph, the left in
+; bits 7 to 5 and the right in bits 3 to 1, rows bottom first, from the
+; third of twelve places so that it sits in the middle. The first glyph is
+; the five zeros before Logo.
+        ds 5, 0
+Logo
+        .byte $EE,$88,$88,$88,$E8   ; 'CL'
+        .byte $EE,$AA,$AA,$AA,$EA   ; 'OU'
+        .byte $CC,$AA,$AC,$AA,$CC   ; 'DB'
+        .byte $AC,$A2,$E4,$A8,$46   ; 'AS'
+        .byte $E0,$80,$C0,$80,$E0   ; 'E '
+; The words that hand on to Soundings, on the card once the climb is over
+; the top: TO THE DEEP, in the same letters, drawn whole across the 48
+; pixels so that their middle is the name's.
+EndText
+        .byte $04,$04,$04,$04,$0E
+        .byte $E0,$A0,$A0,$A0,$E0
+        .byte $4A,$4A,$4E,$4A,$EA
+        .byte $E0,$80,$C0,$80,$E0
+        .byte $CE,$A8,$AC,$A8,$CE
+        .byte $E8,$88,$CC,$8A,$EC
+; The card's figure and its two relics, ten rows each, the bottom row
+; first, and each relic's colour after it. The figure: the hero, as Piton
+; draws him, arms up, here on the wing's lines. The title's relic: the
+; canopy, as Rail Ghost hands it on, in the wing's red. The ending's: the
+; sounding lead on its line, which Soundings takes up.
+TitleFig
+        .byte $66,$24,$24,$18,$18,$3C,$18,$24,$24,$18
+TitleCanopy
+        .byte $18,$18,$24,$24,$42,$42,$A5,$FF,$7E,$3C, COL_DAY
+TitleLead
+        .byte $7C,$7C,$7C,$38,$38,$38,$10,$10,$10,$10, $0A
+LogoEnd
+        SAME_PAGE Logo-5, LogoEnd-1
+        IF <EndText == 0
+            ECHO "EndText starts a page"
+            ERR
+        ENDIF
+
+; Prepare's: the four pattern tables' offsets, here for want of room above the kernel
+PatOff  .byte 0, PatPF1-PatPF0, PatPF2-PatPF0, PatCtl-PatPF0 ; for Prepare, with pf0 to ctrl in order
+        IF (pf1 != pf0+1) || (pf2 != pf0+2) || (ctrl != pf0+3) || (npf1 != npf0+1) || (npf2 != npf0+2) || (nctrl != npf0+3)
+            ECHO "Prepare needs pf0 to ctrl, and npf0 to nctrl, in order"
+            ERR
+        ENDIF
+
+; Bars: the strip's daylight bar, 32 columns of 4 pixels across five
+; playfield bytes. dayP is the seconds left times DayMul, 8192 / DAY
+; rounded up, so its high byte is the daylight's columns. The bar is drawn
+; again only when it changes, and not on a frame that makes a slot. Left
+; PF1 fills from its top bit, left PF2 from its bottom bit, then the right
+; half's PF0, PF1 and PF2 the same way. Uses X, Y, tmp, tmp2.
+        SUBROUTINE
+Bars
+        lda busy
+        bne .none
+        jsr DayCols             ; the daylight
+        cmp dBar
+        beq .none
+        sta dBar
+        sta tmp2                ; columns still to place
+        ldy #0
+.seg
+        lda tmp2
+        cmp SegSize,y
+        bcc .few
+        lda SegSize,y
+.few
+        sta tmp                 ; columns in this byte
+        lda tmp2
+        sec
+        sbc tmp
+        sta tmp2
+        lda SegBase,y
+        clc
+        adc tmp
+        tax
+        lda Fill,x
+        sta dA,y
+        iny
+        cpy #5
+        bne .seg
+.none
+        rts
+
+; Floor: the wing no lower than the gorge's floor, the bottom of band
+; START_BAND, where it skims until it finds lift.
+        SUBROUTINE
+Floor
+        lda band
+        cmp #START_BAND
+        bcs .ok
+        lda #START_BAND
+        sta band
+        lda #0
+        sta line
+        sta hf
+.ok
         rts
 
 ; The kernel and Prepare sit at the top of the ROM, the line A's at the
@@ -628,11 +787,9 @@ Prepare
         ldx sKind               ; the top band's thing: its pointer as pair 3 would
         lda KShape,x            ; have set it, where pair 3's Y is 87 + its pair
         sec
-        sbc #87
-        sec
-        sbc #11
+        sbc #87+11              ; less (11 - pairsLeft)
         clc
-        adc pairsLeft           ; less (11 - pairsLeft)
+        adc pairsLeft
         sta g1p                 ; gfx1 = shape + 8 - Y3, from tables at $x0A0 on: no borrow
         lda KCol,x
         sta COLUP1
@@ -674,23 +831,11 @@ Prepare
 
 ; SlotMove, in vertical blank: each bird's place and flap this frame.
 ; It circles its column's middle: mid + Swing[(frame / 4 + band * 5) & 15].
-; An eagle circles the far side, mid + 80, and is twice as wide; the one
-; in the wing's band, while it flies at the wing, is at eagX. Slot 0's
-; thing's place goes to thingX, for PosObject.
-eagSlot         = pairsLeft     ; the slot of the eagle that flies at the wing
+; An eagle circles the far side, mid + 80, and is twice as wide: Eagle
+; finds it in the same place. Slot 0's thing's place goes to thingX, for
+; PosObject.
         SUBROUTINE
 SlotMove
-        lda #$FF
-        ldx eagX
-        inx
-        beq .noEagle            ; eagX is $FF: none
-        lda lastBand            ; its band's slot: lastBand + 5 - eagB
-        clc
-        adc #5
-        sec
-        sbc eagB
-.noEagle
-        sta eagSlot
         lda sMid                ; slot 0: a cap's place, or a bird's for now
         sta thingX
         lda frameCnt
@@ -734,21 +879,11 @@ SlotMove
 .placed
         ldy tmp2
         beq .bird
-        cpx eagSlot             ; an eagle: flying at the wing,
-        bne .far
-        lda eagX
-        jmp .eagle
-.far
-        clc                     ; or circling the far side
-        adc #80
+        clc                     ; an eagle: the far side, mid + 80, and 4
+        adc #80-4               ; more to the left, for it is twice as wide
         cmp #160
-        bcc .eagle
+        bcc .bird
         sbc #160
-.eagle
-        sec
-        sbc #4                  ; twice as wide: 4 more to the left
-        bcs .bird
-        adc #160
 .bird
         sec
         sbc #4                  ; the bird is 8 wide
@@ -814,12 +949,10 @@ ColMid
         asl
         asl
         asl
-        asl
-        eor #$FF
-        sec
+        asl                     ; C clear: the stage is under 16
+        eor #$FF                ; 255 - 16 * stage + 7, with no carry for
+        adc #7                  ; stages 3 and up, the only ones asked for
         adc bnd
-        clc
-        adc #6
         sta tmp2
         lda sh
         lsr
@@ -852,8 +985,8 @@ ColMid
         sec
         adc tmp2
         bcs .wob
-        adc #2*COL_SPAN         ; C is clear
-        jmp .wob
+        adc #2*COL_SPAN         ; C is clear, and set after: lean - base is
+        bcs .wob                ; never more than 2 * COL_SPAN
 .east
         clc
         adc tmp2
@@ -890,145 +1023,26 @@ ColMid
         ldy cmY
         rts
 
-; Bars: the strip's two bars, 32 columns of 4 pixels across five playfield
-; bytes: the height, from band 3 to 251, and the daylight left. dayP is
-; the seconds left times DayMul, 8192 / DAY rounded up, so its high byte
-; is the daylight's columns. A bar is drawn again only when it changes, one
-; bar a frame, and not on a frame that makes a slot.
-        SUBROUTINE
-Bars
-        lda busy
-        bne .none
-        lda band
-        sec
-        sbc #START_BAND
-        lsr
-        lsr
-        lsr
-        sta tmp
-        lsr
-        clc
-        adc tmp                 ; 168 bands in 31 columns: 3/16 of the climb
-        cmp hBar
-        beq .day
-        sta hBar
-        ldx #0
-        beq Bar
-.day
-        lda dayP+1              ; the daylight: at most 32 columns
+; DayCols: A = the daylight bar's columns, min(32, dayP / 256). Keeps X and Y.
+DayCols
+        lda dayP+1
         cmp #33
-        bcc .dayOk
+        bcc .dc
         lda #32
-.dayOk
-        cmp dBar
-        beq .none
-        sta dBar
-        ldx #5
-        bne Bar
-.none
+.dc
         rts
 
-; Bar: A = columns, 0 to 32, into hA + X to hA + X + 4: left PF1 from its
-; top bit, left PF2 from its bottom bit, then the right half's PF0, PF1
-; and PF2 the same way. Uses Y, tmp, tmp2.
-Bar
-        stx barX
-        sta tmp2                ; columns still to place
-        ldy #0
-.seg
-        lda tmp2
-        cmp SegSize,y
-        bcc .few
-        lda SegSize,y
-.few
-        sta tmp                 ; columns in this byte
-        lda tmp2
-        sec
-        sbc tmp
-        sta tmp2
-        lda SegBase,y
-        clc
-        adc tmp
-        tax
-        lda Fill,x
-        ldx barX
-        sta hA,x
-        inc barX
-        iny
-        cpy #5
-        bne .seg
-        rts
+; The title card: the series' card, with the figure and the relic
+TITLE_COUNT     = frameCnt      ; the card's rainbow rolls with the frames
+TITLE_HERO      = TitleFig      ; the hero, arms up
+TITLE_RELIC_PTR = g0            ; the canopy, or the lead: MainLoop points g0
+                                ; at it; the kernel's, made again before every
+                                ; picture. REFP0 is cleared, as on top the wing
+                                ; may still be tilted
+        include "title.inc"
+T48_NO_PREP     = 1             ; MainLoop sets the six pointers
+        include "text48.inc"    ; after the card, where its loops keep to their pages
 
-; Shift, at the start of vertical blank: keep the slots in step with the
-; band. It moves them, and MakeSlot then makes the new one.
-        SUBROUTINE
-Shift
-        lda todo
-        bne .done
-        lda band
-        cmp lastBand
-        beq .done
-        bcc .sank
-        sbc #1                  ; C is set
-        cmp lastBand
-        bne .jump
-        ldx #SLOTS-1            ; up a band: each slot takes the one above's
-.down
-        lda sBg-1,x
-        sta sBg,x
-        lda sPf-1,x
-        sta sPf,x
-        lda sMid-1,x
-        sta sMid,x
-        lda sKind-1,x
-        sta sKind,x
-        lda sPos-1,x
-        sta sPos,x
-        dex
-        bne .down
-        lda band
-        sta lastBand
-        lda #0
-        beq .make
-.sank
-        adc #1                  ; C is clear
-        cmp lastBand
-        bne .jump
-        ldx #0                  ; down a band: each slot takes the one below's
-.up
-        lda sBg+1,x
-        sta sBg,x
-        lda sPf+1,x
-        sta sPf,x
-        lda sMid+1,x
-        sta sMid,x
-        lda sKind+1,x
-        sta sKind,x
-        lda sPos+1,x
-        sta sPos,x
-        inx
-        cpx #SLOTS-1
-        bne .up
-        lda band
-        sta lastBand
-        lda #SLOTS-1
-.make
-        sta pend
-.done
-        rts
-.jump                           ; more than a band at once: make them all again
-        lda band
-        sta lastBand
-        lda #SLOTS
-        sta todo
-        rts
-
-; Prepare's: the four pattern tables' offsets, here for want of room below the kernel
-PatOff  .byte 0, PatPF1-PatPF0, PatPF2-PatPF0, PatCtl-PatPF0 ; for Prepare, with pf0 to ctrl in order
-        IF (pf1 != pf0+1) || (pf2 != pf0+2) || (ctrl != pf0+3) || (npf1 != npf0+1) || (npf2 != npf0+2) || (nctrl != npf0+3)
-            ECHO "Prepare needs pf0 to ctrl, and npf0 to nctrl, in order"
-            ERR
-        ENDIF
 
 CodeEnd
         ECHO "ROM bytes free:", [KERNEL_PAGE - Code1End + $FFE0 - CodeEnd]d, "below $FFE0:", [KERNEL_PAGE - Code1End]d, "below the kernel and", [$FFE0 - CodeEnd]d, "above it"

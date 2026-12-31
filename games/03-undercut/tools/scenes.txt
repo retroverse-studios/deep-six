@@ -1024,25 +1024,7 @@ POKE {rowThing+11} $10
 STEP FRAME
 STEP FRAME
 
-# The pages the wait shows in turn, after the title and the shaft: how to
-# play, then the manual's QR code. frameCnt's top bit and pgCnt pick the turn
-[g-how]
-BREAK FR 20
-RUN
-POKE {pgCnt} $01
-POKE {frameCnt} $00
-STEP FRAME
-STEP FRAME
-
-[g-code]
-BREAK FR 20
-RUN
-POKE {pgCnt} $02
-POKE {frameCnt} $00
-STEP FRAME
-STEP FRAME
-
-# The ending, which takes turns with the last picture after a game that broke through: the way into Piton. Frame 21638 of the careful digger, row 1003 of the shaft, stamina 169, score 1250
+# The ending, which takes turns with the last picture after a game that broke through: the card, with the piton and the words that hand on to Piton (decision 87). Frame 21638 of the careful digger, row 1003 of the shaft, stamina 169, score 1250
 [g-end]
 BREAK FR 20
 RUN

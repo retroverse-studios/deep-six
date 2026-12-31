@@ -90,8 +90,8 @@ class Pilot:
     def cross_frame(self, target_x):
         g = self.g
         d = wrap_d(g.x, target_x)
-        rough = m.layer(g.band) >= m.EAGLES
-        g.frame(left=d < 0, right=d > 0, down=not rough, hard=HARD)
+        high = m.layer(g.band) >= m.EAGLES      # off the bar up there, as it was
+        g.frame(left=d < 0, right=d > 0, down=not high, hard=HARD)  # when rough air collapsed it
 
 
 def fresh(variation, band, line, x):
@@ -99,7 +99,6 @@ def fresh(variation, band, line, x):
     g.new_run(m.PLAY)
     g.dayS = 9999
     g.band, g.line, g.hf, g.best = band, line, 0, band
-    g.floor = m.START_BAND
     g.x, g.xf = x, 0
     g.vx, g.vy = 0, 0
     return g

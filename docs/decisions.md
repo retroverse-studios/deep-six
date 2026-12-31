@@ -1414,6 +1414,44 @@ Decision 82's extras on Undercut, all three, as in Soundings.
 5. **Page clears the walls.** KernelSetup sets the shaft's walls before the choice is made, so Page clears PF0, or they cut into the code's light band.
 6. **The cost.** About 360 bytes in all. Nothing in the game was cut. 5 bytes are left, and the stack reaches all 12 of its bytes, as gate 8 reports.
 
+## 85. Cloudbase: room for the title card
+
+**Status:** Gates 1 to 8 pass. Gate 6's fifteen pictures changed, in the strip and in one eagle scene; the author looked at them in colour and greyscale and approved them on 2026-12-31.
+
+The title card and the words that hand on to Soundings need about 320 bytes. Cloudbase had 3.
+
+1. **No change to play, 108 bytes.** The bars' lines became one routine, 34. The placing table lost the ten entries no place asks for. A squeeze found 64 more: MakeSlot no longer copies the byte past the last slot, which Prepare copies anyway, and power-on makes its slots with MakeSlot; Shift sets the band it follows once; the collapse test checks both wingtips in a loop; and smaller repeats went.
+2. **Tried, and turned down for time.** The lift table could be stored as shapes times strengths, 34 bytes smaller, and the placing table worked out, about 100. Both cost time the frame where the wing changes band does not have: overscan and vertical blank are both nearly full on it. Making the columns in vertical blank moved the problem without solving it.
+3. **The eagles circle, 72 bytes.** The author chose this over cutting them. An eagle no longer flies at the wing. It circles the far side of its column, 80 pixels from the middle with the birds' swing, where the lift is not, and a wing in its band that comes within EAGLE_HIT of it collapses, unless big ears are held. It is checked before the move, in the band the lift was found for, at the place SlotMove draws it. The model changed first; gate 8 fails when the eagle's reach is changed in the model. Eagles still look unlike birds: twice as wide, in their own colour, away from the core.
+4. **The height bar is cut, 55 bytes and 6 of RAM.** The author's choice: the sky's colour and the cloud show the height. The daylight bar is now 6 lines tall, lines 224 to 229, in the strip's middle.
+5. **The cost.** 238 bytes free. The tightest frame leaves 4.1 lines in vertical blank and 0.9 in overscan.
+
+## 86. Cloudbase: three cuts, wider air, and both cards
+
+**Status:** Gates 1 to 8 pass, with 5 bytes free. The author approved the late-day picture on 2026-12-31. The author approved the swapped title and ending cards the same day.
+
+Decision 85 left 238 bytes, and the card with its figure and relic, and an ending, needed more. The author chose what went, each time with the reason in mind.
+
+1. **Dusk is cut, 51 bytes.** The sky's blues no longer turn to orange as the day goes, and the cloud no longer darkens. Dusk changed no rule: the daylight bar and the tick in the last quarter already say the day is ending. Each layer keeps one sky colour all day, which is simpler to read. The tick stays.
+2. **Rough air is cut, 99 bytes.** Crossing the edge of a strong column on the speed bar no longer collapses the wing. It was a hidden rule the screen never showed, and a second hazard in the eagles' layer. The eagle is now the only thing that collapses the wing.
+3. **Floors are swapped for wider air in the easy game.** A cloud cap no longer becomes a floor in game 1. Above the gorge, game 1's columns are a third wider: a column's distance from its middle counts 3/4. With the left difficulty switch at A as well, the two cancel and neither is done, which also keeps the frame in time. The gorge stays as it is in every game, as it is the lesson. WIDE_GAMES in tune.inc.
+4. **The mark keeps its four pips,** as in every cart: out on top, a quarter of the day left, never collapsed, never fell far back.
+5. **The title card has the figure and a relic,** and **the ending is the card again,** with the words TO THE DEEP between the bands, taking turns with the top of the cloud. The words are the name's narrow letters, drawn whole across the 48 pixels so that their middle is the name's. A page in Soundings' big letters was built first and cost 212 bytes with HOW TO PLAY, so it came out.
+6. **The relic changes.** The title shows the canopy Rail Ghost hands on, in the wing's red; the ending shows the sounding lead Soundings takes up. The figure is the hero as Piton draws him, arms up, here on the wing's lines. shared/title.inc gained TITLE_RELIC_PTR for this: a zero-page pointer to the relic's ten rows and its colour. The other five carts build byte for byte as before.
+7. **Small savings on the way:** the speed's targets in one table, the daylight check and the stage lookup as routines, one loop to clear a restart, the card sharing the game's wait for vertical blank, and routines moved across the kernel to where the room was. The card's hookup at first reached the kernel 4 cycles late and moved the top line; it now arrives at the same cycle as before.
+8. **The cost.** 5 bytes free. The tightest frame leaves 4.9 lines in vertical blank and 0.3 in overscan.
+
+## 87. The series' cards: the same brand in every cart
+
+**Status:** Agreed by the author on 2026-12-31. Cloudbase, Soundings, Downclimb and Undercut have it, each card approved by the author the same day; Piton and Rail Ghost need room found.
+
+Every cart opens on the series' title card with its figure and relic, and ends on the same card with a few words that hand on to the next game, game 6 back to game 1. That is the brand. The author's reason: the hand-on is what joins the six, and the games are simple enough that HOW TO PLAY adds little. The manual, on the site, builds the story round the circle.
+
+1. **HOW TO PLAY comes out** of Soundings, Downclimb and Undercut.
+2. **The endings move to the card,** in place of the big-letter pages, so that all six look the same. The card costs far less than a page, which is what gives Piton and Rail Ghost, with 3 and 5 bytes free, a chance of an ending at all.
+3. **The QR code comes out** of Soundings and Undercut, the only two that had one. The author's rule: all six or none, and Piton, Rail Ghost and Cloudbase have no room for one. The manual's address goes on the box and the printed manual.
+4. **The relics hand on.** The title shows the relic the game is played for, the one the last game ended with; the ending shows the next game's. The figure stays the same hero. The author's idea.
+
 ## Open
 
 1. **Licence.** Settled by decision 31: MIT for code, CC BY-NC 4.0 for text.

@@ -35,39 +35,6 @@
 ;
 ; Landing cycles are in the comments. tools/timing.py holds gate 5 to them.
 
-; BAR_LINES base: X lines of a bar, from its five bytes at base. The
-; playfield is in repeat mode and its two halves differ, so each line writes
-; the left half's PF1 and PF2, then the right half's PF0, PF1 and PF2 as
-; the beam reaches them, then clears PF0 for the next line's left edge.
-; Soundings' gauge. No HMOVE: the strip is black either side.
-        MAC BAR_LINES
-.bar
-        sta WSYNC
-        lda {1}
-        sta PF1                 ; 6   left PF1: by 27
-        lda {1}+1
-        sta PF2                 ; 12  left PF2: by 37
-        lda {1}+2
-        nop
-        nop
-        nop
-        nop                     ; 23
-        bit {1}                 ; 26
-        sta PF0                 ; 29  right PF0: 29 to 48
-        lda {1}+3               ; 32
-        nop                     ; 34
-        bit {1}                 ; 37
-        sta PF1                 ; 40  right PF1: 40 to 53
-        lda {1}+4               ; 43
-        nop                     ; 45
-        bit {1}                 ; 48
-        sta PF2                 ; 51  right PF2: 51 to 64
-        lda #0                  ; 53
-        sta PF0                 ; 56  cleared after 54, before the next line
-        dex                     ; 58
-        bne .bar                ; 61, or 62 across a page: the WSYNC comes first anyway
-        ENDM
-
 ; LINE_A: the part every line A shares. Ends at cycle 29.
         MAC LINE_A
         sta WSYNC
@@ -297,22 +264,44 @@ Footer
         sta PF2
         sta CTRLPF
         sta REFP0
-        lda #COL_BAR
-        sta COLUPF
-        ldx #4
-        BAR_LINES hA            ; lines 223 to 226
-        sta WSYNC               ; line 227
-        lda #0
-        sta PF1
-        sta PF2
         lda #COL_DAY
         sta COLUPF
-        ldx #3
-        BAR_LINES dA            ; lines 228 to 230
-        sta WSYNC               ; line 231
-        lda #0
+        ldx #0                  ; the bar's loads are indexed, for their cycles
+        sta WSYNC               ; line 223: black
+        ldy #6
+; The daylight bar, lines 224 to 229, from its five bytes at dA. The
+; playfield is in repeat mode and its two halves differ, so each line writes
+; the left half's PF1 and PF2, then the right half's PF0, PF1 and PF2 as the
+; beam reaches them, then clears PF0 for the next line's left edge, as
+; Soundings' gauge does. No HMOVE: the strip is black either side.
+.bar
+        sta WSYNC
+        lda dA,x
+        sta PF1                 ; 7   left PF1: by 27
+        lda dA+1,x
+        sta PF2                 ; 14  left PF2: by 37
+        lda dA+2,x              ; 18
+        nop
+        nop
+        nop
+        nop                     ; 26
+        sta PF0                 ; 29  right PF0: 29 to 48
+        lda dA+3,x              ; 33
+        nop
+        nop                     ; 37
+        sta PF1                 ; 40  right PF1: 40 to 53
+        lda dA+4,x              ; 44
+        nop
+        nop                     ; 48
+        sta PF2                 ; 51  right PF2: 51 to 64
+        lda #0                  ; 53
+        sta PF0                 ; 56  cleared after 54, before the next line
+        dey                     ; 58
+        bne .bar                ; 61, or 62 across a page: the WSYNC comes first anyway
+        sta WSYNC               ; line 230: black again. A is 0
         sta PF1
         sta PF2
+        sta WSYNC               ; line 231
         sta WSYNC               ; line 232
         jmp KernelDone
 KernelEnd

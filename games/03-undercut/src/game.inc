@@ -76,10 +76,9 @@ MainLoop
         lda #>PickGlyph
         sta T48Ptr+9
 .noPick
-        jsr Choose              ; X: 0 the shaft, 1 the title card, or a page
+        jsr Choose              ; X: 0 the shaft or 1 the title card
         dex
         beq TitleFrame
-        bpl PageFrame
 .shaft
         VBLANK_END              ; line 40, A = 0
         jmp GridKernel          ; lines 40 to 231
@@ -129,11 +128,24 @@ Late
 ; kernel changes none that the rules read. Only the strip's pointers
 ; differ: T48Prep has set their high bytes to the font's page, and the
 ; name is in it.
-TitleFrame
-        ldx #10
-        lda #<(Name+25)
+TitleFrame                      ; the title, or after a game that broke through
+        lda #<TitleShovel       ; the ending: the card's relic and its words
+        ldy #>Name
+        ldx #<(Name+25)
+        bit gState
+        bpl .title
+        lda #<TitlePiton
+        ldy #>EndText
+        ldx #<(EndText+25)
+.title
+        sta gfx0
+        lda #>TitleRelics
+        sta gfx0+1
+        txa
+        ldx #10                 ; the last glyph first
 .name
         sta T48Ptr,x
+        sty T48Ptr+1,x          ; T48Prep puts the font's page back next frame
         sec
         sbc #5
         dex
@@ -143,19 +155,12 @@ TitleFrame
         jsr TitleCard           ; lines 40 to 230, and early in 231
         jmp Late                ; overscan from cycle 34 of line 232, 2 after the strip's
 
-; PageFrame: a page in place of the shaft, as the title card is. X is one
-; less than its offset in PageData.
-PageFrame
-        inx
-        VBLANK_END              ; line 40, A = 0
-        jsr Page                ; lines 40 to 230, and early in 231
-        jmp Late
-
 ; Choose: in vertical blank, what this frame shows, in X: 0 the shaft, 1
-; the title card, or a page's offset in PageData. A game shows the shaft.
+; the title card. A game shows the shaft.
 ; The wait goes round eight turns of 128 frames, by PhaseShow, a turn
 ; later after SELECT. After a game that broke through, every other turn
-; shows the ending.
+; shows the ending: the title card with the piton and the words that hand
+; on to Piton (decision 87).
         SUBROUTINE
 Choose
         ldx #0
@@ -177,77 +182,9 @@ Choose
         bpl .rts
         bit frameCnt
         bpl .rts
-        ldx #PAGE_END
+        ldx #1                  ; the card, as the ending: TitleFrame sees the state
         rts
 
-; Page: the page whose offset in PageData is X, in place of a kernel. Early
-; in line 40 with A = 0, it returns early in line 231, as TitleCard does.
-; pages.inc says how PageData is laid out. The timer, set here, ends the
-; page. Uses A, X, Y, topY (the kernel's, not drawn this frame), the
-; strip's pointers, which T48Prep makes again each frame, and Text48's bytes.
-PAGE_TIM        = 226           ; 226 * 64 cycles: to about cycle 48 of line 230
-QR_QUIET        = 8             ; light lines above and below the code
-QR_LIGHT        = $0E
-        SUBROUTINE
-Page
-        sta PF0                 ; no walls: KernelSetup has set them for the shaft
-        ldy #PAGE_TIM
-        sty TIM64T
-        lda #>Glyphs            ; every glyph is in the one page
-        ldy #10
-.hi
-        sta.w T48Ptr+1,y
-        dey
-        dey
-        bpl .hi
-        ldy PageData,x          ; the top margin
-        jsr Wait                ; keeps X
-.line
-        dex
-        lda PageData,x          ; the line's height, or 0 at the end
-        beq .done
-        sta T48Line
-        ldy #10
-.glyph
-        dex
-        lda PageData,x          ; its glyphs, the last first
-        sta.w T48Ptr,y
-        dey
-        dey
-        bpl .glyph
-        stx topY                ; Text48 uses X
-        lda T48Line
-        cmp #9
-        bne .code
-        sta WSYNC
-        bit $80                 ; 3
-        lda #COL_TEXT           ; 5
-        jsr Text48              ; 11  twelve lines, and early in the 13th
-        ldy #2
-        jsr Wait
-        beq .next
-.code
-        sta WSYNC               ; the code: dark squares on light, light all
-        lda #QR_LIGHT           ; across, with light lines above and below
-        sta COLUBK
-        ldy #QR_QUIET
-        jsr Wait
-        sta WSYNC
-        bit $80                 ; 3
-        lda #0                  ; 5
-        jsr Text48              ; 11  52 lines, and early in the 53rd
-        ldy #QR_QUIET
-        jsr Wait
-        sty COLUBK              ; Y is 0: black again, in the blanking
-.next
-        ldx topY                ; never 0: the page's 0 is below its lines
-        bne .line
-.done
-        bit TIMINT
-        bpl .done
-        sta WSYNC
-        rts
-        PAGEDATA
 
 ; Show: each mover into its row's thing byte, keeping what was there. In a
 ; row with a resting thing a mover shows on odd frames.

@@ -14,7 +14,7 @@ ends on reaching band 171, the top of the cloud, 8,064 feet up.
   bands   0 to  47   the gorge: rock walls, wide lift close to them
          48 to  79   the valley air: birds circle in every core
          80 to 111   the blue: a bird in one band of four
-        112 to 143   the eagles: birds again, narrow strong cores, rough edges
+        112 to 143   the eagles: birds again, narrow strong cores
         144 to 170   the cloud: wisps in front of the wing
 
 THE COLUMNS. The sky is 11 stages of 16 bands, and each stage owns one
@@ -26,17 +26,15 @@ whether it is reached from below or above.
 
 THE GORGE. Its walls are rock: touching them turns the wing away and drops
 it ROCK_DROP lines. Its floor is not: sink to it and the wing skims along it
-until it finds lift. In the games up to FLOOR_GAMES a cloud cap, once
-reached, is a floor the same way, 5 bands under the cap.
+until it finds lift. In the games up to WIDE_GAMES the columns above the
+gorge are a third wider.
 
 THE EAGLES. In the eagles' layer, a column whose stage's hash has bit 7 has
 an eagle, in its stage's band EAGLE_ROW, where the column starts to weaken.
-While the wing is in that band the eagle flies at it, from the far side of the screen, EAGLE_STEP pixels a
-frame, and within EAGLE_HIT pixels it collapses the wing, unless big ears
-are held. The eagle starts again from the far side whenever the wing comes
-into its band, so a wing that climbs through is safe, and one that stays
-is not. While the wing is elsewhere the eagle circles the far side of its
-column.
+It circles the far side of its column, 80 pixels from the middle, with the
+birds' swing, where the lift is not. A wing in its band within EAGLE_HIT
+pixels of it collapses, unless big ears are held: a wing that keeps to the
+core is safe, and one that wanders out is not.
 
 THE DAY. The strip shows the daylight as 32 columns. From the first eighth
 of the day gone, the sky's blues turn, a step for every four columns lost,
@@ -96,8 +94,6 @@ SKY = [0xF6, 0xF6, 0xF8, 0xF8, 0xFA, 0xFA,                 # by band / 8: the go
        0x98, 0x96, 0x96, 0x96,                             # the blue,
        0x98, 0x98, 0x9A, 0x9A,                             # the eagles,
        0x0A, 0x0C, 0x0C, 0x0C, 0x0C]                       # the cloud, and above it to band 176
-DUSK_SUB = [0, 0x10, 0x20, 0x30, 0x42, 0x72, 0x72, 0x72, 0x72]  # taken from a blue, by dusk step
-DUSK_DIM = [0, 0, 0, 2, 2, 4, 4, 6, 6]                       # taken from the cloud's grey
 WIND = [-2, -1, 1, 2]
 
 # Variometer, channel 1: beeps while climbing, faster and higher as the climb
@@ -105,7 +101,6 @@ WIND = [-2, -1, 1, 2]
 # the sink gets worse. The beeps keep time with the frame counter.
 
 WAIT, PLAY, CRASH, TOP, OVER = range(5)        # CRASH is not used since rock pushes off
-NO_EAGLE = 0xFF
 
 
 def hash8(n, k):
@@ -163,15 +158,16 @@ def columns(band):
     return [c for c in (column(s, band), column(s + 1, band)) if c]
 
 
-def lift_at(band, x, hard=False):
-    """The air's lift at x in band, 256ths of a scanline a frame. hard: the
-    left difficulty switch at A, the columns above the gorge narrower."""
+def lift_at(band, x, hard=False, wide=False):
+    """The air's lift at x in band, 256ths of a scanline a frame. wide: the
+    easy game's columns above the gorge, a third wider. hard: the left
+    difficulty switch at A, the columns above the gorge narrower."""
     best = None
     for mid, prof, strength in columns(band):
         d = abs(x - mid)
         d = min(d, 160 - d)
-        if hard and band >= GORGE_TOP:
-            d = d + (d >> 2) + (d >> 4)
+        if band >= GORGE_TOP and wide != hard:     # both: about 1, so neither
+            d = d - (d >> 2) if wide else d + (d >> 2) + (d >> 4)
         i = d >> 2
         v = 0 if i >= 16 else (CORE[strength] * PROFILE[prof][i]) >> 3
         best = v if best is None else max(best, v)
@@ -202,14 +198,16 @@ def eagle_band(band):
             and hash8(band // 16, T["HASH_STAGE"]) >> 7)
 
 
-def sky_col(band, dusk):
-    """The sky's colour in band at dusk step dusk, 0 to 8."""
-    c = SKY[band >> 3]
-    if dusk and c >> 4 in (8, 9):
-        c -= DUSK_SUB[dusk]         # toward red, past the wing's, and darker
-    elif dusk and c < 0x80:
-        c -= DUSK_DIM[dusk]         # the cloud's grey darkens; the haze stays
-    return c
+def sky_col(band):
+    """The sky's colour in band: one a layer, all day."""
+    return SKY[band >> 3]
+
+
+def eagle_x(band, frame):
+    """Where band's eagle is in frame, drawn and for the hit: the far side of
+    its column, with the birds' swing."""
+    phase = ((frame >> 2) + band * 5) & 15
+    return (column(band // 16, band)[0] + SWING[phase] + 80) % 160
 
 
 def wrap_d(a, b):
@@ -233,8 +231,10 @@ def bird_x(band, frame):
     if not c:
         return None
     phase = ((frame >> 2) + band * 5) & 15
-    swing = [0, 3, 6, 8, 9, 8, 6, 3, 0, -3, -6, -8, -9, -8, -6, -3][phase]
-    return (c[0] + swing) % 160
+    return (c[0] + SWING[phase]) % 160
+
+
+SWING = [0, 3, 6, 8, 9, 8, 6, 3, 0, -3, -6, -8, -9, -8, -6, -3]
 
 
 class Game:
@@ -254,9 +254,7 @@ class Game:
         self.mode, self.pose, self.lift = HANDS, 0, 0
         self.collapse, self.bump = 0, 0
         self.best = START_BAND
-        self.floor = START_BAND                         # the lowest band the wing can sink to
         self.collapsed = self.fell = False
-        self.eagX, self.eagB = NO_EAGLE, 0
         self.mark = 0
         self.audc1 = self.audf1 = self.audv1 = 0
         self.audc0 = self.audv0 = 0
@@ -305,37 +303,28 @@ class Game:
             elif self.vx > target:
                 self.vx = max(target, self.vx - T["TURN_ACC"])
             sink = SINK[self.mode] + (T["SINK_TURN"] if turning else 0)
-            ll = lift_at(self.band, (self.x - T["TIP"]) % 160, hard)
-            lr = lift_at(self.band, (self.x + T["TIP"]) % 160, hard)
+            wide = self.variation < T["WIDE_GAMES"]
+            ll = lift_at(self.band, (self.x - T["TIP"]) % 160, hard, wide)
+            lr = lift_at(self.band, (self.x + T["TIP"]) % 160, hard, wide)
             lift = (ll + lr) >> 1
-            if layer(self.band) >= EAGLES and self.mode == BAR and (lift > 0) != (self.lift > 0) \
-                    and max(ll, lr) >= CORE[3] >> 1:
-                self.collapse_wing()                    # rough air: the edge of a strong core on the bar
-                lift = 0
             self.lift = lift
             diff = lr - ll
             self.pose = 2 if diff >= T["TILT"] else 1 if diff <= -T["TILT"] else 0
             vy = lift - sink
+            self.eagle()
         self.vy = vy
         self.move()
         if self.gState == PLAY:
-            self.eagle()
             self.vario(vy, True)
         else:
             self.vario(0, False)
 
     def eagle(self):
-        """The eagle in the wing's band flies at it, and may collapse it."""
-        if not eagle_band(self.band):
-            self.eagX = NO_EAGLE
-            return
-        if self.eagX == NO_EAGLE or self.eagB != self.band:
-            self.eagX = (self.x + 80) % 160             # a band's eagle starts from the far side
-            self.eagB = self.band
-        d = wrap_d(self.eagX, self.x)
-        step = min(abs(d), T["EAGLE_STEP"])
-        self.eagX = (self.eagX + (step if d > 0 else -step)) % 160
-        if abs(wrap_d(self.eagX, self.x)) <= T["EAGLE_HIT"] and not self.collapse and self.mode != EARS:
+        """The eagle in the wing's band, if it has one, collapses a wing that
+        comes within EAGLE_HIT of it. Before the move, in the band the lift
+        was found for."""
+        if eagle_band(self.band) and not self.collapse and self.mode != EARS \
+                and abs(wrap_d(eagle_x(self.band, self.frameCnt), self.x)) <= T["EAGLE_HIT"]:
             self.collapse_wing()
 
     def collapse_wing(self):
@@ -349,13 +338,11 @@ class Game:
             xs %= 160 << 8                              # above the gorge the screen wraps
         self.x, self.xf = xs >> 8, xs & 0xFF
         h = ((self.band * BAND_LINES + self.line) << 8 | self.hf) + self.vy
-        h = max(h, self.floor * BAND_LINES << 8)        # the gorge's floor, or a cloud's: the wing skims it
+        h = max(h, START_BAND * BAND_LINES << 8)        # the gorge's floor: the wing skims it
         self.band, rest = divmod(h >> 8, BAND_LINES)
         self.line, self.hf = rest, h & 0xFF
         if self.band > self.best:
             self.best = self.band
-            if self.variation < T["FLOOR_GAMES"] and self.band % 16 == 15 and self.band >= 3 * 16:
-                self.floor = self.band - 5              # a cap reached: the next column's base
         if self.best - self.band > 8:
             self.fell = True
         if self.band >= TOP_BAND:
@@ -374,7 +361,7 @@ class Game:
         self.xf = 0
         self.heading, self.vx = away, 0
         h = (self.band * BAND_LINES + self.line - T["ROCK_DROP"]) << 8
-        h = max(h, self.floor * BAND_LINES << 8)
+        h = max(h, START_BAND * BAND_LINES << 8)
         self.band, rest = divmod(h >> 8, BAND_LINES)
         self.line, self.hf = rest, 0
         self.bump = T["BUMP_FRAMES"]
@@ -386,7 +373,7 @@ class Game:
                 return
             self.dayS -= 1
             self.dayF = 60
-            d = self.dusk()
+            d = self.day_step()
             if d >= 6:                          # the last quarter: a tick each second,
                 self.audc0 = self.audv0 = d     # louder and harsher to the end
         self.dayF -= 1
@@ -418,9 +405,10 @@ class Game:
         """The daylight bar's columns, 0 to 32."""
         return min(32, self.dayS * DAYMUL[self.variation] >> 8)
 
-    def dusk(self):
-        """The sky's dusk step: 0 for the first eighth of the day, then one
-        more for every four columns of daylight lost, to 8."""
+    def day_step(self):
+        """The day's step: 0 for the first eighth of the day, then one more
+        for every four columns of daylight lost, to 8. The last quarter, 6
+        and more, ticks."""
         return (32 - self.day_cols()) >> 2
 
 

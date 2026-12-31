@@ -54,7 +54,7 @@ The handoff brief gives each later spec one pass before its game starts, to fold
 
 **What the author liked, kept for this one.**
 
-- Progress as a bar that fills, in place of a number counting. The strip shows the height as a bar filling toward the top of the cloud, and under it the daylight as a thinner bar emptying. The three digits of feet stay in the manual and on the ending screen.
+- Progress as a bar that fills, in place of a number counting. The strip shows the daylight as a bar emptying. A height bar above it was cut on 2026-12-31 to make room for the title card: the sky's colour and the cloud show the height (decision 85). The three digits of feet stay in the manual and on the ending screen.
 - Pressure you can see. The sky reddens as the day goes, as section 2 has it, from the first minute and not only in the last quarter.
 - A gentle start. The gorge teaches, and its lift is wide and strong enough that the first climb cannot be missed.
 
@@ -143,7 +143,7 @@ The gorge is the lesson. Its lift is wide, it does not move, and the rock shows 
 | Thing | Where | Effect |
 |---|---|---|
 | Rock | The gorge | The rock pushes the wing off: it turns away and drops 8 lines. Changed 2026-12-13 after the author found the gorge hard to learn |
-| Eagle | The eagles | An eagle column has one eagle, in its stage's band 12, where the column starts to weaken. While you are in that band it flies at you from the far side of the screen, a pixel a frame. A hit collapses the wing, unless you hold big ears. It starts again from the far side each time you come into its band, so climbing through is safe and lingering is not. Changed 2026-12-14 (decision 78) |
+| Eagle | The eagles | An eagle column has one eagle, in its stage's band 12, where the column starts to weaken. It circles the far side of its column, 80 pixels from the middle, where the lift is not. In its band, touching it collapses the wing, unless you hold big ears, so a wing that keeps to the core is safe and one that wanders out is not. Changed 2026-12-14 (decision 78), and again 2026-12-31 to make room for the title card: it no longer flies at you (decision 85) |
 | Rough air | The eagles and the cloud | Crossing the edge of a strong column on the speed bar collapses the wing. Come off the bar first, or hold big ears |
 
 A collapsed wing falls for about a second with no control and loses about four bands of height. It always reopens.

@@ -7,17 +7,12 @@ LST     := build/soundings.lst
 SWEEP   := build/sweep.bin
 SHARED  := ../../shared
 DASM_INC := $(shell dirname $$(dirname $$(readlink -f $$(which dasm))))/machines/atari2600
-SRC     := $(wildcard src/*.asm src/*.inc) $(wildcard $(SHARED)/*.inc) src/tables.inc src/pages.inc
+SRC     := $(wildcard src/*.asm src/*.inc) $(wildcard $(SHARED)/*.inc) src/tables.inc
 DASM    = dasm src/main.asm -Isrc -I$(SHARED) -I$(DASM_INC) -f3 -v0
 PY      := python3
 GATES   := $(PY) $(SHARED)/tools/gates.py --rom $(ROM) --sym $(SYM) --lst $(LST) --rules tools/timing.py
 
 all: $(ROM) gates proof gate8 ear
-
-# The pages the wait shows, and the ending: their words, their letters and
-# the manual's QR code. The code is made by segno.
-src/pages.inc: tools/make_pages.py
-	$(PY) tools/make_pages.py $@
 
 # The ROM's tables: src/tables.inc and src/subrow.inc.
 src/tables.inc: tools/make_tables.py

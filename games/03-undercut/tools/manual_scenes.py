@@ -125,7 +125,7 @@ def main():
     through = scene("g-through", "Through into the Hollow: the end of a game, with the mark in the strip", f, s,
                     "the careful digger", top=0)
     ending = scene("g-end", "The ending, which takes turns with the last picture after a game that broke"
-                   " through: the way into Piton", f, s, "the careful digger", top=0x80)
+                   " through: the card, with the piton and the words that hand on to Piton (decision 87)", f, s, "the careful digger", top=0x80)
     s, f = play(found, dict(WANT, **TIRED), greed=0)       # what the first game never showed
     if s.broke or s.gState != m.OVER:
         sys.exit("the digger who takes no gems did not wear out")
@@ -137,10 +137,6 @@ def main():
         print(scene(name, what, *found[name]))
     print(through)
     print(worn)
-    print("# The pages the wait shows in turn, after the title and the shaft: how to")
-    print("# play, then the manual's QR code. frameCnt's top bit and pgCnt pick the turn")
-    print("[g-how]\nBREAK FR 20\nRUN\nPOKE {pgCnt} $01\nPOKE {frameCnt} $00\nSTEP FRAME\nSTEP FRAME\n")
-    print("[g-code]\nBREAK FR 20\nRUN\nPOKE {pgCnt} $02\nPOKE {frameCnt} $00\nSTEP FRAME\nSTEP FRAME\n")
     print(ending, end="")
 
 if __name__ == "__main__":

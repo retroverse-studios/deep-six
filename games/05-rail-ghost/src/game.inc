@@ -35,13 +35,13 @@ Start
         jsr RoofStep
         dey
         bne .teeth
-        lda #WAIT
+        tya                     ; WAIT is 0, and so is Y
                                 ; and into NewRun
 ; NewRun: A = the state to start in. The line from its seed, the cart at
 ; its start, and the segments the screen shows made.
         SUBROUTINE
 NewRun
-        pha
+        sta gState              ; not one of the run's bytes
         ldx #RunEnd-RunFrom-1   ; the run's bytes to 0
         lda #0
         sta pose                ; standing
@@ -50,8 +50,10 @@ NewRun
         sta RunFrom,x
         dex
         bpl .clear
-        pla
-        sta gState
+        sta pfA+3               ; the bar empty
+        sta pfB+3
+        sta pfC+3
+        sta pfD+3
         ldx variation
         lda SeedLo,x
         sta randLo
@@ -61,11 +63,6 @@ NewRun
         sta wicks
         lda #HEARTS
         sta hearts
-        lda #0                  ; the bar empty
-        sta pfA+3
-        sta pfB+3
-        sta pfC+3
-        sta pfD+3
         lda #255
         sta fuel                ; lamp starts full
         sta since
@@ -103,21 +100,19 @@ Generate
         adc #0
         cpy s2
         sbc s3
-        bcs .make
-        rts
-.make
+        bcc .none
         jsr NextSeg             ; Y = the kind, s4 = bats' company
         beq .none
         ldx KindSlot,y          ; its slot: the pit's, or the air's
+        bne .pit
+        lda s4
+        sta slotN
+.pit
         sty slotK,x
         lda s2
         sta slotLo,x
         lda s3
         sta slotHi,x
-        txa
-        bne .none
-        lda s4
-        sta slotN
 .none
         rts
 
@@ -150,7 +145,7 @@ NextSeg
         cmp BatKeep,x
         bcc .cap
 .toPlain
-        jmp .plain
+        bcs .plain
 .notBat
         cpy #K_GEM              ; fuel, kept when (hi >> 4) & 7 is under the
         bne .cap                ; game's eighths
@@ -158,20 +153,21 @@ NextSeg
         and #$70
         ldx variation
         cmp FuelKeep,x
-        bcs .toPlain
+        bcs .plain
 .cap
-        lda genHi               ; the cap by distance, and the plain end
+        lda genLo               ; the cap by distance, and the plain end
+        ldx genHi
         beq .opening
-        cmp #>(LINE-LAST_PLAIN)
-        bcc .spacing
-        lda genLo
+        IF >(LINE-LAST_PLAIN) != 1
+            ECHO "NextSeg's cap takes LINE - LAST_PLAIN to be 256 to 511"
+            ERR
+        ENDIF
         cmp #<(LINE-LAST_PLAIN)
-        bcs .toPlain
+        bcs .plain
         bcc .spacing
 .opening
-        lda genLo
         cmp FromSeg,y
-        bcc .toPlain
+        bcc .plain
 .spacing
         tya
         beq .count
@@ -205,9 +201,7 @@ NextSeg
         lda since,x
         cmp s4
         bcc .plain
-        txa
-        eor #1
-        tax
+        ldx KindSlot,y
         lda #0                  ; an object: its count from 0
         sta since,x
         sta s4                  ; and bats' company: bits 3 and 4, or alone when
@@ -227,18 +221,18 @@ NextSeg
         lda #0
 .kept
         sta s4
-        jmp .count
+        .byte $2C               ; bit $00A0, a byte of RAM: skips the ldy, to .count
 .plain
         ldy #0
 .count
-        inc since
-        bne .sat
-        dec since
+        ldx #1                  ; since, both, up to 255
 .sat
-        inc since+1
+        inc since,x
         bne .sat1
-        dec since+1
+        dec since,x
 .sat1
+        dex
+        bpl .sat
         inc genLo
         bne .rts
         inc genHi
@@ -258,31 +252,26 @@ Logic
         and #$10                ; bit 4 up, to bit 6
         asl
         asl
-        sta s0
-        lda INPT4
-        eor #$80
-        and #$80
-        ora s0                  ; bit 7 fire, bit 6 up
+        bit INPT4
+        bmi .noFire
+        ora #$80                ; bit 7 fire, bit 6 up
+.noFire
         tax
         eor inPrev
         stx inPrev
         and inPrev
         sta edges               ; pressed this frame
         lsr s5
-        bcc .noReset
-        lda #PLAY
-        jmp NewRun
-.noReset
+        bcs .run                ; RESET: a run
         lsr s5
         bcc .noSelect
-        lda variation
-        clc
-        adc #1
-        cmp #GAMES
+        ldx variation
+        inx
+        cpx #GAMES
         bcc .game
-        lda #0
+        ldx #0
 .game
-        sta variation
+        stx variation
         lda #WAIT
         jsr NewRun
         lda #$80                ; the waiting screen first, with the game's number,
@@ -296,6 +285,7 @@ Logic
         beq .crash
         bit edges               ; waiting, or over: fire starts a run
         bpl .done
+.run
         lda #PLAY
         jmp NewRun
 .crash
@@ -311,21 +301,14 @@ Logic
         lda #0                  ; clear, the generator's counts from 0, so nothing
         ldx #3                  ; comes for SPACING segments
 .clear
-        sta since,x             ; since and slotK, two bytes each
+        sta since,x             ; since and slotK, two bytes each,
+        sta airLo,x             ; and airLo, airHi, wait and upMem
         dex
         bpl .clear
-        ldx #4
-.land
-        sta airLo,x             ; airLo, airHi, wait, upMem and grace
-        dex
-        bpl .land
+        sta grace               ; and grace
         jsr Caught              ; lost to the ghost: the cart to its rest place and
         bcs .track              ; the ghost GHOST_BACK behind
-        lda #NUDGE_REST
-        sta nudP
-        lda #0
-        sta nudF
-        sta nvel
+        jsr Rest
         lda #GHOST_BACK
         bne .ghost
 .track
@@ -377,10 +360,13 @@ Prepare
         sta s4                  ; s4 = day (0..4). litLo stays 0: the rail shows back to the left
         sta s3                  ; s3 = reach/back daylight boost
         lda posH
+        ldx posL
         cmp #$31
         bcc .noDay
-        bne .fullDay            ; >= 400
-        lda posL
+        beq .inDay
+        ldx #$FF                ; >= 400: as the last of 399, day 4 and full width
+.inDay
+        txa
         lsr
         lsr
         lsr
@@ -396,15 +382,9 @@ Prepare
         asl
         asl
         sta s3                  ; boost = (s - 391) * 4
-        lda posL
-        bmi .fullLit            ; s >= 396: full width
-        bpl .dayDone
-.fullDay
-        lda #4
-        sta s4
-        bne .fullLit
+        cmp #20
+        bcs .fullLit            ; s >= 396: full width
 .noDay
-.dayDone
         lda s4                  ; the rock is dark grey under ground, and lighter in daylight
         beq .rock
         lda #COL_ROCK
@@ -413,12 +393,7 @@ Prepare
         sta rockCol
         lda gState
         cmp #CRASH
-        bne .calcLit
-.fullLit
-        lda #31
-        sta litHi
-        bne .litDone
-.calcLit
+        beq .fullLit
         lda cartX               ; cb = (cartX - 16) >> 2 (4..12)
         sec
         sbc #16
@@ -439,11 +414,10 @@ Prepare
         adc s3
         cmp #32
         bcc .hiOk
+.fullLit
         lda #31
 .hiOk
-        sta litHi
-.litDone
-        lda litHi               ; s5 = lightHi16 = 31 + (litHi + 1) * 4 (67..159)
+        sta litHi               ; s5 = lightHi16 = 31 + (litHi + 1) * 4 (67..159)
         clc
         adc #1
         asl
@@ -455,12 +429,14 @@ Prepare
         sta objX
         sta laneK
         sta pitX
-        lda #<ObjBlank
+        IF (ObjBlank & $FF) != 0
+            ECHO "Prepare takes ObjBlank's low byte to be 0"
+            ERR
+        ENDIF
         sta objPtr
         sta pitPtr
         ldy slotK
-        bne .air
-        jmp .objDone
+        beq .objDone
 .air
         lda ObjOff,y            ; x + 16 = slot + OFF + 48 - px
         ldx #AIR
@@ -498,9 +474,12 @@ Prepare
         ora KindNus,y
         ora s1
         sta laneK
-        lda KindPic,y
-        jsr IsBat
-        bcs .pic
+        IF (ObjLow & $FF) == 0 || (ObjGem & $FF) == 0
+            ECHO "Prepare takes only the bats' pictures' pointers to be 0"
+            ERR
+        ENDIF
+        lda KindPic,y           ; 0 for a bat alone
+        bne .pic
         lda slotLo              ; a bat: a row higher every other 16 pixels it flies,
         lsr                     ; and BAT_HIGH higher for a high bat
         lsr
@@ -511,15 +490,13 @@ Prepare
         bne .lowBat
         adc #BAT_HIGH-1         ; C set
 .lowBat
-        sta s0
+        sta s0                  ; C clear, from the cpy or the adc
         lda frameCnt            ; its flap: eight frames each
         and #8
         beq .flapA
-        lda #<BatB
-        bne .flap
+        lda #<(BatB-BatA)
 .flapA
-        lda #<BatA
-.flap
+        adc #<BatA
         sec
         sbc s0
 .pic
@@ -566,28 +543,23 @@ Prepare
         lda gState
         cmp #PLAY
         bne .noGhost
-        ldx #1
-        lda ghostD
+        lda #1
+        bit ghostD
         bpl .m
-        ldx #3
+        lda #3
 .m
-        stx s2
-        lda frameCnt
-        and s2
+        and frameCnt
         cmp #1
         bne .noGhost
         sta ghostOn
 .noGhost
-        ldy #1                  ; the track's light from fuel, and daylight
-        lda fuel
-        beq .baseOk
-        ldy #3
-        cmp #32
-        bcc .baseOk
-        ldy #4
+        sec                     ; the track's light from fuel, and daylight:
+        lda #0                  ; base = 4 (fuel>=32), 3 (1..31), 1 (0)
+        ldx fuel
+        beq .baseOk             ; 0 and C: 1
+        lda #3
+        cpx #32                 ; and C: 4
 .baseOk
-        tya                     ; base = 4 (fuel>=32), 3 (1..31), 1 (0)
-        clc
         adc s4                  ; + day
         cmp #5
         bcc .mCap
@@ -636,19 +608,6 @@ Prepare
         sta AUDV0
         rts
 
-; Crash: a heart is lost, or all of them to the ghost, and the track
-; flashes.
-        SUBROUTINE
-Crash
-        dec hearts
-        lda #CRASH
-        sta gState
-        lda #CRASH_FRAMES
-        sta timer
-        lda #0
-        sta warn
-        rts
-
 ; Caught: C clear if the ghost touches the cart: where it shows and the
 ; cart's place in its window come to the rest place or less.
         SUBROUTINE
@@ -660,7 +619,7 @@ Caught
         rts
 
 ; Rel: s0 = slot X's place plus A, less the scroll. Z clear if it is not
-; within 256 of it. Keeps Y.
+; within 256 of it. Keeps Y, not X.
         SUBROUTINE
 Rel
         clc
@@ -668,34 +627,42 @@ Rel
         sta s0
         lda slotHi,x
         adc #0
-        sta s1
+        tax
         sec
         lda s0
         sbc posL
         sta s0
-        lda s1
+        txa
         sbc posH
         rts
 
 ; Side: Y = 0 with the cart at its rest place, 1 in front of it, 2 behind.
         SUBROUTINE
 Side
+        ldy #0
         lda nudP
         cmp #NUDGE_REST
-        bcc .behind
-        bne .front
+        bne .off                ; C set in front, clear behind
         lda nudF
-        bne .front
-        ldy #0
-        rts
-.front
-        ldy #1
-        rts
-.behind
-        ldy #2
+        beq .rts                ; at rest. Not: C is set, from the cmp
+.off
+        iny
+        bcs .rts
+        iny
+.rts
         rts
 DriftOf
         .byte 0, <-NUDGE_DRIFT, NUDGE_DRIFT
+
+; Rest: the cart at its rest place, still. Put: at A, still. -> A = 0.
+Rest
+        lda #NUDGE_REST
+Put
+        sta nudP
+        lda #0
+        sta nudF
+        sta nvel
+        rts
 
 ; Ride: a frame of the run. The model's Game.ride().
         SUBROUTINE
@@ -757,9 +724,7 @@ Ride
         sta ghostF              ; held at 0
 .ghostDone
         jsr Caught              ; it touches the cart: its gap closed, or the cart
-        bcs .free               ; nudged back to it
-        jmp Crash               ; it has reached the cart
-.free
+        bcc Crash               ; nudged back to it: it has reached the cart
         clc                     ; the cart's back on the track: the scroll and the nudge
         lda posL
         adc nudP
@@ -780,11 +745,22 @@ Ride
         cmp #K_BATH+1
         bcs .noAir
 .crash
-        jmp Crash
+; Crash: a heart is lost, or all of them to the ghost, and the track
+; flashes. In Ride, its only caller, which it ends.
+Crash
+        dec hearts
+        lda #CRASH_FRAMES
+        sta timer
+        lda #CRASH
+; ToState: A = the state, and the warning off.
+ToState
+        sta gState
+        lda #0
+        sta warn
+        rts
 .fuel
-        clc
-        lda fuel
-        adc #FUEL_ADD
+        lda fuel                ; C set, from the cmp
+        adc #FUEL_ADD-1
         bcc .fuelCap
         lda #255
 .fuelCap
@@ -813,12 +789,9 @@ Ride
         jmp .move
 .onRail
         lda upMem
-        beq .toWaiting
+        beq .waiting
         lda wait
-        beq .decide
-.toWaiting
-        jmp .waiting
-.decide
+        bne .waiting
         lda #0
         sta upMem
         inc decided
@@ -841,22 +814,20 @@ Ride
         bcc .jumpNow            ; behind
         ora s3
         beq .jumpNow            ; at it
-        lda #0                  ; JUMP_EARLY * v, in s5:s4
-        sta s4
+        lda #0                  ; JUMP_EARLY * v, in s5:A
         sta s5
         ldy #JUMP_EARLY
 .times
         clc
-        lda s4
         adc spdF
-        sta s4
+        tax
         lda s5
         adc spdI
         sta s5
+        txa
         dey
         bne .times
-        lda s4                  ; ahead <= it?
-        cmp s3
+        cmp s3                  ; ahead <= it?
         lda s5
         sbc s2
         bcc .jumpNow            ; JUMP_EARLY * v < ahead
@@ -871,13 +842,10 @@ Ride
         clc
         lda backL
         adc #JUMP_PX+WHEEL_BACK
-        sta s4
+        tax
         lda backH
         adc #0
-        sta s5
-        lda s4
-        cmp s2
-        lda s5
+        cpx s2
         sbc s3
         bcs .jumpNow
         lda #1
@@ -897,13 +865,10 @@ Ride
         adc spdF
         lda backL
         adc spdI
-        sta s2
+        tax
         lda backH
         adc #0
-        sta s3
-        lda s2
-        cmp s0
-        lda s3
+        cpx s0
         sbc s1
         bcc .move
         lda #0
@@ -911,13 +876,13 @@ Ride
         beq .jumpNow            ; and from there to .move, with nothing waiting
 
 .move
-        lda posL                ; the move
-        sta s0
+        ldx posL                ; the move
+        stx s0
         clc
         lda posF
         adc spdF
         sta posF
-        lda posL
+        txa
         adc spdI
         sta posL
         bcc .sameH
@@ -949,7 +914,7 @@ Ride
         asl
         bmi .held               ; left: back
         ldx DriftOf,y           ; let go: it drifts to rest
-        jmp .target
+        .byte $2C               ; bit $00A0, a byte of RAM: skips the ldy, to .target
 .held
         ldy #0
 .target
@@ -966,11 +931,10 @@ Ride
         bcs .step
         lda #<-NUDGE_ACC
 .step
+        ldx #0                  ; the place: plus the speed * 4, in 256ths
         clc
         adc nvel
         sta nvel
-        ldx #0                  ; the place: plus the speed * 4, in 256ths
-        lda nvel
         bpl .ahead
         dex
 .ahead
@@ -997,10 +961,7 @@ Ride
 .toBack
         lda #0
 .put
-        sta nudP
-        lda #0
-        sta nudF
-        sta nvel
+        jsr Put
 .inside
         tya                     ; let go, and not at rest before: it stops at its
         beq .nudged             ; rest place when it reaches it
@@ -1008,9 +969,7 @@ Ride
         jsr Side
         cpy s2
         beq .nudged
-        lda #NUDGE_REST
-        ldy #0
-        beq .put
+        jsr Rest                ; and into .nudged
 .nudged
         lda s0                  ; a new segment under the scroll
         eor posL
@@ -1038,12 +997,11 @@ Ride
         lda spdF
         adc #<SPEED_STEP
         sta spdF
+        tay
         lda spdI
         adc #>SPEED_STEP
         sta spdI
-        lda spdF
-        cmp #<SPEED_TOP
-        lda spdI
+        cpy #<SPEED_TOP
         sbc #>SPEED_TOP
         bcc .notStep
         lda #<SPEED_TOP
@@ -1055,9 +1013,7 @@ Ride
         cmp #>(LINE*32)
         bcc .sameSeg
         lda #OVER
-        sta gState
-        lda #0
-        sta warn
+        jsr ToState
 .sameSeg
         lda warn                ; tick active warning sound
         and #$0F
@@ -1071,10 +1027,8 @@ Ride
         lda #0                  ; the pit's warning, a segment ahead of the cart
         sta s4
         ldx #PIT
-        jsr Warn
-        lda #0                  ; bats fly at the cart: s4 = how far this frame
-        sta s4
-        ldy slotK
+        jsr Warn                ; which keeps s4: 0
+        ldy slotK               ; bats fly at the cart: s4 = how far this frame
         jsr IsBat
         bcs .flown
         ldx variation
@@ -1162,13 +1116,10 @@ Warn
         clc                     ; trig <= d_new = px + nudP
         lda posL
         adc nudP
-        sta s2
+        tay
         lda posH
         adc #0
-        sta s3
-        lda s2
-        cmp s0
-        lda s3
+        cpy s0
         sbc s1
         bcc .gone
         ldy slotK,x
@@ -1187,11 +1138,8 @@ Warn
         SUBROUTINE
 Edge
         ldy slotK+PIT
-        bne .hole
         clc
-        rts
-.hole
-        clc
+        beq .rts
         lda slotLo+PIT
         adc EdgeOff,y
         sta s0
@@ -1199,4 +1147,5 @@ Edge
         adc #$FF                ; the offset is less than 0
         sta s1
         sec
+.rts
         rts

@@ -30,9 +30,11 @@ OVERSCAN_TIM    = 34            ; the strip ends overscan's first line at about 
 T48_NO_PREP     = 1             ; the strip's pointers are set under the band, not by T48Prep
         include "frame.inc"
         include "tune.inc"      ; the numbers the author tunes
+        include "small.inc"     ; small tables, as macros to put in the gaps
 
 COL_TEXT        = $0E           ; white
 COL_FIG         = $1C           ; yellow: the figure's colour in every cart
+COL_LANTERN     = $2C           ; the title card's lantern, lit, as Piton's
 COL_ROCK        = $06           ; the rock, in the Hollow's grey: seen in daylight
 COL_RAIL        = $8E
 COL_SLEEPER     = $F4
@@ -198,9 +200,19 @@ RowCol                          ; its colour, or 0 for the rock's. The game's is
 RowEnd
         SAME_PAGE Font, RowEnd-1
         IFNCONST SWEEP
-        include "small.inc"     ; the game's font leaves room here
+; The ending's words, TO THE SKY, where Cloudbase begins: in the series'
+; narrow letters (shared/tools/end_words.py), in the font's page, where
+; Text48's pointers' high bytes stay.
+EndText
+        .byte $01,$01,$01,$01,$03
+        .byte $38,$28,$28,$28,$B8
+        .byte $12,$12,$13,$12,$3A
+        .byte $B8,$A0,$B0,$A0,$B8
+        .byte $32,$0A,$13,$22,$1A
+        .byte $90,$90,$10,$A8,$A8
 HeartPF                         ; PF1 for 0 to 3 hearts: a column each, a column apart
         .byte $00, $80, $A0, $A8
+        SMALL_A                 ; to the end of the font's page
         ENDIF
 
         ALIGN 256
@@ -215,7 +227,9 @@ KindEnd
 
 ; The rest of the kernel's second page: tables and routines that can sit anywhere.
         IFCONST SWEEP
-        include "small.inc"
+        SMALL_A
+        SMALL_B
+        SMALL_C
         ENDIF
 
         include "switches.inc"
@@ -328,8 +342,20 @@ Pack
         rts
 
 
+        IFNCONST SWEEP
+        SMALL_B                 ; to the end of the kernel's second page
+        ENDIF
         ALIGN 256
         include "objects.inc"   ; the objects' pictures, the bats' and the beam's, in one page
+        IFNCONST SWEEP
+; The title card's lantern, Piton's relic, handed on: ten rows, the bottom
+; first, as Piton draws it. In the objects' page, where p1ptr points.
+TitleLantern
+        .byte $3C,$7E,$5A,$5A,$5A,$7E,$24,$18,0,0
+        SMALL_C                 ; the ending's words took its room in the font's
+TitleLanternEnd                 ; page: here, in one page with the objects
+        SAME_PAGE ObjPics, TitleLanternEnd-1
+        ENDIF
 
 
 ; ---------------------------------------------------------------------
@@ -352,11 +378,25 @@ MainLoop
         FRAME_START
         IFNCONST SWEEP
         jsr Prepare
-        lda frameCnt            ; waiting, in the first 128 of every 256 frames:
-        and #$80                ; the title card, with the name in Text48's
-        ora gState              ; pointers
-        bne .game
+        lda frameCnt            ; in the first 128 of every 256 frames: the title
+        bmi .game               ; card while waiting, with the lantern Piton
+        ldx #COL_LANTERN        ; hands on. Or, over with a heart left, at the
+        ldy #<TitleLantern      ; mine's mouth: the ending, with the canopy and
+        lda gState              ; TO THE SKY. The words in Text48's pointers,
+        beq .title              ; the relic in p1ptr, its colour in T48Line,
+        cmp #OVER               ; which Text48 sets for itself after the card
+        bne .game               ; has read it
+        lda hearts
+        beq .game
+        ldx #COL_CANOPY
+        ldy #<(ObjCanopy+11)
+        lda #<(EndText+25)
+        bne .card               ; never 0: the words are not at the page's start
+.title
         lda #<(Logo+25)
+.card
+        sty p1ptr               ; the kernel's: KernelSetup makes it again
+        stx T48Line
         ldx #10
 .name
         sta T48Ptr,x
@@ -556,8 +596,8 @@ KernelSetup
         IFNCONST SWEEP
 TITLE_COUNT     = frameCnt      ; the card's rainbow rolls with the frames
 TITLE_HERO      = CartRide      ; the rider in his cart, from the wheels
-TITLE_RELIC     = ObjCanopy+11  ; and the canopy, the relic this game ends on
-TITLE_RELIC_COL = COL_CANOPY
+TITLE_RELIC_PTR = p1ptr         ; the lantern, or the canopy: MainLoop points it,
+TITLE_RELIC_COLV = T48Line      ; and sets its colour
 TITLE_NO_REFP   = 1             ; nothing in this game reflects a player
         include "title.inc"     ; the series' title card
         ENDIF

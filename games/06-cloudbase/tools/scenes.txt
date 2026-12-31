@@ -2,17 +2,37 @@
 # so each scene sets the waiting screen's band, line and wing by POKE, with
 # its best band so that it has not fallen, and anything else it shows, then
 # waits 12 frames: when the band jumps the slots are made again, one a
-# frame. Waiting, nothing moves but the birds and eagles.
+# frame. Waiting, nothing moves but the birds and eagles. Each sets the frame
+# count's top bit, so the waiting screen shows and not the title card: the
+# birds' swing and flap do not read that bit.
 
-# One second after power-on: waiting at the mine mouth in band 3
-[m5-wait]
+# One second after power-on: the title card, which takes turns with the
+# waiting screen, the first 128 frames of every 256
+[m5-title]
 BREAK FR 60
+RUN
+
+# Out on top: the card with the words that hand on to Soundings, which
+# takes turns with the top of the cloud, the second 128 of every 256 frames
+[m5-end]
+BREAK FR 20
+RUN
+POKE {gState} $03
+POKE {mark} $04
+POKE {frameCnt} $84
+STEP FRAME
+STEP FRAME
+
+# Two and a half seconds after power-on: waiting at the mine mouth in band 3
+[m5-wait]
+BREAK FR 150
 RUN
 
 # The gorge, band 30: both walls, their spurs the same on each side
 [m5-gorge]
 BREAK FR 20
 RUN
+POKE {frameCnt} $94
 POKE {band} $1E
 POKE {best} $1E
 POKE {line} $00
@@ -34,6 +54,7 @@ STEP FRAME
 [m5-rock]
 BREAK FR 20
 RUN
+POKE {frameCnt} $94
 POKE {band} $1E
 POKE {best} $1E
 POKE {line} $00
@@ -56,6 +77,7 @@ STEP FRAME
 [m5-gorge-top]
 BREAK FR 20
 RUN
+POKE {frameCnt} $94
 POKE {band} $2D
 POKE {best} $2D
 POKE {line} $0A
@@ -77,6 +99,7 @@ STEP FRAME
 [m5-valley]
 BREAK FR 20
 RUN
+POKE {frameCnt} $94
 POKE {band} $3C
 POKE {best} $3C
 POKE {line} $00
@@ -98,6 +121,7 @@ STEP FRAME
 [m5-valley-repos]
 BREAK FR 20
 RUN
+POKE {frameCnt} $94
 POKE {band} $3C
 POKE {best} $3C
 POKE {line} $12
@@ -119,6 +143,7 @@ STEP FRAME
 [m5-valley-thing]
 BREAK FR 20
 RUN
+POKE {frameCnt} $94
 POKE {band} $3C
 POKE {best} $3C
 POKE {line} $02
@@ -140,6 +165,7 @@ STEP FRAME
 [m5-blue]
 BREAK FR 20
 RUN
+POKE {frameCnt} $94
 POKE {band} $60
 POKE {best} $60
 POKE {line} $00
@@ -157,65 +183,16 @@ STEP FRAME
 STEP FRAME
 STEP FRAME
 
-# The blue at dusk, 12 of the day's 32 columns left: step 5, the blues turned red
-[m5-dusk]
+# The blue late in the day, 2 columns left: the daylight bar nearly gone
+[m5-late]
 BREAK FR 20
 RUN
-POKE {band} $60
-POKE {best} $60
-POKE {line} $00
-POKE {pilotX} $50
-POKE {dayP+1} $0C
-POKE {lastBand} $60
-POKE {todo} $09
-STEP FRAME
-STEP FRAME
-STEP FRAME
-STEP FRAME
-STEP FRAME
-STEP FRAME
-STEP FRAME
-STEP FRAME
-STEP FRAME
-STEP FRAME
-STEP FRAME
-STEP FRAME
-
-# The blue late at dusk, 2 columns left: step 7, orange and a step darker
-[m5-dusk-late]
-BREAK FR 20
-RUN
+POKE {frameCnt} $94
 POKE {band} $60
 POKE {best} $60
 POKE {line} $00
 POKE {pilotX} $50
 POKE {dayP+1} $02
-POKE {lastBand} $60
-POKE {todo} $09
-STEP FRAME
-STEP FRAME
-STEP FRAME
-STEP FRAME
-STEP FRAME
-STEP FRAME
-STEP FRAME
-STEP FRAME
-STEP FRAME
-STEP FRAME
-STEP FRAME
-STEP FRAME
-
-# The cloud late at dusk, 2 columns left: its grey three steps darker
-[m5-cloud-dusk]
-BREAK FR 20
-RUN
-POKE {band} $98
-POKE {best} $98
-POKE {line} $00
-POKE {pilotX} $50
-POKE {dayP+1} $02
-POKE {lastBand} $98
-POKE {todo} $09
 STEP FRAME
 STEP FRAME
 STEP FRAME
@@ -233,6 +210,7 @@ STEP FRAME
 [m5-eagles]
 BREAK FR 20
 RUN
+POKE {frameCnt} $94
 POKE {band} $78
 POKE {best} $78
 POKE {line} $00
@@ -250,16 +228,16 @@ STEP FRAME
 STEP FRAME
 STEP FRAME
 
-# Band 124, an eagle's band: its eagle flying at the wing, 30 pixels to its right
+# Band 124, an eagle's band: its eagle circling the far side of its column,
+# away from the lift, and the wing in the core
 [m5-eagle]
 BREAK FR 20
 RUN
+POKE {frameCnt} $94
 POKE {band} $7C
 POKE {best} $7C
 POKE {line} $06
 POKE {pilotX} $46
-POKE {eagX} $64
-POKE {eagB} $7C
 STEP FRAME
 STEP FRAME
 STEP FRAME
@@ -277,6 +255,7 @@ STEP FRAME
 [m5-cloud-edge]
 BREAK FR 20
 RUN
+POKE {frameCnt} $94
 POKE {band} $8D
 POKE {best} $8D
 POKE {line} $08
@@ -298,6 +277,7 @@ STEP FRAME
 [m5-edge]
 BREAK FR 20
 RUN
+POKE {frameCnt} $94
 POKE {band} $46
 POKE {best} $46
 POKE {line} $00

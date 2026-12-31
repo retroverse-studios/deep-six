@@ -46,12 +46,10 @@ COLLAPSE_FRAMES = 45
 ROCK_DROP       = 8
 BUMP_FRAMES     = 16
 
-; An eagle column has one eagle, in band EAGLE_ROW of its stage. While the
-; wing is in that band the eagle flies at it, EAGLE_STEP pixels a frame,
-; from the far side of the screen; within EAGLE_HIT pixels it collapses
-; the wing, unless big ears are held.
+; An eagle column has one eagle, in band EAGLE_ROW of its stage. It circles
+; the far side of its column, where the lift is not; a wing in its band
+; within EAGLE_HIT pixels of it collapses, unless big ears are held.
 EAGLE_ROW       = 12            ; the first of the column's weak bands
-EAGLE_STEP      = 1
 EAGLE_HIT       = 6
 
 ; The variometer is silent while the wing climbs or sinks by less than
@@ -59,10 +57,10 @@ EAGLE_HIT       = 6
 VARIO_QUIET     = 32            ; 1/8 of a line a frame
 BEEP_FRAMES     = 2
 
-; Cloud floors: in games 1 to FLOOR_GAMES, a cloud cap once reached is a
-; floor. The wing cannot sink below the base of the next column, 6 bands
-; under the cap, and skims there until it finds lift. 1: game 1 only.
-FLOOR_GAMES     = 1
+; Wider columns: in games 1 to WIDE_GAMES, above the gorge, a column's
+; distance from its middle counts 3/4, so every column is a third wider.
+; 1: game 1 only. With the left difficulty at A as well, the two cancel.
+WIDE_GAMES      = 1
 
 ; Daylight, in seconds, for games 1 to 3 (decision 73). The mark's pip for
 ; daylight needs MARK_DAY of the strip's 32 columns left: a quarter.

@@ -24,17 +24,15 @@ WrapN
 WrapRts
         rts
 
-; ClampL: A into L_MIN to L_MAX.
-        SUBROUTINE
-ClampL
-        cmp #L_MIN
-        bcs .a
-        lda #L_MIN
-.a
-        cmp #L_MAX+1
-        bcc .b
-        lda #L_MAX
-.b
+; Shr16: the 16 bits at X shifted right Y times, Y at least 1. Returns
+; them in A, the low byte, and Y, the high, with Z set if that is 0.
+Shr16
+        lsr 1,x
+        ror 0,x
+        dey
+        bne Shr16
+        lda 0,x
+        ldy 1,x
         rts
 
 ; Bits: bit n's mask. For PFLook and RelicHere.

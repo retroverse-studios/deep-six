@@ -186,26 +186,8 @@ POKE {bandX+5} $2C
 STEP FRAME
 STEP FRAME
 
-# The pages the wait shows in turn, after the title and the trench: how to
-# play, then the manual's QR code. frameCnt's top bit and pgCnt pick the turn
-[g-how]
-BREAK FR 140
-RUN
-POKE {pgCnt} $01
-POKE {frameCnt} $00
-STEP FRAME
-STEP FRAME
-
-[g-code]
-BREAK FR 140
-RUN
-POKE {pgCnt} $02
-POKE {frameCnt} $00
-STEP FRAME
-STEP FRAME
-
-# The ending, every other turn after a dive that reached the floor: the
-# hatch opens on the shaft where Downclimb begins
+# The ending, every other turn after a dive that reached the floor: the card,
+# with the hatch and the words that hand on to Downclimb (decision 87)
 [g-end]
 BREAK FR 140
 RUN

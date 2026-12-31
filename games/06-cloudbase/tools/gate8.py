@@ -8,8 +8,8 @@ Plays the same input on the ROM, in shared/tools/vcs.py, and on
 tools/air_model.py, and after every frame compares the game's state: the
 state, the game, the frame count, the band, line and 256ths, the wing's
 place and 256ths, heading, sideways speed, lift, pose, collapse, the
-rock's flash, the best band, the floor, whether it fell or collapsed, the
-daylight left, the eagle in the wing's band, and the mark; and once the
+rock's flash, the best band, whether it fell or collapsed, the
+daylight left, and the mark; and once the
 slots are made, every slot's sky colour, playfield pattern, thing and
 bird's column against the model's sky. Any difference fails the gate, and
 the report shows the frame, the input and both values.
@@ -22,12 +22,13 @@ Kinds of player, each run for every game:
            or SELECT
   pilot    the proof's reference pilot, from the mine mouth to the top
   rough    set down in the eagles' layer, in both, at a column's middle, and
-           flown on the bar back and forth through the core, so that the
-           wing collapses; set down again whenever it sinks out
+           flown on the bar back and forth through the core, where rough
+           air once collapsed the wing (decision 86); set down again
+           whenever it sinks out
   hugger   in the gorge, flying at the walls, so that the rock pushes off
-  dusk     the pilot with five seconds of daylight, so that the day ends,
+  sunset   the pilot with five seconds of daylight, so that the day ends,
            then RESET
-  sinker   the pilot to a cloud cap, then big ears down to the floor
+  sinker   the pilot to the blue, then big ears down for ten seconds
   eagles   set down in an eagle's band and held in it, its height put back
            each frame, on the brake, now and then holding big ears, so that
            eagles hit the wing and miss it
@@ -84,9 +85,9 @@ def rom_state(run, sym):
         "heading": 1 if at("heading") == 1 else -1 if at("heading") == 0xFF else at("heading"),
         "vx": (at("vxLo") | at("vxHi") << 8) - 0x200,
         "lift": s16(at("liftLo"), at("liftHi")), "pose": at("pose"),
-        "collapse": at("collapse"), "bump": at("bump"), "best": at("best"), "floor": at("floor"),
+        "collapse": at("collapse"), "bump": at("bump"), "best": at("best"),
         "fell": at("fell"), "dayP": at("dayP") | at("dayP", 1) << 8, "dayF": at("dayF"),
-        "eagle": (at("eagX"), at("eagB")) if at("eagX") != 0xFF else None, "mark": at("mark"),
+        "mark": at("mark"),
         "vario": vario(run.m.tia[0x1A] & 15, run.m.tia[0x16] & 15, run.m.tia[0x18] & 31),
         "tick": vario(run.m.tia[0x19] & 15, run.m.tia[0x15] & 15, 0),
     }
@@ -102,9 +103,9 @@ def model_state(g):
         "gState": g.gState, "variation": g.variation, "frameCnt": g.frameCnt,
         "band": g.band, "line": g.line, "hf": g.hf, "x": g.x, "xf": g.xf,
         "heading": g.heading, "vx": g.vx, "lift": g.lift, "pose": g.pose,
-        "collapse": g.collapse, "bump": g.bump, "best": g.best, "floor": g.floor,
+        "collapse": g.collapse, "bump": g.bump, "best": g.best,
         "fell": int(g.fell) | int(g.collapsed) << 1, "dayP": g.dayS * m.DAYMUL[g.variation],
-        "dayF": g.dayF, "eagle": (g.eagX, g.eagB) if g.eagX != m.NO_EAGLE else None, "mark": g.mark,
+        "dayF": g.dayF, "mark": g.mark,
         "vario": vario(g.audv1, g.audc1, g.audf1),
         "tick": vario(g.audv0, g.audc0, 0),
     }
@@ -115,7 +116,7 @@ PAT_CLEAR, PAT_ROCK, PAT_WALL, PAT_WISP, PAT_HAZE = 0, 1, 2, 4, 8
 
 def slot_faults(run, sym, g):
     """The sky's nine slots against the model's sky, once they are all made:
-    each band's sky colour at the day's dusk step, its playfield pattern,
+    each band's sky colour, its playfield pattern,
     its thing, and a bird's or eagle's column middle."""
     ram = run.m.ram
 
@@ -148,7 +149,7 @@ def slot_faults(run, sym, g):
                 kind = 1
         got_kind = at("sKind", i)
         got_kind = {2: 1, 5: 4}.get(got_kind, got_kind)
-        sky = m.sky_col(min(b, 255), g.dusk())
+        sky = m.sky_col(min(b, 255))
         if at("sBg", i) != sky:
             return f"slot {i}, band {b}: sky ${at('sBg', i):02X}, the model's ${sky:02X}"
         if at("sPf", i) != pat or got_kind != kind:
@@ -172,7 +173,7 @@ class Pair:
         self.hard = hard
         self.held = (False, False)
         self.frames = 0
-        self.seen = {"push-offs": 0, "collapses": 0, "eagle hits": 0, "floors": 0, "tops": 0,
+        self.seen = {"push-offs": 0, "collapses": 0, "eagle hits": 0, "tops": 0,
                      "marks of 4": 0, "overs": 0, "starts": 0, "restarts": 0, "wraps": 0,
                      "beeps": 0, "top-rate beeps": 0, "drones": 0, "ticks": 0}
         self.bad = None
@@ -188,7 +189,7 @@ class Pair:
         self.run.frame(stick=stick, fire=fire, reset=reset, select=select, left_a=self.hard)
         pressed = (reset and not self.held[0], select and not self.held[1])
         self.held = (reset, select)
-        before = (g.bump, g.collapse, g.floor, g.gState, g.x)
+        before = (g.bump, g.collapse, None, g.gState, g.x)
         g.frame(left=left, right=right, up=up, down=down, fire=fire,
                 reset=pressed[0], select=pressed[1] and not pressed[0], hard=self.hard)
         self.frames += 1
@@ -198,9 +199,9 @@ class Pair:
         s["push-offs"] += g.bump == m.T["BUMP_FRAMES"] and before[0] != g.bump
         hit = g.collapse == m.T["COLLAPSE_FRAMES"] and before[1] != g.collapse
         s["collapses"] += hit
-        s["eagle hits"] += hit and g.eagX != m.NO_EAGLE and abs(m.wrap_d(g.eagX, g.x)) <= m.T["EAGLE_HIT"]
+        s["eagle hits"] += hit and m.eagle_band(g.band) and \
+            abs(m.wrap_d(m.eagle_x(g.band, g.frameCnt), g.x)) <= m.T["EAGLE_HIT"]
         s["marks of 4"] += g.gState == m.TOP and before[3] != m.TOP and g.mark == 4
-        s["floors"] += g.floor != before[2] and g.floor != m.START_BAND
         s["tops"] += g.gState == m.TOP and before[3] != m.TOP
         s["overs"] += g.gState == m.OVER and before[3] != m.OVER
         s["wraps"] += g.band >= m.GORGE_TOP and abs(g.x - before[4]) > 80
@@ -321,19 +322,17 @@ def play(args):
                         g.line, g.hf = 12, 0            # held in the band
                         poke(pr.run, sym, "line", 12)
                         poke(pr.run, sym, "hf", 0)
-        elif kind in ("pilot", "pilot A", "dusk", "sinker"):
+        elif kind in ("pilot", "pilot A", "sunset", "sinker"):
             f = Flight(g)
-            if kind == "dusk":
+            if kind == "sunset":
                 g.dayS, g.dayF = 5, 0
                 poke(pr.run, sym, "dayP", 5 * m.DAYMUL[variation])
                 poke(pr.run, sym, "dayP", 5 * m.DAYMUL[variation] >> 8, 1)
-                poke(pr.run, sym, "lastBand", g.band)   # the sky made again at dusk's colours
-                poke(pr.run, sym, "todo", 9)
                 poke(pr.run, sym, "dayF", 0)
             sank = 0
             while pr.frames < limit and not pr.bad and g.gState == m.PLAY:
                 inp = f.inputs()
-                if kind == "sinker" and g.floor > m.START_BAND:
+                if kind == "sinker" and g.best >= 4 * 16:
                     inp = {"fire": True}
                     sank += 1
                     if sank > 600:
@@ -373,7 +372,7 @@ def main():
     a = ap.parse_args()
     jobs = []
     for v in range(m.GAMES):
-        for kind in ("pilot", "pilot A", "rough", "eagles", "dusk", "sinker"):
+        for kind in ("pilot", "pilot A", "rough", "eagles", "sunset", "sinker"):
             jobs.append((a.rom, a.sym, kind, v, 0, a.quick, a.mutate))
         for s in range(2 if a.quick else 4):
             jobs.append((a.rom, a.sym, "random", v, 100 * v + s, a.quick, a.mutate))

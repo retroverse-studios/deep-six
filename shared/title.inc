@@ -11,6 +11,12 @@
 ;   TITLE_HERO        ten bytes, the figure, the bottom row first
 ;   TITLE_RELIC       ten bytes, the relic, the bottom row first
 ;   TITLE_RELIC_COL   the relic's colour
+; or, for a game whose relic changes, as Cloudbase's does from the title to
+; the ending (decision 86), in place of the last two:
+;   TITLE_RELIC_PTR   a pointer in zero page to the relic's ten bytes,
+;                     followed by its colour, unless the game names
+;                     TITLE_RELIC_COL for both relics, or TITLE_RELIC_COLV,
+;                     a byte in zero page that holds the colour
 ;
 ;   lines  40 to  42   black: the players placed, if there are figures
 ;   lines  43 to 101   black
@@ -63,7 +69,16 @@ TitleCard                       ; early in line 40, A = 0
         sta NUSIZ1
         lda #TITLE_YELLOW
         sta COLUP0
+        IFCONST TITLE_RELIC_COL
         lda #TITLE_RELIC_COL
+        ELSE
+        IFCONST TITLE_RELIC_COLV
+        lda TITLE_RELIC_COLV
+        ELSE
+        ldy #10
+        lda (TITLE_RELIC_PTR),y ; the relic's colour, after its ten rows
+        ENDIF
+        ENDIF
         sta COLUP1
         IFNCONST TITLE_NO_REFP  ; a game that never reflects a player names this
         lda #0
@@ -94,7 +109,11 @@ TitleCard                       ; early in line 40, A = 0
 .line
         lda TITLE_HERO,y        ; by 24: before the figure at x = 60, cycle 42
         sta GRP0
+        IFCONST TITLE_RELIC_PTR
+        lda (TITLE_RELIC_PTR),y
+        ELSE
         lda TITLE_RELIC,y
+        ENDIF
         sta GRP1
         sta WSYNC
         dex

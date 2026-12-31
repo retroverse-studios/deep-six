@@ -5,13 +5,13 @@ PoseLo  .byte <Pics, <(Pics+PICS_TILT), <(Pics+PICS_TILT)
 PoseRef .byte $00, $00, $08
 
 Swing   .byte 0, 3, 6, 8, 9, 8, 6, 3, 0, -3, -6, -8, -9, -8, -6, -3
-VxLo    .byte <VX_HANDS, <VX_BRAKE, <VX_BAR, <VX_EARS
-VxHi    .byte >VX_HANDS, >VX_BRAKE, >VX_BAR, >VX_EARS
+TargetLo                        ; the sideways speed's target plus $200, by mode, east then west
+        .byte <[VX_STILL+VX_HANDS], <[VX_STILL+VX_BRAKE], <[VX_STILL+VX_BAR], <[VX_STILL+VX_EARS]
+        .byte <[VX_STILL-VX_HANDS], <[VX_STILL-VX_BRAKE], <[VX_STILL-VX_BAR], <[VX_STILL-VX_EARS]
+TargetHi
+        .byte >[VX_STILL+VX_HANDS], >[VX_STILL+VX_BRAKE], >[VX_STILL+VX_BAR], >[VX_STILL+VX_EARS]
+        .byte >[[VX_STILL-VX_HANDS]&$FFFF], >[[VX_STILL-VX_BRAKE]&$FFFF], >[[VX_STILL-VX_BAR]&$FFFF], >[[VX_STILL-VX_EARS]&$FFFF]
 
-DuskSub .byte $10, $20, $30, $42, $72, $72, $72, $72    ; taken from a blue, dusk steps 1 to 8:
-                                ; its hue to purple, then straight to orange,
-                                ; past the wing's red, and its brightness down a step
-DuskDim .byte $00, $00, $02, $02, $04, $04, $06, $06    ; taken from the cloud's grey
 Wobble  .byte -4, 0, 4, 0
 
 SkyCol                          ; by band / 8. Its page also holds PilCol,
@@ -70,10 +70,10 @@ SegBase .byte 0, 9, 18, 0, 9
 ; at 16 + 5 * count and, with HMOVE on every line, puts the player at
 ; 15 * count - 15. HMOVE then moves it by m, -7 to 7, which HMP1 holds as
 ; -m: count = (x + 22) / 15 and m = x + 15 - 15 * count. Counts 2 to 11 for
-; x 8 to 157; the other x are never asked for.
-PackT
-X       SET 0
-        REPEAT 160
+; x 8 to 157; the other x are never asked for, so they are not stored.
+PackT   = . - 8
+X       SET 8
+        REPEAT 150
 C       SET [X + 22] / 15
 M       SET X + 15 - 15 * C
         .byte [[[0 - M] & 15] << 4] | C
