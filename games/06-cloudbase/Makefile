@@ -57,6 +57,11 @@ proof:
 gate8: $(ROM)
 	$(PY) tools/gate8.py $(ROM) $(SYM)
 
+# The manual's pictures (manual/pictures): gate 6's approved frames, drawn
+# by the ROM, scaled 5 across and 3 down.
+manual:
+	$(PY) tools/manual_pictures.py manual/pictures
+
 # The sky's two constants, chosen from all 256 of each.
 sky:
 	$(PY) tools/find_sky.py
@@ -71,4 +76,4 @@ run: $(ROM)
 	@echo "F5 sets the left difficulty to A, which narrows the columns above the gorge; F6 sets it back to B."
 	stella $(ROM)
 
-.PHONY: all gates quick pictures proof sky fly run gate8
+.PHONY: all gates quick pictures proof sky fly run gate8 manual

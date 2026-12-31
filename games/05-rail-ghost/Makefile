@@ -92,9 +92,14 @@ gate8: $(ROM) proof
 track: proof
 	$(PY) tools/track_pictures.py track build/routes
 
+# The manual's pictures (manual/pictures): gate 6's approved frames, drawn
+# by the ROM, scaled 5 across and 3 down.
+manual:
+	$(PY) tools/manual_pictures.py manual/pictures
+
 run: $(ROM)
 	@echo "Stella keys: Space starts a run, up jumps, down ducks, left and right nudge."
 	@echo "F1 picks the game, F2 starts again (Fn held on a Mac laptop)."
 	stella $(ROM)
 
-.PHONY: all gates quick pictures sweep proof walk ride by_ear gate8 track run
+.PHONY: all gates quick pictures sweep proof walk ride by_ear gate8 track manual run

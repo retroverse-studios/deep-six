@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Cloudbase · The Deep Six</title>
-<meta name="description" content="Cloudbase, game 6 of The Deep Six: climb out of a gorge under a paraglider, finding rising air you cannot see by the sound of a variometer. A 4K Atari 2600 game, in early release. Play it in the browser or download the cartridge.">
+<meta name="description" content="Cloudbase, game 6 of The Deep Six: climb out of a gorge under a paraglider, finding rising air you cannot see by the sound of a variometer. A 4K Atari 2600 game. Play it in the browser or download the cartridge.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 16 16%27%3E%3Crect width=%2716%27 height=%2716%27 fill=%27%2308080c%27/%3E%3Ccircle cx=%278%27 cy=%278%27 r=%275%27 fill=%27none%27 stroke=%27%232424c8%27 stroke-width=%272%27/%3E%3Ccircle cx=%2713%27 cy=%278%27 r=%272%27 fill=%27%23fcfc54%27/%3E%3C/svg%3E">
 <link rel="stylesheet" href="../assets/site.css">
 <link rel="stylesheet" href="trailer/player.css">
@@ -16,6 +16,7 @@
   <a class="brand" href="../">The Deep Six</a>
   <nav>
     <a href="#play" aria-current="page">Play</a>
+    <a href="manual.html">Manual</a>
     <a href="#download">Download</a>
     <a href="#series">The series</a>
   </nav>
@@ -25,13 +26,13 @@
 
 <section class="hero">
   <div>
-    <p class="over">The Deep Six · Game 6 of 6 · The sky · Early release</p>
+    <p class="over">The Deep Six · Game 6 of 6 · The sky</p>
     <h1>Cloudbase</h1>
     <p class="lede">The mine opens in daylight, under a sky you have never stood beneath. A canopy lies folded at the mine mouth, as if someone meant to come back for it. The air is rising.</p>
     <p>You hang under a wing with no engine. Everywhere the air sinks, except in narrow columns where it rises, and you cannot see them. You find them by the beeping of a variometer and the tilt of your wing, and climb out of the gorge, through the open sky and the eagles, and up through the cloud before the sun goes down.</p>
-    <p class="keys">Early release: Cloudbase is still being built. The whole climb can be flown now, and it opens and ends on the series' cards: on top of the cloud you find the sounding lead, and the words hand you back to the first game. Its manual and most of its sound are still to come.</p>
     <div class="buttons">
       <a class="btn primary" href="#play">Play in the browser</a>
+      <a class="btn" href="manual.html">Read the manual</a>
       <a class="btn" href="#download">Download</a>
       <!-- third-voice:cta --><a class="btn" href="#song">Listen to the song</a><!-- /third-voice:cta -->
     </div>
@@ -42,7 +43,7 @@
 <section id="play">
   <p class="over">Game 6 · The sky · Up</p>
   <h2>Fly in the browser</h2>
-  <p>Climb from the mine mouth to the top of the cloud before the daylight runs out. The bar under the screen fills as you climb; the thinner bar under it is the daylight.</p>
+  <p>Climb from the mine mouth to the top of the cloud before the daylight runs out. The sky's colour and the cloud tell you how high you are. The red bar under the screen is the daylight, and it empties as the day goes.</p>
   <div class="player">
     <div class="screen" id="screen" tabindex="0" aria-label="The game screen. Click it, then use the arrow keys and Space.">
       <canvas id="tv"></canvas>
@@ -138,9 +139,10 @@ Above the cloud</p></details>
 
 <section id="download">
   <h2>Download</h2>
-  <p>The cartridge file runs in any 2600 emulator, such as Stella, or on a real console through a flash cartridge. This is an early release, a build still in progress. It will change before it is finished.</p>
+  <p>The cartridge file runs in any 2600 emulator, such as Stella, or on a real console through a flash cartridge. This is a test build: it is finished and playable, and it has not yet been released.</p>
   <div class="buttons">
     <a class="btn primary" href="cloudbase.bin" download>Cartridge file <small>cloudbase.bin · 4 KB</small></a>
+    <a class="btn" href="manual.html">Manual</a>
     <a class="btn" href="https://github.com/retroverse-studios/deep-six/tree/main/games/06-cloudbase">Source <small>MIT</small></a>
   </div>
   <p class="keys">In Stella: <kbd>Space</kbd> is fire and starts a game, the arrow keys move, <kbd>F1</kbd> is SELECT and <kbd>F2</kbd> is RESET.</p>
@@ -170,7 +172,7 @@ Above the cloud</p></details>
 
 <footer><div class="wrap">
   <p>The story, the series and the game concepts are Michael Borck's. The code, the physics and the test tools were developed with the help of generative AI models, working under his direction. He reviewed, edited and approved all of it.</p>
-  <p>The box painting was made with a generative image model on his own computer. Code under the MIT licence. Story, text and paintings © Michael Borck, CC BY-NC 4.0. The browser player is <a href="https://github.com/6502ts/6502.ts">6502.ts</a> by Christian Speckner, MIT licence. Atari and Atari 2600 are trademarks of Atari Interactive, Inc. This is an independent project, not made or endorsed by Atari.</p>
+  <p>The box painting was made with a generative image model on his own computer. Code under the MIT licence. Manual, story, text and paintings © Michael Borck, CC BY-NC 4.0. The browser player is <a href="https://github.com/6502ts/6502.ts">6502.ts</a> by Christian Speckner, MIT licence. Atari and Atari 2600 are trademarks of Atari Interactive, Inc. This is an independent project, not made or endorsed by Atari.</p>
   <p><a href="https://retroverse.studio">RetroVerse Studios</a></p>
 </div></footer>
 

@@ -16,6 +16,7 @@
   <a class="brand" href="../">The Deep Six</a>
   <nav>
     <a href="#play" aria-current="page">Play</a>
+    <a href="manual.html">Manual</a>
     <a href="#download">Download</a>
     <a href="#series">The series</a>
   </nav>
@@ -25,13 +26,13 @@
 
 <section class="hero">
   <div>
-    <p class="over">The Deep Six · Game 5 of 6 · The mine · Early release</p>
+    <p class="over">The Deep Six · Game 5 of 6 · The mine</p>
     <h1>Rail Ghost</h1>
     <p class="lede">Someone dug down from the other side. They broke into the Hollow and stopped. Their rail still runs outward, and their carts still roll.</p>
     <p>One rail runs 400 segments through the mine to daylight, and the cart will not stop. Jump the pits, duck where the roof dips, and dodge the bats. Your lantern is burning down, and behind you rolls a pale cart with no one in it. The darker it gets, the closer it comes.</p>
-    <p class="keys">Early release: the game is finished and plays from start to end. Its manual is still to come.</p>
     <div class="buttons">
       <a class="btn primary" href="#play">Play in the browser</a>
+      <a class="btn" href="manual.html">Read the manual</a>
       <a class="btn" href="#download">Download</a>
       <!-- third-voice:cta --><a class="btn" href="#song">Listen to the song</a><!-- /third-voice:cta -->
     </div>
@@ -47,7 +48,7 @@
     <div class="screen" id="screen" tabindex="0" aria-label="The game screen. Click it, then use the arrow keys and Space.">
       <canvas id="tv"></canvas>
       <div class="cover" id="cover">
-        <img src="pictures/waiting.png" width="800" height="642" alt="">
+        <img src="pictures/title.png" width="800" height="642" alt="">
         <button class="btn primary" id="power" type="button">Switch on</button>
         <span class="keys" id="status">The cartridge runs in a 2600 emulator in your browser.</span>
       </div>
@@ -77,9 +78,9 @@
   <h2>What the cartridge shows you</h2>
   <p>The painting is the mine as the story tells it. The cartridge draws it in 4,096 bytes: a yellow rider, a lantern's beam that shortens and reddens, and grey rock above and below the rail.</p>
   <div class="shots">
-    <figure><img src="pictures/lamp.png" width="800" height="642" alt="The cart on the rail with its lantern beam opening ahead"><figcaption>The beam shows what is coming. It shortens as the lamp burns down.</figcaption></figure>
+    <figure><img src="pictures/beam-full.png" width="800" height="642" alt="The cart on the rail with its lantern beam opening ahead"><figcaption>The beam shows what is coming. It shortens as the lamp burns down.</figcaption></figure>
     <figure><img src="pictures/low-bat.png" width="800" height="642" alt="The cart jumping a low violet bat"><figcaption>Jump the low bats and the pits. Duck the high bats and the dips.</figcaption></figure>
-    <figure><img src="pictures/ghost.png" width="800" height="642" alt="The pale blue ghost cart behind the rider, with green bats ahead"><figcaption>The ghost is always on the screen. It closes in while the lamp is low.</figcaption></figure>
+    <figure><img src="pictures/ghost.png" width="800" height="642" alt="The lamp out and the beam gone, and the pale blue ghost cart drawn close behind the rider on a dim rail"><figcaption>The ghost is always on the screen. It closes in while the lamp is low.</figcaption></figure>
     <figure><img src="pictures/daylight.png" width="800" height="642" alt="Daylight at the mine mouth, with a red canopy beside the rail"><figcaption>Reach the daylight and a canopy is waiting beside the rail.</figcaption></figure>
   </div>
   <ul class="facts">
@@ -140,9 +141,10 @@ And a canopy's folded there, waiting by the line</p></details>
 
 <section id="download">
   <h2>Download</h2>
-  <p>The cartridge file runs in any 2600 emulator, such as Stella, or on a real console through a flash cartridge. This is an early release: it is finished and playable, and its manual is still to be written.</p>
+  <p>The cartridge file runs in any 2600 emulator, such as Stella, or on a real console through a flash cartridge. This is a test build: it is finished and playable, and it has not yet been released.</p>
   <div class="buttons">
     <a class="btn primary" href="railghost.bin" download>Cartridge file <small>railghost.bin · 4 KB</small></a>
+    <a class="btn" href="manual.html">Manual</a>
     <a class="btn" href="https://github.com/retroverse-studios/deep-six/tree/main/games/05-rail-ghost">Source <small>MIT</small></a>
   </div>
   <p class="keys">In Stella: <kbd>Space</kbd> is fire and starts a game, the arrow keys move, <kbd>F1</kbd> is SELECT and <kbd>F2</kbd> is RESET.</p>
@@ -172,7 +174,7 @@ And a canopy's folded there, waiting by the line</p></details>
 
 <footer><div class="wrap">
   <p>The story, the series and the game concepts are Michael Borck's. The code, the physics and the test tools were developed with the help of generative AI models, working under his direction. He reviewed, edited and approved all of it.</p>
-  <p>The box painting was made with a generative image model on his own computer. Code under the MIT licence. Story, text and paintings © Michael Borck, CC BY-NC 4.0. The browser player is <a href="https://github.com/6502ts/6502.ts">6502.ts</a> by Christian Speckner, MIT licence. Atari and Atari 2600 are trademarks of Atari Interactive, Inc. This is an independent project, not made or endorsed by Atari.</p>
+  <p>The box painting was made with a generative image model on his own computer. Code under the MIT licence. Manual, story, text and paintings © Michael Borck, CC BY-NC 4.0. The browser player is <a href="https://github.com/6502ts/6502.ts">6502.ts</a> by Christian Speckner, MIT licence. Atari and Atari 2600 are trademarks of Atari Interactive, Inc. This is an independent project, not made or endorsed by Atari.</p>
   <p><a href="https://retroverse.studio">RetroVerse Studios</a></p>
 </div></footer>
 

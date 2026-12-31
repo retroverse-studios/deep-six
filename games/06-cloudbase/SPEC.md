@@ -375,7 +375,7 @@ Test for the claim in section 1. The harness flies a whole climb with the pictur
 
 ### The last sound
 
-Cloudbase is the last cart. Its ending screen plays the series ping, and then the ping is answered. That is the end of the story and costs about 20 bytes.
+Cloudbase is the last cart. The plan was for its ending screen to play the series ping, and then the ping answered, for about 20 bytes. It was not built: the room went to the title card and the ending card (decisions 85 to 87), and 5 bytes are left. The cartridge's sounds are the variometer and the day's tick in the last quarter.
 
 ### The cards
 
