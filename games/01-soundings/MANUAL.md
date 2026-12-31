@@ -85,16 +85,13 @@ the **left joystick controller**.
 The strip shows the depth and the spare tanks of the game you have
 chosen.*
 
-While the cartridge waits, it shows these screens in turn, round and
-round:
+While the cartridge waits, it shows these two screens in turn, 2 seconds
+each, round and round:
 
 - the title, with the game's name between two rolling rainbows, and you
-  and the hatch standing on the top one, for 2 seconds;
-- the first screen of the dive, for 2 seconds;
-- HOW TO PLAY, the controls in a few words, for 4 seconds;
-- a QR code with the word MANUAL under it, for 6 seconds. Point a phone's
-  camera at it and this manual opens, so you can read it while you play;
-- the first screen of the dive again, for 2 seconds.
+  and the sounding lead standing on the top one. The lead is the one you
+  carry back from CLOUDBASE, the last of the six, to start again;
+- the first screen of the dive.
 
 Press the **red controller button** to dive. RESET also starts a dive, at
 any time.
@@ -248,9 +245,10 @@ cannot see it, listen: the knock always tells you which way to go.
 
 When you touch it, the hatch opens on a dry shaft that goes on down into
 the rock. After a dive that reached the hatch, the screen takes turns
-between the floor and these words:
+between the floor and the title again, now with you and the hatch on the
+top rainbow and these words between them:
 
-**HATCH OPENS DOWN THE SHAFT**
+**TO THE SHAFT**
 
 That is the way on, and the next cartridge, Downclimb, begins on the
 shaft's first ledge.

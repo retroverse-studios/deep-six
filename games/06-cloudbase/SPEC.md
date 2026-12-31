@@ -37,13 +37,13 @@ The handoff brief gives each later spec one pass before its game starts, to fold
 
 1. **The wing always moves**, as section 2 says, and the brake is slow enough to turn tightly inside a core. If the window shows that is fiddly, widen the cores before letting the wing hover.
 2. **Daylight is the only meter, with no lives.** A miss already costs only time: you sink back into the column below and climb again. Rail Ghost's hearts answered a different problem, a crash that sent you back to the start, and nothing here does.
-3. **Birds are harmless.** Only the eagle and rough air collapse the wing.
+3. **Birds are harmless.** Only the eagle collapses the wing. Rough air did too, until it was cut on 2026-12-31 (decision 86).
 4. **Above the cloud is the sounding lead** (decision 57): a weight on a line, let down through the cloud. You come out on top beside it, take the line, and pull. The ping sounds, and it is answered. Who is sounding stays open, for the book.
 5. **Feet here and fathoms in Soundings.** Each cart measures its own world the way people there would.
 
 **Three games, not four.** Rail Ghost went to three, easy, normal and hard, and saved bytes. Daylight 7:00, 5:30 and 4:00.
 
-**Cloud floors in game 1** (the author, 2026-12-13). In the easy game a cloud cap, once reached, is a floor: the wing cannot sink below the base of the next column, 5 bands under the cap, and skims there until it finds lift. A mistake costs time, not the climb. `FLOOR_GAMES` in `tune.inc`.
+**Cloud floors in game 1** (the author, 2026-12-13), swapped for wider air on 2026-12-31 (decision 86): above the gorge, game 1's columns are a third wider, and with the left difficulty at A as well the two cancel. `WIDE_GAMES` in `tune.inc`. What follows is how the floors worked. In the easy game a cloud cap, once reached, is a floor: the wing cannot sink below the base of the next column, 5 bands under the cap, and skims there until it finds lift. A mistake costs time, not the climb. `FLOOR_GAMES` in `tune.inc`.
 
 **The trip.**
 
@@ -55,7 +55,7 @@ The handoff brief gives each later spec one pass before its game starts, to fold
 **What the author liked, kept for this one.**
 
 - Progress as a bar that fills, in place of a number counting. The strip shows the daylight as a bar emptying. A height bar above it was cut on 2026-12-31 to make room for the title card: the sky's colour and the cloud show the height (decision 85). The three digits of feet stay in the manual and on the ending screen.
-- Pressure you can see. The sky reddens as the day goes, as section 2 has it, from the first minute and not only in the last quarter.
+- Pressure you can see. The sky reddened as the day went, from the first minute. Dusk was cut on 2026-12-31 (decision 86): the daylight bar and the tick in the last quarter say the day is ending, and each layer keeps one sky colour.
 - A gentle start. The gorge teaches, and its lift is wide and strong enough that the first climb cannot be missed.
 
 **The screen.**
@@ -144,7 +144,6 @@ The gorge is the lesson. Its lift is wide, it does not move, and the rock shows 
 |---|---|---|
 | Rock | The gorge | The rock pushes the wing off: it turns away and drops 8 lines. Changed 2026-12-13 after the author found the gorge hard to learn |
 | Eagle | The eagles | An eagle column has one eagle, in its stage's band 12, where the column starts to weaken. It circles the far side of its column, 80 pixels from the middle, where the lift is not. In its band, touching it collapses the wing, unless you hold big ears, so a wing that keeps to the core is safe and one that wanders out is not. Changed 2026-12-14 (decision 78), and again 2026-12-31 to make room for the title card: it no longer flies at you (decision 85) |
-| Rough air | The eagles and the cloud | Crossing the edge of a strong column on the speed bar collapses the wing. Come off the bar first, or hold big ears |
 
 A collapsed wing falls for about a second with no control and loses about four bands of height. It always reopens.
 
@@ -154,15 +153,15 @@ Birds are harmless.
 
 Daylight is the only meter. There are no lives.
 
-| Game | Daylight | Cloud floors |
+| Game | Daylight | Columns above the gorge |
 |---|---|---|
-| 1, easy | 7:00 | Yes |
-| 2, normal | 5:30 | No |
-| 3, hard | 4:00 | No |
+| 1, easy | 7:00 | A third wider |
+| 2, normal | 5:30 | As they are |
+| 3, hard | 4:00 | As they are |
 
-Once an eighth of the day has gone, the sky's blues start to turn, a step for every eighth more, through purple to orange, and darken a step; the cloud's grey darkens by up to three (decisions 78 and 81). In the last quarter channel 0 ticks once a second, louder and harsher to the end. When the sun is down the run ends.
+The sky keeps its colours all day: dusk was cut on 2026-12-31 (decision 86). In the last quarter channel 0 ticks once a second, louder and harsher to the end. When the sun is down the run ends.
 
-Left difficulty switch at A makes every column above the gorge about a quarter narrower. The gorge stays as it is, because it is the lesson (decision 78).
+Left difficulty switch at A makes every column above the gorge about a quarter narrower. In game 1 the switch and the wider air cancel, and the columns are as they are. The gorge stays as it is, because it is the lesson (decision 78).
 
 The mark: one pip for coming out above the cloud. One more for a quarter of the daylight or more left. One more for never collapsing the wing. One more for never falling more than eight bands below your best height.
 
@@ -211,7 +210,7 @@ Whether the slots are shifted or indexed as a ring is for the build to decide. S
 
 ### The sky
 
-`COLUBK` is written once per band from a table indexed by band number. Brown haze in the gorge, pale blue above it, deeper blue in the blue, pale blue again in the eagles' layer, grey-white in the cloud, and a dark clear blue on top. Where birds fly the sky is a middle brightness and the birds and the eagle are near black, so they stand out by brightness and not by colour, for colour-blind players (decision 78). A second value is added to the index as the day runs out, which moves the whole sky toward red.
+`COLUBK` is written once per band from a table indexed by band number. Brown haze in the gorge, pale blue above it, deeper blue in the blue, pale blue again in the eagles' layer, grey-white in the cloud, and a dark clear blue on top. Where birds fly the sky is a middle brightness and the birds and the eagle are near black, so they stand out by brightness and not by colour, for colour-blind players (decision 78). The sky no longer moves toward red as the day runs out (decision 86).
 
 ### Rock and cloud
 
@@ -377,6 +376,10 @@ Test for the claim in section 1. The harness flies a whole climb with the pictur
 ### The last sound
 
 Cloudbase is the last cart. Its ending screen plays the series ping, and then the ping is answered. That is the end of the story and costs about 20 bytes.
+
+### The cards
+
+As in every cart (decision 87), the series' title card opens the game, with the pilot and the canopy Rail Ghost hands on. After a run that comes out on top of the cloud, the ending is the card again, taking turns with the top of the cloud: the pilot, the sounding lead that Soundings takes up, and the words TO THE DEEP, back to the first game (decision 86).
 
 ## 10. Stretch list, in order
 

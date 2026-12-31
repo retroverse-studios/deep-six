@@ -84,13 +84,13 @@ the **left joystick controller**.
 rope. The shovel beside you is what you have come for. When the game
 starts it is gone, deep in the shaft, and the ping will lead you to it.*
 
-While the cartridge waits, it shows these screens in turn, round and
-round, 2 seconds each:
+While the cartridge waits, it shows these two screens in turn, 2 seconds
+each, round and round:
 
 - the title, with the game's name between two rolling rainbows, and you
-  and the shovel standing on the top one;
-- this first screen;
-- HOW TO PLAY, the controls in a few words, for 4 seconds.
+  and the hatch standing on the top one: the hatch you opened at the end
+  of SOUNDINGS;
+- this first screen.
 
 After SELECT this screen comes first, with the game's ropes in the strip.
 
@@ -223,9 +223,10 @@ rope stops at the hatch. With it, you climb out, and the game is over.
 
 You come up into the diggers' workings with their shovel in your hands.
 After a game won this way, the screen takes turns between the hatch and
-these words:
+the title again, now with you and the shovel on the top rainbow and these
+words between them:
 
-**OUT WITH SHOVEL**
+**TO THE DIG**
 
 The shovel is for what comes next. UNDERCUT begins at the top of the
 shaft, with this shovel in your hands and solid rock in front of you.

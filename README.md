@@ -4,7 +4,7 @@ Six games for the Atari 2600. Each one is a plain 4K cartridge: 4,096 bytes of R
 
 **[The site](https://deep-six.retroverse.studio/)** has the story, and **[Piton](https://deep-six.retroverse.studio/piton/)** can be played there in the browser.
 
-**Status, 2026-12-31:** Soundings, Downclimb, Undercut and Piton are out, each with a manual and a page on the site. Rail Ghost and Cloudbase are early releases, playable on the site, and their manuals are next. All six are plain 4K cartridges with no bankswitching. Soundings and Undercut show how to play, a QR code to the manual and the words that hand you on to the next game while they wait; Downclimb shows all but the QR code, for want of room (decisions 82 to 84). The author plays the games in Stella. `docs/the-4k-way.md` tells how it all fits in 4K.
+**Status, 2026-12-31:** Soundings, Downclimb, Undercut and Piton are out, each with a manual and a page on the site. Rail Ghost and Cloudbase are early releases, playable on the site, and their manuals are next. All six are plain 4K cartridges with no bankswitching. Every cartridge opens on the series' title card, with the hero and the relic the last game handed on, and a game won ends on the same card with the next game's relic and the words that hand you on, the last game back to the first (decision 87). The author plays the games in Stella. `docs/the-4k-way.md` tells how it all fits in 4K.
 
 ## The six
 

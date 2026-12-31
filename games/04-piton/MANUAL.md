@@ -93,8 +93,9 @@ the **left joystick controller**.
 <img src="manual/pictures/waiting.png" width="400" alt="The first chamber: grey and brown rock along the roof, a white gem hanging in a blue cave, the climber standing on the left ledge beside a pit, and 00 600 in the strip below">
 
 *The first chamber is the title screen, and it takes turns, every two
-seconds, with the game's name between two rolling rainbows. You hear the ping once. The strip
-shows the clock you will start with: 6:00 for game 1.*
+seconds, with the game's name between two rolling rainbows and you and
+the piton from UNDERCUT standing on the top one. You hear the ping once.
+The strip shows the clock you will start with: 6:00 for game 1.*
 
 Press the **red controller button** to begin. RESET also begins a run, at
 any time.
@@ -212,6 +213,12 @@ one to four pips:
 - one for losing no lives.
 
 Every finished run earns at least one pip.
+
+After a run that reached the echo, the grey cave takes turns, every
+second, with the title again, now with you and the lantern on the top
+rainbow and these words between them:
+
+**THE RAILS**
 
 <img src="manual/pictures/over.png" width="400" alt="The cave grey instead of blue, and three pips in the strip">
 

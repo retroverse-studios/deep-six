@@ -87,7 +87,7 @@ The mark: one pip for reaching the echo. One more for two minutes or more left o
 
 Six characters: two digits of relics, a blank, then minutes and two digits of seconds. Between lives, the lives show as pips in place of the relics. Waiting for fire or RESET, the strip is the same with the clock to come, which is how SELECT shows the game: 6:00 to 9:00. After a run it shows the mark as pips. (Decision 26.)
 
-**The end of a run.** When a run ends, by the rail end, the clock or the last life, the picture stops where it is and the cave's blue turns grey. The strip shows the mark. Fire or RESET starts the next run and the blue comes back. There is no separate ending screen and no title screen: the first chamber, waiting, is the title. (Decision 30.) Since decision 60 it takes turns, every 128 frames, with the series' title card: the name between rainbow stripes.
+**The end of a run.** When a run ends, by the rail end, the clock or the last life, the picture stops where it is and the cave's blue turns grey. The strip shows the mark. Fire or RESET starts the next run and the blue comes back. There is no separate ending screen and no title screen: the first chamber, waiting, is the title. (Decision 30.) Since decision 60 it takes turns, every 128 frames, with the series' title card: the name between rainbow stripes, and the climber with the piton Undercut hands on. Since decision 87, after a run that reached the echo, the grey cave takes turns every 64 frames with the card again, showing the lantern and the words THE RAILS, the way into Rail Ghost.
 
 ## 3. Screen
 

@@ -1443,7 +1443,7 @@ Decision 85 left 238 bytes, and the card with its figure and relic, and an endin
 
 ## 87. The series' cards: the same brand in every cart
 
-**Status:** Agreed by the author on 2026-12-31. Cloudbase, Soundings, Downclimb and Undercut have it, each card approved by the author the same day; Piton and Rail Ghost need room found.
+**Status:** Agreed by the author on 2026-12-31, and built in all six carts the same day, all still in 4K. The author approved each cart's two cards.
 
 Every cart opens on the series' title card with its figure and relic, and ends on the same card with a few words that hand on to the next game, game 6 back to game 1. That is the brand. The author's reason: the hand-on is what joins the six, and the games are simple enough that HOW TO PLAY adds little. The manual, on the site, builds the story round the circle.
 
@@ -1451,6 +1451,9 @@ Every cart opens on the series' title card with its figure and relic, and ends o
 2. **The endings move to the card,** in place of the big-letter pages, so that all six look the same. The card costs far less than a page, which is what gives Piton and Rail Ghost, with 3 and 5 bytes free, a chance of an ending at all.
 3. **The QR code comes out** of Soundings and Undercut, the only two that had one. The author's rule: all six or none, and Piton, Rail Ghost and Cloudbase have no room for one. The manual's address goes on the box and the printed manual.
 4. **The relics hand on.** The title shows the relic the game is played for, the one the last game ended with; the ending shows the next game's. The figure stays the same hero. The author's idea.
+5. **The words.** TO THE SHAFT, TO THE DIG, THE HOLLOW, THE RAILS, TO THE SKY and TO THE DEEP, in Cloudbase's narrow letters, at most 12 to a line (shared/tools/end_words.py). THE HOLLOW lost its TO, which made 13.
+6. **Piton and Rail Ghost found their room without a cut.** Piton had 3 bytes free and its ending cost 72; Rail Ghost had 5 and its ending cost 51. In both, the same game was written in fewer bytes: 86 in Piton, 128 in Rail Ghost. Examples: one loop places Piton's five objects where five calls did, and two of its routines that each measured a distance now share one. The models were not changed, and gate 8 compares every frame as before. Piton has 17 bytes free and Rail Ghost 82. The cost is time: Piton's tightest frame has 117 cycles to spare in overscan, where it had 183.
+7. **Soundings, Downclimb and Undercut gained room** from what came out: 375, 140 and 188 bytes free.
 
 ## Open
 

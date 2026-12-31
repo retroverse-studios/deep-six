@@ -89,7 +89,7 @@ Each game is one fixed line, made from its seed as the cart rides it, so a playe
 
 ### The title
 
-The family card, `shared/title.inc` (decisions 60 and 61): RAIL GHOST, the rider on the cart and the canopy, with the rolling rainbow. It shows while a game waits, for the first 128 of every 256 frames. The rest of the time the waiting screen shows the cave and the game's number.
+The family card, `shared/title.inc` (decisions 60 and 61): RAIL GHOST, the rider on the cart and the lantern Piton hands on, with the rolling rainbow. It shows while a game waits, for the first 128 of every 256 frames. The rest of the time the waiting screen shows the cave and the game's number. After a run that rides out with a heart left, the card shows in the same turns with the canopy and the words TO THE SKY, the way into Cloudbase (decision 87).
 
 ### The strip
 

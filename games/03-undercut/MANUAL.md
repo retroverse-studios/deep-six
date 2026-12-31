@@ -89,16 +89,13 @@ the **left joystick controller**.
 *The first screen. You stand on the ledge at the top of the shaft. The
 dirt below is the same every game, so the rows you learn stay learned.*
 
-While the cartridge waits, it shows these screens in turn, round and
-round:
+While the cartridge waits, it shows these two screens in turn, 2 seconds
+each, round and round:
 
 - the title, with the game's name between two rolling rainbows, and you
-  and the piton and its rope on the top one, for 2 seconds;
-- this first screen, for 2 seconds;
-- HOW TO PLAY, the controls in a few words, for 4 seconds;
-- a QR code with the word MANUAL under it, for 6 seconds. Point a phone's
-  camera at it and this manual opens, so you can read it while you play;
-- this first screen again, for 2 seconds.
+  and the shovel standing on the top one: the shovel you brought out of
+  DOWNCLIMB;
+- this first screen.
 
 After SELECT the round starts a turn later, on this screen.
 
@@ -264,9 +261,10 @@ rope. The game is over, and you have won it. The piton and the rope go
 with you into PITON.
 
 After a game won this way, the screen takes turns between you on the
-rope and these words:
+rope and the title again, now with you and the piton and its rope on the
+top rainbow and these words between them:
 
-**INTO THE HOLLOW**
+**THE HOLLOW**
 
 The Hollow is a ring of chambers wrapped around the centre of the world,
 and PITON is set in it.

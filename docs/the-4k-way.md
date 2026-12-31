@@ -13,17 +13,19 @@ The real game is to play all six in order. Each one stands on its own, and each 
 3. **Undercut.** With the shovel you dig your own way down, a thousand rows, until the floor gives way. A piton and a rope are waiting there.
 4. **Piton.** On that rope you swing round the Hollow, a ring of 255 chambers round the centre of the world, and find a lantern.
 5. **Rail Ghost.** A mine cart takes you out through a mine on the far side, with something behind you, to a canopy at the mine's mouth.
-6. **Cloudbase.** With the canopy you climb into the far-side sky on rising air. It is to end on a sounding lead, the thing Soundings starts with, so the six make a circle.
+6. **Cloudbase.** With the canopy you climb into the far-side sky on rising air, and on top of the cloud you find a sounding lead, the thing Soundings starts with. So the six make a circle.
 
 Each game ends on the thing the next one needs: the hatch, the shovel, the rope and piton, the lantern, the canopy, the sounding lead. Nothing carries from one cartridge to the next. The relic is on one game's last screen and in its manual, and the next game starts with it. Each game still stands alone.
 
-On the cartridges that have room, the last screen also takes turns with a few words that hand you on: HATCH OPENS DOWN THE SHAFT, OUT WITH SHOVEL, INTO THE HOLLOW. Each manual says what they mean.
+Every cartridge opens on the same title card: the game's name between two rolling rainbows, and on the top one the hero and the relic the last game handed on. After a game won, the last screen takes turns with the same card, now with the next game's relic and a few words that hand you on: TO THE SHAFT, TO THE DIG, THE HOLLOW, THE RAILS, TO THE SKY, and TO THE DEEP, back to the first. Each manual says what they mean.
+
+![Piton's two cards: the title, with the piton Undercut hands on, and the ending, with the lantern and THE RAILS](the-4k-way/piton-cards.png)
 
 Linking cartridges into one story is also where Cartridge Worlds came from. There the same idea is turned on games that already exist: a world spun across old cartridges, at https://worlds.retroverse.studio/.
 
 ## What each cartridge carries
 
-In order of priority, Michael asked for these on every cartridge:
+Michael first asked for these on every cartridge, in order of priority:
 
 1. a title card;
 2. the ending that hands on to the next game;
@@ -31,58 +33,53 @@ In order of priority, Michael asked for these on every cartridge:
 4. a QR code that opens the manual on a phone;
 5. a few statistics at the end of a game.
 
-Above all of them he put one rule. Everything stays in 4K. An extra that does not fit is left out, and an 8K cartridge is the last resort. Most people play these games in an emulator or in the browser, so the QR code is for a phone held beside the screen. The boxes and labels carry it too.
+Above all of them he put one rule. Everything stays in 4K. An extra that does not fit is left out, and an 8K cartridge is the last resort.
 
-| Game | Title card | Relic at the end | Words to the next game | How to play | QR code | Bytes left |
-|---|---|---|---|---|---|---|
-| Soundings | yes | the hatch | yes | yes | yes | 6 |
-| Downclimb | yes | the shovel | yes | yes | no room | 1 |
-| Undercut | yes | the rope and piton | yes | yes | yes | 5 |
-| Piton | yes | the lantern | not yet | not yet | not yet | 3 |
-| Rail Ghost | yes | the canopy | not yet | not yet | not yet | 5 |
-| Cloudbase | not yet | not yet | not yet | not yet | not yet | 3 |
+Statistics were dropped first. Nobody could name a number worth the bytes. How to play and the QR code went in where they fitted, and came out again later, for the reasons below. What every cartridge carries now is the brand: the title card with the hero and a relic, and the ending card that hands on.
 
-Statistics were dropped everywhere. Nobody could name a number worth the bytes.
+| Game | Title card's relic | Ending card's relic | Words to the next game | Bytes left |
+|---|---|---|---|---|
+| Soundings | the sounding lead | the hatch | TO THE SHAFT | 375 |
+| Downclimb | the hatch | the shovel | TO THE DIG | 140 |
+| Undercut | the shovel | the piton and rope | THE HOLLOW | 188 |
+| Piton | the piton and rope | the lantern | THE RAILS | 17 |
+| Rail Ghost | the lantern | the canopy | TO THE SKY | 82 |
+| Cloudbase | the canopy | the sounding lead | TO THE DEEP | 5 |
 
-![Soundings while it waits, the title card, HOW TO PLAY and the manual's QR code](the-4k-way/soundings-wait.png)
+## The hard choices
+
+The first three cartridges had room for everything on the list. Soundings and Undercut had how to play, a QR code and an ending page in big letters. Downclimb had all but the QR code. The last three had 3 to 5 bytes free and none of it.
+
+- **Cloudbase's cuts.** Cloudbase needed about 260 bytes for the title card alone. Two clever ways of storing its air saved bytes and broke the timing on the one frame where the glider changes band, so they came out. Then Michael cut features, asking each time what the feature added to play. The height bar went, because the sky and the cloud show the height. The eagles stopped chasing and now circle where the lift is not. Dusk went: it changed no rule, and the daylight bar and the tick already say the day is ending. Rough air went: it was a hidden rule the screen never showed. The easy game's cloud floors became wider air, which fitted where the floors did not.
+- **One brand, not a list.** With Cloudbase done, Michael looked at the six together. The games are simple, so how to play added little, and the QR code only made sense if all six had it. Three had no room. His rule: all six or none. So both came out of the carts that had them, and the endings moved from big-letter pages to the title card, which every cart already draws. The card costs far less than a page. That is what gave Piton and Rail Ghost a chance of an ending at all.
+- **The relic swap.** The cards were Michael's idea: the title shows the relic a game was handed, and the ending shows the one it hands on. The hero stays the same figure on all twelve cards.
+
+![The circle: Cloudbase's ending, with the sounding lead and TO THE DEEP, and Soundings' title, where the lead is picked up again](the-4k-way/the-circle.png)
 
 ## The screens go round
 
-A waiting cartridge shows its screens in turn, every two seconds or so: the title card, the first screen of the game, HOW TO PLAY, the QR code, the first screen again. Michael said it reminds him of watching the screens change on an arcade machine.
+A waiting cartridge shows its screens in turn, every two seconds or so: the title card, then the first screen of the game, round and round. Michael said it reminds him of watching the screens change on an arcade machine. Going round on its own is cheap: a frame counter's top bit picks the screen. It also works for someone who does not know which button to try.
 
-Going round on its own was also the cheaper choice. It needs an 8-byte table of turns and a byte that counts how often the frame counter has wrapped. Choosing a screen with the joystick would need another byte of memory and some more code to notice a fresh press. Going round also works for someone who does not know which button to try, and the QR code holds still while a phone reads it.
+## Twelve cards, one routine
 
-## One routine draws every page
+Every card is drawn by one shared routine, the same in all six cartridges. It places the hero and the relic, draws the two rainbows from a sum, with no colour table, and writes six characters of narrow letters between them with the routine that draws each game's score. A game only says where its hero, its relic and its letters are.
 
-HOW TO PLAY, the QR code and the endings are all drawn by one short routine, Page. It reads a list of lines from the end backwards: a top margin, then for each line its height and six letters, then a zero.
+For the relic swap the routine learned to take the relic from a pointer, so a game can point it at one relic for the title and another for the ending. Its colour can sit after the relic's rows, or in a byte of memory. The other cartridges build byte for byte as before.
 
-Page starts the console's timer as it begins, and the timer ends the page. So the routine never counts the lines it has drawn, and a page can hold any mix of lines that fits on the screen.
-
-Each letter is 5 rows tall, so it takes 5 bytes. A cartridge stores only the letters its pages use, and the words are picked to share them. Downclimb's ending, OUT WITH SHOVEL, needs only three letters that HOW TO PLAY had not used already.
-
-## A QR code drawn by the score
-
-The score at the foot of each screen is six characters, 48 dots across. It is drawn by a routine every game already has, which uses both of the console's sprites, each copied three times, and changes their pictures as the beam crosses the screen.
-
-The QR code is drawn by the same routine. It is the smallest code that holds the address, 25 squares by 25. Each square is one dot wide and two lines tall, so the code is 25 dots across. Four of the six characters hold its columns, and the two at the sides point at a column of zero bytes. Dark squares sit on a light band, with light lines above and below, so a phone sees the quiet margin every QR code needs. The routine needed one change. A caller can now tell it how tall to draw.
-
-The code is made by a program from the address, along with the letters and the words, so it can be checked. A QR reader then decodes it from the emulator's picture before anything is published.
-
-The address is a signpost, deep-six.retroverse.studio/1 for Soundings and /3 for Undercut. The site sends the phone on to the manual. If the manual ever moves, the cartridge does not change.
-
-![Downclimb's two pages, HOW TO PLAY and its ending](the-4k-way/downclimb-pages.png)
+The ending's words are made by a small program, in letters three dots wide, so that a line of up to twelve letters fits in the six characters. The words were picked to fit: TO THE HOLLOW was one letter too long, so Undercut says THE HOLLOW. In Piton, THE RAILS leaves its first character blank, and that blank is also the space after PITON's name, which saved five bytes.
 
 ## Finding the room
 
-Soundings had 416 bytes free. Its extras took nearly 480. Downclimb had 202. Undercut's build said 239. Here is where the rest came from.
+Soundings had 416 bytes free when the extras began. Downclimb had 202. Undercut's build said 239. Piton had 3, Rail Ghost 5 and Cloudbase 3. Here is where the room came from.
 
-- **Count every gap.** Parts of a 2600 program must start at the top of a 256-byte page, and the bytes before such a start are left empty. The build counted only the space at the very end. Undercut had 234 more empty bytes after its kernel, enough for all its letters and the QR code.
-- **Fill the gaps with small routines.** A routine of a few bytes fits in the space before a page starts. Soundings and Downclimb moved several there.
-- **Make two copies one.** Downclimb checked for a ladder above and a ladder below with two near copies of the same code. It now has one routine that both call. Three copies of the code that starts a fall became one.
-- **Run into the next routine.** Power-on sets a new game waiting. Its two instructions now run straight on into the new game's code, which saves the jump between them. The title card is reached through Page, which saves a branch in the main loop.
-- **Move code within reach.** A short branch reaches 127 bytes. Downclimb's jump code moved next to the code that picks the climber's mode, so the 3-byte jump that used to bridge the distance could go.
+- **Count every gap.** Parts of a 2600 program must start at the top of a 256-byte page, and the bytes before such a start are left empty. The build counted only the space at the very end. Undercut had 234 more empty bytes after its kernel.
+- **Fill the gaps with small routines and tables.** A routine of a few bytes fits in the space before a page starts. Rail Ghost's small tables were split three ways to fill three gaps exactly.
+- **Make two copies one.** Downclimb checked for a ladder above and a ladder below with two near copies of the same code. It now has one routine that both call. In Piton, two routines that each measured a distance now share one, and five calls that placed five objects became one loop.
+- **Run into the next routine.** A routine that ends by calling another can run straight into it instead, which saves the call and the return.
+- **Move code within reach.** A short branch reaches 127 bytes. Moving code next to the code that jumps to it lets a 3-byte jump become a 2-byte branch.
+- **Write it again, tighter.** Piton and Rail Ghost needed 72 and 51 bytes for their endings. Nothing was cut from either game. A fresh read of code that had been called full found 86 bytes in Piton and 128 in Rail Ghost: values already in a register, flags already set, two loops that could be one. The price was time: Piton's busiest frame now has 117 cycles to spare where it had 183.
 
-None of this changed how a game plays. The checks below run the new cartridge beside the old rules, frame by frame.
+None of this changed how a game plays. The checks below run each new cartridge beside the model of its rules, frame by frame.
 
 ## Worked out, not stored
 
@@ -102,7 +99,7 @@ Michael plays the games in Stella. He looks at every new picture, in colour and 
 
 Every build runs eight gates. They check the size, the timing of every line the television draws, the pictures against the approved ones, that every game can be finished, and that the cartridge's memory matches a model of the game's rules byte for byte, frame after frame.
 
-The gates caught real faults in this work. Downclimb's first pages showed noise where the words should be. The page tool had worked in Soundings only because its letters happened to start a page; it now leaves the addresses to the assembler. Later the emulator behind the picture gate began giving a blank frame of a screen that had not changed. Tracing the processor line by line in the old and new builds showed the same instructions and the same picture, and the gate now takes its picture lower in the frame.
+The gates caught real faults in this work. Downclimb's first pages showed noise where the words should be: the page tool had worked in Soundings only because its letters happened to start a page. Cloudbase's card at first reached the game's kernel 4 cycles late, and the picture gate showed the top line moved in six pictures. In Soundings the ending's pointer, set a moment too early, spoiled the first row of the trench. When Undercut's QR page came out, the word under it moved up a line, because its data no longer crossed a page; the gate showed that too, before the page went altogether.
 
 Mistakes may remain. If you find one, please open an issue or send a pull request: https://github.com/retroverse-studios/deep-six/issues
 

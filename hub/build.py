@@ -80,9 +80,9 @@ def manual_page(md_path, title):
 
 
 # The 4K way: its pictures, each a row of gate 6's approved frames.
-WAY_PICTURES = {
-    "soundings-wait": ("games/01-soundings", ["g-title", "g-how", "g-code"]),
-    "downclimb-pages": ("games/02-downclimb", ["g-how", "g-end"]),
+WAY_PICTURES = {                # name: (game folder, its scenes, or (game folder, scene) pairs)
+    "piton-cards": ("games/04-piton", ["m5-wait", "m5-end"]),
+    "the-circle": (None, [("games/06-cloudbase", "m5-end"), ("games/01-soundings", "g-title")]),
 }
 
 
@@ -95,7 +95,8 @@ def way_page():
     os.makedirs(docs, exist_ok=True)
     os.makedirs(out, exist_ok=True)
     for name, (folder, scenes) in WAY_PICTURES.items():
-        ims = [Image.open(os.path.join(REPO, folder, "tools", "scenes", s + ".png")).convert("RGB") for s in scenes]
+        pairs = [(folder, sc) if isinstance(sc, str) else sc for sc in scenes]
+        ims = [Image.open(os.path.join(REPO, f, "tools", "scenes", sc + ".png")).convert("RGB") for f, sc in pairs]
         ims = [im.resize((im.width * 3, im.height * 2), Image.NEAREST) for im in ims]
         gap = 12
         row = Image.new("RGB", (sum(im.width for im in ims) + gap * (len(ims) - 1), ims[0].height), (40, 40, 48))
@@ -111,7 +112,7 @@ def way_page():
     body = markdown.markdown(text, extensions=["tables"], output_format="html")
     page = PAGE.replace("{title} manual · The Deep Six", "The 4K way · The Deep Six")
     page = page.replace("The instruction booklet for {title}, an Atari 2600 game in The Deep Six.",
-                        "How six Atari 2600 games each fit a title, how to play, a QR code and a hand-on to the next game in 4K.")
+                        "How six Atari 2600 games each fit a title card and an ending that hands on to the next game in 4K.")
     page = re.sub(r"<nav>.*?</nav>", '<nav>\n    <a href="../#the-six">The six games</a>\n    <a href="./" aria-current="page">The 4K way</a>\n  </nav>', page, flags=re.S)
     with open(os.path.join(out, "index.html"), "w", encoding="utf-8") as f:
         f.write(page.replace("{body}", body))
