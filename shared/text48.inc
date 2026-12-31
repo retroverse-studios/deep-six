@@ -22,7 +22,10 @@
 ; RAM, 14 bytes:
 ;   T48Ptr   12   six pointers into Font, one per character. Before
 ;                 T48Prep, the low byte of each holds a glyph code.
-;   T48Line   1   line counter, 9 down to 0
+;   T48Line   1   line counter, 9 down to 0. A game that defines T48_LINES
+;                 sets it before each call, for taller pictures: Text48
+;                 draws rows T48Line / 2 down to 0, each on two lines, and
+;                 sets it back to 9 as it returns.
 ;   T48Tmp    1   holds character 5 for one instruction
 ;
 ; Use:
@@ -92,8 +95,14 @@ Text48                          ; 11  A = colour
         sta HMP0                ; 22
         lda #$20                ; 24  P1: two pixels left
         sta HMP1                ; 27
+        IFCONST T48_LINES       ; the caller has set T48Line: a game with taller
+        nop                     ; pictures than the strip, such as a QR code
+        nop
+        nop                     ; 33
+        ELSE
         lda #9                  ; 29
         sta.w T48Line           ; 33
+        ENDIF
         nop                     ; 35
         nop                     ; 37
         sta RESP0               ; 40  P0 to x = 57, 56 after HMOVE
@@ -152,6 +161,10 @@ Text48                          ; 11  A = colour
         sta VDELP1              ; 17
         sta NUSIZ0              ; 20
         sta NUSIZ1              ; 23
+        IFCONST T48_LINES
+        lda #9                  ; and the next call's height is the strip's again,
+        sta T48Line             ; unless its caller sets another: it returns at 34
+        ENDIF
         rts                     ; 29
         IF ((.wait) / 256) != ((.wait+3) / 256)
             ECHO "Text48's wait loop crosses a page"

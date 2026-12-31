@@ -81,11 +81,20 @@ the **left joystick controller**.
 
 <img src="manual/pictures/title.png" width="400" alt="The first screen of a dive: a small yellow submarine in black water under a green bar, a blue band down the right-hand wall, and 0000 1 in the strip">
 
-*The title. The game's name between two rolling rainbows, with you and
-the hatch standing on the top one, takes turns every two seconds
-with the first screen of the dive, shown here. You hear the ping
-as the cartridge starts. The strip shows the depth and the spare tanks of
-the game you have chosen.*
+*The first screen of the dive. You hear the ping as the cartridge starts.
+The strip shows the depth and the spare tanks of the game you have
+chosen.*
+
+While the cartridge waits, it shows these screens in turn, round and
+round:
+
+- the title, with the game's name between two rolling rainbows, and you
+  and the hatch standing on the top one, for 2 seconds;
+- the first screen of the dive, for 2 seconds;
+- HOW TO PLAY, the controls in a few words, for 4 seconds;
+- a QR code with the word MANUAL under it, for 6 seconds. Point a phone's
+  camera at it and this manual opens, so you can read it while you play;
+- the first screen of the dive again, for 2 seconds.
 
 Press the **red controller button** to dive. RESET also starts a dive, at
 any time.
@@ -237,6 +246,15 @@ hatch. It shows in the dark.
 Steer along the floor and touch the hatch to finish the dive. If you
 cannot see it, listen: the knock always tells you which way to go.
 
+When you touch it, the hatch opens on a dry shaft that goes on down into
+the rock. After a dive that reached the hatch, the screen takes turns
+between the floor and these words:
+
+**HATCH OPENS DOWN THE SHAFT**
+
+That is the way on, and the next cartridge, Downclimb, begins on the
+shaft's first ledge.
+
 <img src="manual/pictures/floor.png" width="400" alt="The end of a dive: grey rock, a flat floor, the submarine beside the hatch, and 6000 3 in the strip">
 
 ---
@@ -257,7 +275,8 @@ Every dive earns at least 1.
 <img src="manual/pictures/over.png" width="400" alt="A dive that ended at 2,415 fathoms: grey rock, an empty bar, and 2415 2 in the strip">
 
 Press fire to dive again. Fire waits half a second after a dive ends, so a
-press already on its way does not start the next dive by accident.
+press already on its way does not start the next dive by accident. Press
+SELECT to go back to the title and the screens that go round with it.
 
 ---
 

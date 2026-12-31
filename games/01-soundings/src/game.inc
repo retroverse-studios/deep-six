@@ -70,12 +70,6 @@ Things                          ; a band's thing, by zone and three bits of the 
         .byte MINE, MINE, MINE, EEL, VENT|RARE, WRECK|RARE, EEL, NONE
         .byte MINE, MINE, EEL, EEL, VENT|RARE, WRECK|RARE, EEL, NONE
 
-; Start: power-on. The model's power_on().
-        SUBROUTINE
-Start
-        ldx #WAIT
-        jmp NewGame
-
 ; Logic: one frame. The model's step(), and the switches as gate8.py has them.
         SUBROUTINE
 Logic
@@ -103,6 +97,9 @@ Logic
         jmp NewGame
 .noSwitch
         inc frameCnt
+        bne .noWrap
+        inc pgCnt               ; which page the wait shows
+.noWrap
         lda INPT4               ; pressed = fire and not firePrev, in bit 7
         eor #$80
         and #$80
@@ -787,8 +784,13 @@ Ear
         stx AUDF1
 .rts
         rts
+
 EarMask .byte 3, 7, 15, 31
 
+; Start: power-on. The model's power_on(): a new game, waiting.
+Start
+        ldx #WAIT
+                                ; and into NewGame
 ; NewGame: the top of the trench and a full tank. X = the state it starts
 ; in: PLAY, or WAIT at power-on and after SELECT.
         SUBROUTINE

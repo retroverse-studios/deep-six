@@ -90,6 +90,7 @@ class State:
     mark: int = 0
     variation: int = 0
     frameCnt: int = 0
+    pgCnt: int = 0                                      # frameCnt's wraps: the page the wait shows
     randLo: int = SEED & 0xFF
     randHi: int = SEED >> 8
     scroll: int = 0
@@ -400,6 +401,8 @@ def step(s, hit, stick="", fire=False, left_a=False):
         s.snd0 -= 1                                     # low four bits are the volume
     s.vol0 = s.snd0 & 15
     s.frameCnt = (s.frameCnt + 1) & 0xFF
+    if s.frameCnt == 0:
+        s.pgCnt = (s.pgCnt + 1) & 0xFF
     pressed = fire and not s.firePrev & 0x80
     s.firePrev = 0x80 if fire else 0
     if s.gState != PLAY:

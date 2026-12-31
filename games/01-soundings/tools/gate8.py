@@ -61,7 +61,7 @@ import soundings_model as sm  # noqa: E402
 from vcs import Run, Stop, symbols  # noqa: E402
 from timing import STACK_RESERVED  # noqa: E402
 
-BYTES = ["mark", "variation", "frameCnt", "randLo", "randHi", "scroll", "scrollAcc", "subX", "subLo", "vx",
+BYTES = ["mark", "variation", "frameCnt", "pgCnt", "randLo", "randHi", "scroll", "scrollAcc", "subX", "subLo", "vx",
          "oxygen", "ping", "tanks", "depthLo", "depthHi", "wrecks", "flags", "gState", "snd0", "firePrev"]
 LISTS = [("rowByte", 16), ("bandX", 8), ("bandKind", 8)]
 STICKS = ["", "", "L", "R", "U", "D", "UL", "UR", "DL", "DR", "LR"]

@@ -1373,6 +1373,21 @@ The author asked how a player knows the day is running out, and whether the sky 
 
 The tightest frame leaves 4.0 lines in vertical blank and 0.6 in overscan.
 
+## 82. Soundings: how to play, the manual's QR code and the ending, in 4K
+
+**Status:** Built 2026-12-31. Gates 1 to 8 pass. The author looked at the three new pages in colour and greyscale and approved them on 2026-12-31.
+
+The author asked for extras on every cartridge, in this order: the title card, an ending that hands on to the next game (and game 6 back to game 1), how to play on screen, a QR code that opens the manual, and stats at the end. Keeping each game in plain 4K matters more than any one extra. Soundings, with 416 bytes free, was tried first.
+
+1. **The waiting screens go round.** While the cartridge waits it shows, every 128 frames: the title, the trench, HOW TO PLAY twice, the code three times, the trench. A new RAM byte counts the frame counter's wraps to pick the screen. Going round costs an 8-byte table and needs no button, like an arcade game's demo screens, and the code stays still while a phone scans it. A button would cost a byte of RAM and 15 to 20 bytes of code to notice a fresh press. The author likes the arcade feel.
+2. **One routine draws every page.** Page draws lines of six 3 by 5 letters with Text48, and the code as 25 rows of 4 sprite copies, a dot wide and two lines tall, dark on light with a light margin. The timer ends the page, so its lines are not counted. Text48 takes its height from the caller when a game defines T48_LINES; the other games build as before.
+3. **The code.** Version 2, level M, 25 by 25, for HTTPS://DEEP-SIX.RETROVERSE.STUDIO/1, made by segno in tools/make_pages.py with the words and letters. A QR reader decodes it from the emulator's picture. The short address /1 on the site sends on to the manual, and each game can have its own number.
+4. **The ending.** After a dive that touched the hatch, every other turn shows HATCH OPENS DOWN THE SHAFT, the way into Downclimb. Running out of air stops the dive above 6,000 fathoms, so only the hatch shows it.
+5. **The cost.** 331 bytes of data and about 85 of code. Nothing in the game was cut: small routines moved into the alignment gaps, power-on runs into the new-game code, and the title card is reached through Page. 6 bytes are left.
+6. **Stats: no room.** The author could not think of stats worth keeping, so nothing is lost.
+
+Rail Ghost, Piton and Cloudbase have under 40 bytes free, so the same extras would need cuts there. Downclimb has 202 and Undercut 239.
+
 ## Open
 
 1. **Licence.** Settled by decision 31: MIT for code, CC BY-NC 4.0 for text.

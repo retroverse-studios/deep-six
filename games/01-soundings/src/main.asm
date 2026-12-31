@@ -51,6 +51,7 @@ variation       ds 1            ; $81, fixed for the series
 swPrev          ds 1            ; switches.inc
 ClearFrom                       ; a new game clears from here to ClearEnd, and mark
 frameCnt        ds 1
+pgCnt           ds 1            ; frameCnt's wraps: which page the wait shows
 randLo          ds 1            ; rand.inc
 randHi          ds 1
 scroll          ds 1            ; pairs of band 0 scrolled away, 0 to 11
@@ -112,8 +113,11 @@ RamEnd
         ORG $F000
 
         include "kernel.inc"    ; $F000: the Band kernel's pairs
+        include "switches.inc"  ; in the room the kernel's page has left
+        include "rand.inc"
 
         ALIGN 256
+T48_LINES       = 1             ; Page sets Text48's height: 49 lines for the code
         include "text48.inc"    ; Text48's loops and the font
         include "font.inc"
 ; The title, SOUNDINGS, as six more glyphs straight after the font: codes 12
@@ -128,9 +132,60 @@ Logo
         .byte $E0,$10,$60,$80,$70
 LogoEnd
         SAME_PAGE Font, LogoEnd-1
+        IFNCONST SWEEP
+PhaseShow                       ; the wait's eight turns: the title, the trench,
+        .byte 1, 0, PAGE_HOW, PAGE_HOW  ; HOW TO PLAY, the manual's code, the trench
+        .byte PAGE_CODE, PAGE_CODE, PAGE_CODE, 0
+        ENDIF
+
+; Touch: what the submarine touched in the trench, from the collision
+; latches: bit 7 the band's thing, bit 6 the wall. Read by the kernel's
+; last line, and by the title card's, so that hit is the same either way.
+        SUBROUTINE
+Touch
+        lda CXPPMM
+        asl
+        lda CXP0FB
+        ror
+        and #$C0
+        sta hit
+        rts
 
         ALIGN 256
         include "kernel2.inc"   ; the way in, the oxygen gauge, line 219
+        include "pages.inc"     ; the pages' numbers; their glyphs go at $FF00
+
+        IFNCONST SWEEP
+; Choose: in vertical blank, what this frame shows, in X: 0 the trench, 1
+; the title card, or a page's offset in PageData. A dive shows the trench.
+; The wait goes round eight turns of 128 frames, by PhaseShow. After a dive
+; that reached the floor, every other turn shows the ending.
+        SUBROUTINE
+Choose
+        ldx #0
+        lda gState
+        beq .rts                ; a dive
+        bmi .over
+        lda pgCnt
+        asl
+        bit frameCnt
+        bpl .even
+        ora #1
+.even
+        and #7
+        tay
+        ldx PhaseShow,y
+.rts
+        rts
+.over
+        bit frameCnt
+        bpl .rts
+        lda depthHi             ; 6,000 fathoms: only the floor, where End sets it
+        cmp #$60
+        bne .rts
+        ldx #PAGE_END
+        rts
+        ENDIF
 
         ALIGN 256
 ; The walls' tables, then the things' pictures: 8 rows each, the bottom row
@@ -230,6 +285,8 @@ ShapePageEnd
 ; ---------------------------------------------------------------------
 Reset
         COLD_START
+        lda #9                  ; Text48's height for the first strip
+        sta T48Line
         jsr Start
 
 ; Each frame: vertical blank makes the picture of the state overscan left,
@@ -240,19 +297,17 @@ MainLoop
         jsr Strip               ; the strip's six characters
         jsr T48Prep
         IFNCONST SWEEP
-        lda gState              ; waiting, with the frame count's top bit clear:
-        lsr                     ; the title card, and Strip has put the name in
-        bcc .play               ; Text48's pointers
-        bit frameCnt
-        bpl .title
-.play
+        jsr Choose              ; X: the trench, the title or a page
+        dex
+        bpl .notTrench
         ENDIF
         VBLANK_END              ; line 40, A = 0
         jmp BandKernel          ; lines 40 to 231
         IFNCONST SWEEP
-.title
-        VBLANK_END
-        jsr TitleCard           ; lines 40 to 230, and early in 231
+.notTrench
+        VBLANK_END              ; A = 0
+        inx                     ; Choose's X again
+        jsr Page                ; or the title card: lines 40 to 230, early in 231
         sta WSYNC               ; line 232
         jsr Touch               ; 30: what the footer reads, so that hit is the same
                                 ; on every frame. Overscan starts where the strip's does
@@ -622,8 +677,6 @@ RowOf
         ENDIF
 
         include "pos.inc"
-        include "switches.inc"
-        include "rand.inc"
 
 ; The title card's figure and relic: the series' figure, as in Downclimb and
 ; Piton, ten rows with the boots first, and the hatch from the trench floor.
@@ -644,24 +697,102 @@ TITLE_RELIC_COL = $0E
 TITLE_COUNT     = frameCnt
         include "title.inc"     ; the series' title card
 
-; Touch: what the submarine touched in the trench, from the collision
-; latches: bit 7 the band's thing, bit 6 the wall. Read by the kernel's
-; last line, and by the title card's, so that hit is the same either way.
+        IFNCONST SWEEP
+; Page: the page whose offset in PageData is X, in place of a kernel, or the
+; title card when X is 1. Early in line 40 with A = 0, it returns early in
+; line 231, as TitleCard does.
+; pages.inc says how PageData is laid out. The timer, set here, ends the
+; page, so its lines need not be counted. Uses A, X, Y, tmp and Text48's
+; bytes: none of them matters to the trench in a frame that shows a page.
+PAGE_TIM        = 226           ; 226 * 64 cycles: to about cycle 48 of line 230
+QR_QUIET        = 8             ; light lines above and below the code
+QR_LIGHT        = $0E
         SUBROUTINE
-Touch
-        lda CXPPMM
-        asl
-        lda CXP0FB
-        ror
-        and #$C0
-        sta hit
+Page
+        cpx #1
+        bne .page
+        jmp TitleCard
+.page
+        sta COLUBK              ; black
+        ldy #PAGE_TIM
+        sty TIM64T
+        lda #>Glyphs            ; every glyph is in the one page
+        ldy #10
+.hi
+        sta T48Ptr+1,y
+        dey
+        dey
+        bpl .hi
+        ldy PageData,x          ; the top margin
+        stx tmp                 ; where it is in PageData: Text48 uses X
+        jsr Wait
+.next
+        ldx tmp
+.line
+        dex
+        lda PageData,x          ; the line's height, or 0 at the end
+        beq .done
+        sta T48Line
+        ldy #10
+.glyph
+        dex
+        lda PageData,x          ; its glyphs, the last first
+        sta T48Ptr,y
+        dey
+        dey
+        bpl .glyph
+        stx tmp
+        lda T48Line
+        cmp #9
+        bne .code
+        sta WSYNC
+        bit $80                 ; 3
+        lda #COL_TEXT           ; 5
+        jsr Text48              ; 11  twelve lines, and early in the 13th
+        ldy #2
+        jsr Wait
+        beq .next               ; Wait leaves Z set
+.code
+        sta WSYNC               ; the code: dark squares on light, light all
+        lda #QR_LIGHT           ; across, with light lines above and below
+        sta COLUBK
+        ldy #QR_QUIET
+        jsr Wait
+        sta WSYNC
+        bit $80                 ; 3
+        lda #0                  ; 5
+        jsr Text48              ; 11  52 lines, and early in the 53rd
+        ldy #QR_QUIET
+        jsr Wait
+        sty COLUBK              ; Y is 0: black again, in the blanking
+        beq .next
+.done
+        bit TIMINT
+        bpl .done
+        sta WSYNC
         rts
+        PAGEDATA                ; read with X: one page, so no read costs a cycle more
+        SAME_PAGE PageData, PageDataEnd-1
+        ENDIF
+PageCodeEnd
 
+        IFNCONST SWEEP
+        ALIGN 256
+        GLYPHS                  ; Text48 reads them with (zp),y: one page
+        IF Glyphs != $FF00
+            ECHO "the glyphs are not at $FF00"
+            ERR
+        ENDIF
+        ENDIF
 CodeEnd
 
 ; Nothing may read $FFE0 to $FFF9, where bankswitched cartridges keep their
 ; switches: gate 1. The Makefile stops the build if CodeEnd is past $FFE0.
+        IFCONST SWEEP
         ECHO "ROM bytes free:", [$FFE0 - CodeEnd]d, "below $FFE0"
+        ELSE
+        ECHO "ROM bytes free:", [$FF00 - PageCodeEnd + $FFE0 - CodeEnd]d, "below $FFE0:", [$FF00 - PageCodeEnd]d, "before the glyphs and", [$FFE0 - CodeEnd]d, "after them"
+        ENDIF
         ECHO "RAM bytes used:", [RamEnd - $80]d, "of 128, plus the stack"
 
         ORG $FFFA
