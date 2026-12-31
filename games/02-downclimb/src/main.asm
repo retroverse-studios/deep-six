@@ -78,6 +78,7 @@ snd0            ds 1            ; channel 0's count: its low four bits are the v
 snd1            ds 1            ; and channel 1's, the ping
 batDir          ds 1            ; a bit a level: its bat is flying left
 prevDist        ds 1            ; cells to the ping's goal, when it last sounded
+pgCnt           ds 1            ; frameCnt's wraps: which page the wait shows
 ClearEnd
 rot             ds 1            ; frames he has stood on a rotten patch. BuildScreen clears it
 holeL           ds 1            ; the ledge byte of a floor with this shaft's hole
@@ -163,6 +164,40 @@ TablePageEnd
         include "tables.inc"    ; the ledges' patterns, which the kernel reads
         SAME_PAGE LedL1, LedEnd-1
 
+; SetHigh: A in the high bytes of Text48's six pointers. Keeps X, which is
+; Page's place in PageData. Here, in the room the font's ALIGN leaves.
+        SUBROUTINE
+SetHigh
+        ldy #10
+.high
+        sta.w T48Ptr+1,y
+        dey
+        dey
+        bpl .high
+        rts
+        IFNCONST SWEEP
+; Two of the logic's small routines, here in the room the ALIGN leaves.
+; Stride: the walking picture, by the frame count. Keeps X.
+Stride
+        lda frameCnt
+        lsr
+        lsr
+        lsr
+        and #1
+        sta pose
+        rts
+
+; Abs: A = a difference just made by sbc -> its size.
+        SUBROUTINE
+Abs
+        bcs .pos
+        eor #$FF
+        adc #1
+.pos
+        rts
+
+        ENDIF
+
         ALIGN 256
         include "gfx.inc"       ; the font, the objects, the climber, the title's name
 
@@ -199,6 +234,7 @@ MaskOnes
 MaskPageEnd
         SAME_PAGE MaskPage, MaskPageEnd-1
         include "cave.inc"      ; the cave's numbers, from the model: read by the logic alone
+        include "pages.inc"     ; the pages' numbers and data
 
 ; ---------------------------------------------------------------------
         IFCONST SWEEP
@@ -206,13 +242,8 @@ MaskPageEnd
         ENDIF
 Reset
         COLD_START
-        lda #>Font              ; the high bytes of the six pointers, for good
-        ldx #10
-.high
-        sta T48Ptr+1,x
-        dex
-        dex
-        bpl .high
+        lda #>Font              ; the high bytes of the six pointers, for good, but
+        jsr SetHigh             ; while a page is drawn
         lda #>MaskOnes
         sta mptr+1
         jsr Start
@@ -224,15 +255,8 @@ MainLoop
         IFNCONST SWEEP
         lda building
         bne BlankFrame
-        lda gState              ; waiting: the title card while the frame count's top
-        lsr                     ; bit is clear, or while it is set if SELECT made the
-        bcc .cave               ; wait. Card and first screen take turns, 128 frames each
-        lda flags
-        ror
-        ror                     ; flags' bit 0 in bit 7
-        eor frameCnt
-        bpl .card
-.cave
+        jsr Choose              ; A: the cave, the title card or a page
+        bne .card
         ENDIF
         jsr KernelSetup
         VBLANK_END              ; line 40, A = 0
@@ -244,6 +268,7 @@ MainLoop
         jmp CaveKernel          ; lines 41 to 231
         IFNCONST SWEEP
 .card                           ; no KernelSetup: nothing of the cave is drawn
+        pha
         ldx #10                 ; the name in Text48's six pointers
         lda #<(Logo+25)
 .name
@@ -253,9 +278,11 @@ MainLoop
         dex
         dex
         bpl .name
+        pla
+        tax
         sta CXCLR               ; nothing is drawn yet: the card's collisions start
-        VBLANK_END              ; from nothing too
-        jsr TitleCard           ; lines 40 to 230, and early in 231
+        VBLANK_END              ; from nothing too. A = 0
+        jsr Page                ; or the title card: lines 40 to 230, early in 231
         sta WSYNC               ; line 232
         jsr Touch               ; 35: what the footer reads, so that hit is made on
         ENDIF                   ; every frame. Overscan starts 3 cycles after the strip's
@@ -419,6 +446,90 @@ TITLE_RELIC     = PicShovel     ; the diggers' shovel, white as in the shaft
 TITLE_RELIC_COL = $0E
 TITLE_COUNT     = frameCnt
         include "title.inc"     ; the series' title card
+
+; Choose: in vertical blank, what this frame shows, in A, with Z from it: 0
+; the cave, 1 the title card, or a page's offset in PageData. A game shows
+; the cave. The wait goes round four turns of 128 frames, by PhaseShow,
+; starting on the first screen if SELECT made the wait. After a game won
+; with the shovel, every other turn shows the ending.
+        SUBROUTINE
+Choose
+        lda gState
+        beq .rts                ; a game
+        bmi .over
+        lda frameCnt
+        asl                     ; its top bit in C
+        lda pgCnt
+        rol
+        eor flags               ; bit 0: SELECT made the wait; bit 1 is never set
+        and #3
+        tay
+        lda PhaseShow,y
+.rts
+        rts
+.over
+        lda mark                ; 0 only if the game was lost
+        beq .rts
+        lda #0
+        bit frameCnt
+        bpl .rts
+        lda #PAGE_END
+        rts
+PhaseShow                       ; the wait's four turns
+        .byte 1, 0, PAGE_HOW, PAGE_HOW
+
+; Page: the page whose offset in PageData is X, in place of a kernel, or the
+; title card when X is 1. Early in line 40 with A = 0, it returns early in
+; line 231, as TitleCard does. pages.inc says how PageData is laid out. The
+; timer, set here, ends the page. Uses A, X, Y, tmp and Text48's bytes, and
+; gives the six pointers back the font's high byte.
+PAGE_TIM        = 226           ; 226 * 64 cycles: to about cycle 48 of line 230
+        SUBROUTINE
+Page
+        cpx #1
+        bne .page
+        jmp TitleCard
+.page
+        ldy #PAGE_TIM
+        sty TIM64T
+        lda #>Letters
+        jsr SetHigh
+        ldy PageData,x          ; the top margin
+        jsr Wait                ; keeps X
+.line
+        dex
+        lda PageData,x          ; the line's last glyph, or 0 at the end
+        beq .done
+        ldy #10
+        bne .put
+.glyph
+        dex
+        lda PageData,x
+.put
+        sta T48Ptr,y
+        dey
+        dey
+        bpl .glyph
+        stx tmp                 ; Text48 uses X
+        sta WSYNC
+        bit $80                 ; 3
+        lda #COL_TEXT           ; 5
+        jsr Text48              ; 11  twelve lines, and early in the 13th
+        ldy #2
+        jsr Wait
+        ldx tmp                 ; never 0: the page's 0 is below its lines
+        bne .line
+.done
+        lda #>Font
+        jsr SetHigh
+.wait
+        bit TIMINT
+        bpl .wait
+        sta WSYNC
+        rts
+        PAGEDATA
+        LETTERS
+        SAME_PAGE Letters, LettersEnd-1
         ENDIF
 CodeEnd
 

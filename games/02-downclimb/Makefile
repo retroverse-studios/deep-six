@@ -7,7 +7,7 @@ LST     := build/downclimb.lst
 SWEEP   := build/sweep.bin
 SHARED  := ../../shared
 DASM_INC := $(shell dirname $$(dirname $$(readlink -f $$(which dasm))))/machines/atari2600
-SRC     := $(wildcard src/*.asm src/*.inc) $(wildcard $(SHARED)/*.inc) src/tables.inc src/cave.inc
+SRC     := $(wildcard src/*.asm src/*.inc) $(wildcard $(SHARED)/*.inc) src/tables.inc src/cave.inc src/pages.inc
 DASM    = dasm src/main.asm -Isrc -I$(SHARED) -I$(DASM_INC) -f3 -v0
 PY      := python3
 GATES   := $(PY) $(SHARED)/tools/gates.py --rom $(ROM) --sym $(SYM) --lst $(LST) --rules tools/timing.py
@@ -15,6 +15,10 @@ GATES   := $(PY) $(SHARED)/tools/gates.py --rom $(ROM) --sym $(SYM) --lst $(LST)
 all: $(ROM) gates proof walk gate8
 
 # The ROM's tables: the ledges' patterns, and the cave's numbers from the model.
+# The pages the wait shows, and the ending: their words and letters.
+src/pages.inc: tools/make_pages.py
+	$(PY) tools/make_pages.py $@
+
 src/tables.inc src/cave.inc: tools/make_tables.py tools/downclimb_model.py
 	$(PY) tools/make_tables.py src/tables.inc
 

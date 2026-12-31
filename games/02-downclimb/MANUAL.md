@@ -80,11 +80,19 @@ the **left joystick controller**.
 
 <img src="manual/pictures/title.png" width="400" alt="The title screen: the top of the shaft, the hatch in the roof with a rope down to the first ledge, the yellow climber at its foot and a white shovel standing beside him">
 
-*The title. The game's name between two rolling rainbows, with you and
-the shovel standing on the top one, takes turns every two seconds with
-this first screen. You stand under the hatch, at the foot of
-the diggers' rope. The shovel beside you is what you have come for. When the game
+*The first screen. You stand under the hatch, at the foot of the diggers'
+rope. The shovel beside you is what you have come for. When the game
 starts it is gone, deep in the shaft, and the ping will lead you to it.*
+
+While the cartridge waits, it shows these screens in turn, round and
+round, 2 seconds each:
+
+- the title, with the game's name between two rolling rainbows, and you
+  and the shovel standing on the top one;
+- this first screen;
+- HOW TO PLAY, the controls in a few words, for 4 seconds.
+
+After SELECT this screen comes first, with the game's ropes in the strip.
 
 Press the **red controller button** to start. RESET also starts a new game,
 at any time.
@@ -213,6 +221,15 @@ Now climb back up to the hatch and out. Follow the ping, and climb the
 diggers' rope at the top of the shaft to the hatch. Without the shovel the
 rope stops at the hatch. With it, you climb out, and the game is over.
 
+You come up into the diggers' workings with their shovel in your hands.
+After a game won this way, the screen takes turns between the hatch and
+these words:
+
+**OUT WITH SHOVEL**
+
+The shovel is for what comes next. UNDERCUT begins at the top of the
+shaft, with this shovel in your hands and solid rock in front of you.
+
 ---
 
 ## LIVES
@@ -246,7 +263,8 @@ in minutes and seconds, and your **mark**, from 0 to 4:
 A game that ends with every life lost has a mark of 0.
 
 Press fire to play again. Fire waits for the end's sound to finish, so a
-press already on its way does not start the next game by accident.
+press already on its way does not start the next game by accident. Press
+SELECT to go back to the title and the screens that go round with it.
 
 ---
 

@@ -86,11 +86,21 @@ the **left joystick controller**.
 
 <img src="manual/pictures/title.png" width="400" alt="The title screen: the digger standing on an open ledge at the top of the shaft, rows of brown dirt below him with grey boulders and a red gem in them, a full green bar under the shaft and 0000 in the strip">
 
-*The title. The game's name between two rolling rainbows, with you and
-the piton and its rope on the top one, takes turns every two seconds with
-this first screen. You stand on the ledge at the top of the
-shaft. The
+*The first screen. You stand on the ledge at the top of the shaft. The
 dirt below is the same every game, so the rows you learn stay learned.*
+
+While the cartridge waits, it shows these screens in turn, round and
+round:
+
+- the title, with the game's name between two rolling rainbows, and you
+  and the piton and its rope on the top one, for 2 seconds;
+- this first screen, for 2 seconds;
+- HOW TO PLAY, the controls in a few words, for 4 seconds;
+- a QR code with the word MANUAL under it, for 6 seconds. Point a phone's
+  camera at it and this manual opens, so you can read it while you play;
+- this first screen again, for 2 seconds.
+
+After SELECT the round starts a turn later, on this screen.
 
 Press the **red controller button** to start. RESET also starts a new game,
 at any time.
@@ -253,6 +263,14 @@ piton into the side of your hole, just above the drop, and you catch its
 rope. The game is over, and you have won it. The piton and the rope go
 with you into PITON.
 
+After a game won this way, the screen takes turns between you on the
+rope and these words:
+
+**INTO THE HOLLOW**
+
+The Hollow is a ring of chambers wrapped around the centre of the world,
+and PITON is set in it.
+
 Your score goes up by one for every row deeper than you have been
 before, so it starts as your depth. Taking things adds more:
 
@@ -276,6 +294,8 @@ your score:
 
 Press the button to play again. It waits for the end's sound to finish,
 so a press already on its way does not start the next game by accident.
+Press SELECT to go back to the title and the screens that go round with
+it.
 
 ---
 

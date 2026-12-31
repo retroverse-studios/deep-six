@@ -11,9 +11,14 @@ BREAK FR 20
 RUN
 
 # The first screen of the game, waiting: the card and it take turns every
-# 128 frames, so this is after the first card
+# 128 frames, so this is after the first card. Gopher2600 shows the picture
+# as far as it has been drawn, so this stops below the last line drawn: the
+# usual stop at a frame's start gives a blank picture here (decision 83)
 [g-wait]
 BREAK FR 150
+RUN
+CLEAR BREAKS
+BREAK SL 250
 RUN
 
 # The shovel's screen at left difficulty B: levels 8 to 11 of shaft 12. The
@@ -141,5 +146,26 @@ POKE {clockM} $05
 POKE {clockS} $41
 POKE {mark} $04
 POKE {flags} $80
+STEP FRAME
+STEP FRAME
+
+# HOW TO PLAY, the third turn of the wait: frameCnt's top bit and pgCnt pick it
+[g-how]
+BREAK FR 20
+RUN
+POKE {pgCnt} $01
+POKE {frameCnt} $00
+STEP FRAME
+STEP FRAME
+
+# The ending, every other turn after a game won with the shovel: out of the
+# hatch with it, the way into Undercut
+[g-end]
+BREAK FR 20
+RUN
+POKE {gState} $80
+POKE {mark} $04
+POKE {flags} $80
+POKE {frameCnt} $80
 STEP FRAME
 STEP FRAME

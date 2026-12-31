@@ -66,7 +66,7 @@ def rom_state(run, sym):
     def at(name, n=1):
         a = sym[name] & 0x7F
         return ram[a] if n == 1 else list(ram[a:a + n])
-    st = {n: at(n) for n in ("frameCnt", "gState", "lives", "ropes", "firePrev", "top", "shaft", "lvl", "mode", "tmr",
+    st = {n: at(n) for n in ("frameCnt", "pgCnt", "gState", "lives", "ropes", "firePrev", "top", "shaft", "lvl", "mode", "tmr",
                              "jdir", "safeCell", "safeX", "pose", "climbX", "climbG", "variation", "clockF", "clockS",
                              "clockM", "mark", "snd0", "snd1", "batDir", "prevDist", "hazOff")}
     st["building"] = bool(at("building"))
@@ -88,7 +88,7 @@ def rom_state(run, sym):
 
 
 def model_state(s):
-    st = dict(frameCnt=s.frameCnt, gState=s.gState, lives=s.lives, ropes=s.ropes, firePrev=s.firePrev, top=s.top,
+    st = dict(frameCnt=s.frameCnt, pgCnt=s.pgCnt, gState=s.gState, lives=s.lives, ropes=s.ropes, firePrev=s.firePrev, top=s.top,
               shaft=s.shaft, lvl=s.lvl, mode=s.mode, tmr=s.t, jdir=s.jdir & 0xFF, safeCell=s.safeCell, safeX=s.safeX,
               pose=s.pose, climbX=s.x, climbG=s.g, variation=s.variation, building=s.building, hard=s.hard,
               hung=sorted(s.hung), taken=sorted(s.taken), clockF=s.clockF, clockS=s.clockS, clockM=s.clockM,

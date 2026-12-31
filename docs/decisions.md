@@ -1388,6 +1388,32 @@ The author asked for extras on every cartridge, in this order: the title card, a
 
 Rail Ghost, Piton and Cloudbase have under 40 bytes free, so the same extras would need cuts there. Downclimb has 202 and Undercut 239.
 
+## 83. Downclimb: how to play and the ending, in 4K, with no QR code
+
+**Status:** Built 2026-12-31. Gates 1 to 8 pass. The author looked at the two new pages in colour and greyscale and approved them on 2026-12-31.
+
+Decision 82's extras, tried next on Downclimb, which had 202 bytes free and a 29-byte gap. The author's order was kept: the ending first, then how to play, then the QR code.
+
+1. **The ending.** After a game won with the shovel, every other turn shows OUT WITH SHOVEL, the way into Undercut. A lost game has a mark of 0, so only a win shows it.
+2. **HOW TO PLAY.** STICK MOVES, FIRE JUMPS, taking turns with the title and the first screen as in Soundings. Ropes and ladders are left to the manual.
+3. **No QR code.** Its squares alone are 125 bytes, more than was left. The site's play page and the box carry the manual's address.
+4. **How it fitted.** The pages are words only, so Text48 needed no change, and a page's lines need no height byte. The letters sit in their own page; Page points Text48 at them and gives the kernel back the font's page after. The ending reuses the words' letters. Room came from the code: one routine for getting on a ladder above and below, one fall set-up where there were three, Jump moved beside the mode dispatch so a jump stub went, Stride, Abs and the pointer routine moved into the gap. 1 byte is left.
+5. **A trap found by the pictures.** The page tool wrote each letter's place inside the letter block; Soundings' letters start a page, so there it was the address too. Downclimb's do not, and the pages came out as noise. The assembler now works out the addresses.
+6. **Gate 6's wait picture.** Since this change Gopher2600 gives a blank picture when stopped at the start of a waiting frame, though the CPU runs the same instructions at every line checked, VBLANK changes on the same lines, and the picture taken after the last visible line matches the approved one pixel for pixel. The scene now stops at line 250.
+
+## 84. Undercut: how to play, the manual's QR code and the ending, in 4K
+
+**Status:** Gates 1 to 8 pass. The author looked at the three new pages in colour and greyscale and approved them on 2026-12-31.
+
+Decision 82's extras on Undercut, all three, as in Soundings.
+
+1. **Room nobody had counted.** The build said 239 bytes free, counted after the code. The kernel's page leaves 234 more empty before the font's page starts. The letters and the code's squares, 220 bytes, fit there in one page.
+2. **The waiting screens.** The title, the shaft, STICK DIGS, FIRE PUSHES, the code with MANUAL, the shaft. After SELECT the round starts a turn later, as the title card did. The code is for HTTPS://DEEP-SIX.RETROVERSE.STUDIO/3, which hub/3 sends on to the manual, and a QR reader decodes it from the emulator's picture.
+3. **The ending.** After a game that broke through, every other turn shows INTO THE HOLLOW, the way into Piton.
+4. **A borrowed byte moved.** The logic used T48Line as scratch for Tire. Page sets Text48's height there now, so Tire uses T48Tmp, which is also free outside the strip.
+5. **Page clears the walls.** KernelSetup sets the shaft's walls before the choice is made, so Page clears PF0, or they cut into the code's light band.
+6. **The cost.** About 360 bytes in all. Nothing in the game was cut. 5 bytes are left, and the stack reaches all 12 of its bytes, as gate 8 reports.
+
 ## Open
 
 1. **Licence.** Settled by decision 31: MIT for code, CC BY-NC 4.0 for text.

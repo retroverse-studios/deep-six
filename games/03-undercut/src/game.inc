@@ -40,7 +40,8 @@ under           = T48Ptr+7      ; MakeRow: the column of the thing above, or $FF
 lines           = T48Ptr+8      ; Creep: lines to scroll this frame
 dr              = T48Ptr+9      ; Dig: the way the stick points
 dc              = T48Ptr+10
-cost            = T48Line       ; Tire: what he loses. T48Line is free outside the strip
+cost            = T48Tmp        ; Tire: what he loses. T48Tmp is free outside the strip; T48Line
+                                ; is not, since Page sets Text48's height in it
 cardLate        = saved         ; $80 after a game made on a black frame, 0 from power-on:
                                 ; see TitleFrame. No mover is out while the game waits,
                                 ; so saved's first byte is free then
@@ -48,6 +49,8 @@ cardLate        = saved         ; $80 after a game made on a black frame, 0 from
 ; ---------------------------------------------------------------------
 Reset
         COLD_START
+        lda #9                  ; Text48's height for the first strip
+        sta T48Line
         ldx #WAIT               ; power-on: the first screen, waiting, is the title
         jsr NewGame
 
@@ -73,12 +76,10 @@ MainLoop
         lda #>PickGlyph
         sta T48Ptr+9
 .noPick
-        lda gState              ; waiting, with the frame count's top bit clear, or
-        lsr                     ; set after SELECT: the title card
-        bcc .shaft
-        lda frameCnt
-        eor cardLate
-        bpl TitleFrame
+        jsr Choose              ; X: 0 the shaft, 1 the title card, or a page
+        dex
+        beq TitleFrame
+        bpl PageFrame
 .shaft
         VBLANK_END              ; line 40, A = 0
         jmp GridKernel          ; lines 40 to 231
@@ -141,6 +142,112 @@ TitleFrame
         VBLANK_END              ; line 40, A = 0
         jsr TitleCard           ; lines 40 to 230, and early in 231
         jmp Late                ; overscan from cycle 34 of line 232, 2 after the strip's
+
+; PageFrame: a page in place of the shaft, as the title card is. X is one
+; less than its offset in PageData.
+PageFrame
+        inx
+        VBLANK_END              ; line 40, A = 0
+        jsr Page                ; lines 40 to 230, and early in 231
+        jmp Late
+
+; Choose: in vertical blank, what this frame shows, in X: 0 the shaft, 1
+; the title card, or a page's offset in PageData. A game shows the shaft.
+; The wait goes round eight turns of 128 frames, by PhaseShow, a turn
+; later after SELECT. After a game that broke through, every other turn
+; shows the ending.
+        SUBROUTINE
+Choose
+        ldx #0
+        lda gState
+        beq .rts                ; a game
+        bmi .over
+        lda frameCnt
+        eor cardLate            ; $80 after SELECT
+        asl                     ; its top bit in C
+        lda pgCnt
+        rol
+        and #7
+        tay
+        ldx PhaseShow,y
+.rts
+        rts
+.over
+        bit flags               ; bit 7: he broke through
+        bpl .rts
+        bit frameCnt
+        bpl .rts
+        ldx #PAGE_END
+        rts
+
+; Page: the page whose offset in PageData is X, in place of a kernel. Early
+; in line 40 with A = 0, it returns early in line 231, as TitleCard does.
+; pages.inc says how PageData is laid out. The timer, set here, ends the
+; page. Uses A, X, Y, topY (the kernel's, not drawn this frame), the
+; strip's pointers, which T48Prep makes again each frame, and Text48's bytes.
+PAGE_TIM        = 226           ; 226 * 64 cycles: to about cycle 48 of line 230
+QR_QUIET        = 8             ; light lines above and below the code
+QR_LIGHT        = $0E
+        SUBROUTINE
+Page
+        sta PF0                 ; no walls: KernelSetup has set them for the shaft
+        ldy #PAGE_TIM
+        sty TIM64T
+        lda #>Glyphs            ; every glyph is in the one page
+        ldy #10
+.hi
+        sta.w T48Ptr+1,y
+        dey
+        dey
+        bpl .hi
+        ldy PageData,x          ; the top margin
+        jsr Wait                ; keeps X
+.line
+        dex
+        lda PageData,x          ; the line's height, or 0 at the end
+        beq .done
+        sta T48Line
+        ldy #10
+.glyph
+        dex
+        lda PageData,x          ; its glyphs, the last first
+        sta.w T48Ptr,y
+        dey
+        dey
+        bpl .glyph
+        stx topY                ; Text48 uses X
+        lda T48Line
+        cmp #9
+        bne .code
+        sta WSYNC
+        bit $80                 ; 3
+        lda #COL_TEXT           ; 5
+        jsr Text48              ; 11  twelve lines, and early in the 13th
+        ldy #2
+        jsr Wait
+        beq .next
+.code
+        sta WSYNC               ; the code: dark squares on light, light all
+        lda #QR_LIGHT           ; across, with light lines above and below
+        sta COLUBK
+        ldy #QR_QUIET
+        jsr Wait
+        sta WSYNC
+        bit $80                 ; 3
+        lda #0                  ; 5
+        jsr Text48              ; 11  52 lines, and early in the 53rd
+        ldy #QR_QUIET
+        jsr Wait
+        sty COLUBK              ; Y is 0: black again, in the blanking
+.next
+        ldx topY                ; never 0: the page's 0 is below its lines
+        bne .line
+.done
+        bit TIMINT
+        bpl .done
+        sta WSYNC
+        rts
+        PAGEDATA
 
 ; Show: each mover into its row's thing byte, keeping what was there. In a
 ; row with a resting thing a mover shows on odd frames.
@@ -608,6 +715,9 @@ Logic
         rts
 .noSwitch
         inc frameCnt
+        bne .noWrap
+        inc pgCnt               ; which page the wait shows
+.noWrap
         lda INPT4               ; pressed = fire and not firePrev, in bit 7
         eor #$80
         and #$80

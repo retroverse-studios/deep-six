@@ -96,11 +96,16 @@ def ram(s):
     return v
 
 
-def scene(name, what, f, s, who, frames=2):
+def scene(name, what, f, s, who, frames=2, top=None):
+    """top: 0 or $80, to set the frame count's top bit, which picks between
+    the shaft and a page once a game is over."""
     out = [f"# {what}. Frame {f} of {who}, row {s.abs_row(s.row)} of the shaft,"
            f" stamina {s.stam}, score {s.score:04X}",
            f"[{name}]", "BREAK FR 20", "RUN"]
-    for k, b in ram(s).items():
+    v = ram(s)
+    if top is not None:
+        v["frameCnt"] = v["frameCnt"] & 0x7F | top
+    for k, b in v.items():
         out.append(f"POKE {{{k.split('+')[0]}{'+' + k.split('+')[1] if '+' in k and k.split('+')[1] != '0' else ''}}} ${b:02X}")
     out += ["STEP FRAME"] * frames
     return "\n".join(out) + "\n"
@@ -118,7 +123,9 @@ def main():
     if not s.broke:
         sys.exit("the careful digger did not break through")
     through = scene("g-through", "Through into the Hollow: the end of a game, with the mark in the strip", f, s,
-                    "the careful digger")
+                    "the careful digger", top=0)
+    ending = scene("g-end", "The ending, which takes turns with the last picture after a game that broke"
+                   " through: the way into Piton", f, s, "the careful digger", top=0x80)
     s, f = play(found, dict(WANT, **TIRED), greed=0)       # what the first game never showed
     if s.broke or s.gState != m.OVER:
         sys.exit("the digger who takes no gems did not wear out")
@@ -129,7 +136,12 @@ def main():
     for name, (what, _) in list(WANT.items()) + list(TIRED.items()):
         print(scene(name, what, *found[name]))
     print(through)
-    print(worn, end="")
+    print(worn)
+    print("# The pages the wait shows in turn, after the title and the shaft: how to")
+    print("# play, then the manual's QR code. frameCnt's top bit and pgCnt pick the turn")
+    print("[g-how]\nBREAK FR 20\nRUN\nPOKE {pgCnt} $01\nPOKE {frameCnt} $00\nSTEP FRAME\nSTEP FRAME\n")
+    print("[g-code]\nBREAK FR 20\nRUN\nPOKE {pgCnt} $02\nPOKE {frameCnt} $00\nSTEP FRAME\nSTEP FRAME\n")
+    print(ending, end="")
 
 if __name__ == "__main__":
     main()

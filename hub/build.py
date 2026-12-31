@@ -3,6 +3,9 @@
 
     python3 hub/build.py
 
+The story of how the cartridges fit in 4K, docs/the-4k-way.md, becomes
+the page the-4k-way/, with its pictures made from gate 6's approved frames.
+
 For each released game: its manual page, from the game's MANUAL.md; the
 manual's pictures; and the cartridge file, from the game's build. An early
 release, in EARLY, has no manual yet: its pictures come from gate 6. Run the
@@ -76,6 +79,45 @@ def manual_page(md_path, title):
     return PAGE.format(title=html.escape(title), body=body)
 
 
+# The 4K way: its pictures, each a row of gate 6's approved frames.
+WAY_PICTURES = {
+    "soundings-wait": ("games/01-soundings", ["g-title", "g-how", "g-code"]),
+    "downclimb-pages": ("games/02-downclimb", ["g-how", "g-end"]),
+}
+
+
+def way_page():
+    """docs/the-4k-way.md as hub/the-4k-way/index.html, and its pictures in
+    docs/the-4k-way/, where GitHub shows them, and beside the page."""
+    from PIL import Image
+    docs = os.path.join(REPO, "docs", "the-4k-way")
+    out = os.path.join(HUB, "the-4k-way")
+    os.makedirs(docs, exist_ok=True)
+    os.makedirs(out, exist_ok=True)
+    for name, (folder, scenes) in WAY_PICTURES.items():
+        ims = [Image.open(os.path.join(REPO, folder, "tools", "scenes", s + ".png")).convert("RGB") for s in scenes]
+        ims = [im.resize((im.width * 3, im.height * 2), Image.NEAREST) for im in ims]
+        gap = 12
+        row = Image.new("RGB", (sum(im.width for im in ims) + gap * (len(ims) - 1), ims[0].height), (40, 40, 48))
+        x = 0
+        for im in ims:
+            row.paste(im, (x, 0))
+            x += im.width + gap
+        row.save(os.path.join(docs, name + ".png"))
+        shutil.copyfile(os.path.join(docs, name + ".png"), os.path.join(out, name + ".png"))
+    text = open(os.path.join(REPO, "docs", "the-4k-way.md"), encoding="utf-8").read()
+    text = text.replace("](the-4k-way/", "](")
+    text = re.sub(r"(?<![(\[])(https://[^\s)]+?)([.,]?)(?=\s|$)", r"[\1](\1)\2", text)
+    body = markdown.markdown(text, extensions=["tables"], output_format="html")
+    page = PAGE.replace("{title} manual · The Deep Six", "The 4K way · The Deep Six")
+    page = page.replace("The instruction booklet for {title}, an Atari 2600 game in The Deep Six.",
+                        "How six Atari 2600 games each fit a title, how to play, a QR code and a hand-on to the next game in 4K.")
+    page = re.sub(r"<nav>.*?</nav>", '<nav>\n    <a href="../#the-six">The six games</a>\n    <a href="./" aria-current="page">The 4K way</a>\n  </nav>', page, flags=re.S)
+    with open(os.path.join(out, "index.html"), "w", encoding="utf-8") as f:
+        f.write(page.replace("{body}", body))
+    print(f"the-4k-way: index.html, {len(WAY_PICTURES)} pictures")
+
+
 def art(src, dst, width, trim=0.0):
     """A painting, at the size the pages show it, as a JPEG."""
     from PIL import Image
@@ -87,6 +129,7 @@ def art(src, dst, width, trim=0.0):
 
 
 def main():
+    way_page()
     art(os.path.join(REPO, "art", "series-key.png"), os.path.join(HUB, "assets", "art", "series-key.jpg"), 1600, trim=0.07)
     for site, (folder, rom, title) in GAMES.items():
         src = os.path.join(REPO, folder)

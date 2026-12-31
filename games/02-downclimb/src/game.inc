@@ -157,6 +157,9 @@ Logic
         jmp NewGame
 .noSwitch
         inc frameCnt
+        bne .noWrap
+        inc pgCnt               ; which page the wait shows
+.noWrap
         lda INPT4               ; pressed = fire and not firePrev, in bit 7
         eor #$80
         and #$80
@@ -267,10 +270,7 @@ Logic
         sbc #2
         cmp #BAT_UP+2
         bcs .move
-        lda #FALL
-        sta mode
-        lda #0
-        sta tmr
+        jsr StartFall
         lda #SND_KNOCKED
         jmp Snd
 .notBat
@@ -296,7 +296,7 @@ Logic
         dey
         beq ToFall
         dey
-        beq ToJump
+        beq Jump
         dey
         beq ToLadder
         jmp Rope
@@ -304,10 +304,40 @@ Logic
         rts
 ToFall
         jmp Fall
-ToJump
-        jmp Jump
 ToLadder
         jmp Ladder
+
+; Jump: here, where the dispatch above can reach it.
+        SUBROUTINE
+Jump
+        inc tmr
+        lda climbX
+        clc
+        adc jdir
+        cmp #X_MIN
+        bcs .notLow
+        lda #X_MIN
+.notLow
+        cmp #X_MAX+1
+        bcc .notHigh
+        lda #X_MAX
+.notHigh
+        sta climbX
+        ldy tmr
+        lda FloorG,x
+        clc
+        adc JumpArc,y
+        sta climbG
+        cpy #JUMP_T
+        bne .rts
+        jsr Supported
+        bcs .land
+        jmp DropIn              ; he came down over the hole
+.land
+        lda #WALK
+        sta mode
+.rts
+        rts
 
 ; ---- on a floor -----------------------------------------------------------
         SUBROUTINE
@@ -372,19 +402,8 @@ Walk
         lda SWCHA               ; up: a ladder through the ceiling, or a rope hanging here
         and #$10
         bne .notU
-        lda kind,x
-        cmp #K_LADDER
-        bne .ropeU
-        lda climbX
-        sec
-        sbc objX,x
-        jsr Abs
-        cmp #REACH_LADDER+1
+        jsr LadderAt
         bcs .ropeU
-        lda objX,x
-        sta climbX
-        lda #ON_LADDER
-        sta mode
         rts
 .ropeU
         lda info,x
@@ -397,20 +416,11 @@ Walk
         lda SWCHA               ; down: a ladder through the floor, or the hole's rope
         and #$20
         bne .notD
-        lda kind+1,x
-        cmp #K_LADDER
-        bne .ropeD
-        lda climbX
-        sec
-        sbc objX+1,x
-        jsr Abs
-        cmp #REACH_LADDER+1
+        inx                     ; the next level's object
+        jsr LadderAt
+        dex
         bcs .ropeD
-        lda objX+1,x
-        sta climbX
         inc lvl
-        lda #ON_LADDER
-        sta mode
         rts
 .ropeD
         lda ledge+1,x           ; at the lip of a hole?
@@ -438,7 +448,9 @@ Walk
 .notD
         jsr Supported
         bcs .standing
+DropIn
         inc lvl                 ; nothing under either boot
+StartFall
         lda #FALL
         sta mode
         lda #0
@@ -526,22 +538,27 @@ ToRope
         sta mode
         rts
 
-; Stride: the walking picture, by the frame count. Keeps X.
-Stride
-        lda frameCnt
-        lsr
-        lsr
-        lsr
-        and #1
-        sta pose
+; LadderAt: if level X's object is a ladder and he is within reach of it,
+; he gets on it, with C clear. If not, C is set. Keeps X.
+        SUBROUTINE
+LadderAt
+        lda kind,x
+        cmp #K_LADDER
+        bne .no
+        lda climbX
+        sec
+        sbc objX,x
+        jsr Abs
+        cmp #REACH_LADDER+1
+        bcs .rts
+        lda objX,x
+        sta climbX
+        lda #ON_LADDER
+        sta mode
         rts
-
-; Abs: A = a difference just made by sbc -> its size.
-Abs
-        bcs .pos
-        eor #$FF
-        adc #1
-.pos
+.no
+        sec
+.rts
         rts
 
 ; NearRope: C clear if he is within reach of where the rope hangs. Keeps X.
@@ -612,42 +629,6 @@ CoilBit
         rts
 
 ; ---- in the air ------------------------------------------------------------
-        SUBROUTINE
-Jump
-        inc tmr
-        lda climbX
-        clc
-        adc jdir
-        cmp #X_MIN
-        bcs .notLow
-        lda #X_MIN
-.notLow
-        cmp #X_MAX+1
-        bcc .notHigh
-        lda #X_MAX
-.notHigh
-        sta climbX
-        ldy tmr
-        lda FloorG,x
-        clc
-        adc JumpArc,y
-        sta climbG
-        cpy #JUMP_T
-        bne .rts
-        jsr Supported
-        bcs .land
-        inc lvl                 ; he came down over the hole
-        lda #FALL
-        sta mode
-        lda #0
-        sta tmr
-        rts
-.land
-        lda #WALK
-        sta mode
-.rts
-        rts
-
         SUBROUTINE
 Fall
         inc climbG

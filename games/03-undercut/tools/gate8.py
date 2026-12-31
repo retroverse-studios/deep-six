@@ -59,7 +59,7 @@ def rom_state(run, sym):
     def at(name, n=1):
         a = sym[name] & 0x7F
         return ram[a] if n == 1 else list(ram[a:a + n])
-    st = {n: at(n) for n in ("frameCnt", "gState", "stam", "firePrev", "scroll", "digRow", "digCol", "creep",
+    st = {n: at(n) for n in ("frameCnt", "pgCnt", "gState", "stam", "firePrev", "scroll", "digRow", "digCol", "creep",
                              "timer", "deepest", "grace", "variation", "mark")}
     st["hard"], st["broke"], st["dug"] = bool(at("flags") & 0x40), bool(at("flags") & 0x80), bool(at("flags") & 1)
     st["pick"] = bool(at("flags") & m.F_PICK)
@@ -82,7 +82,7 @@ def rom_state(run, sym):
 
 
 def model_state(s):
-    return dict(frameCnt=s.frameCnt, gState=s.gState, stam=s.stam, pick=s.pick, firePrev=0x80 if s.firePrev else 0,
+    return dict(frameCnt=s.frameCnt, pgCnt=s.pgCnt, gState=s.gState, stam=s.stam, pick=s.pick, firePrev=0x80 if s.firePrev else 0,
                 scroll=s.scroll, digRow=s.row, digCol=s.col, creep=s.creep, timer=s.timer, deepest=s.deepest & 0xFF,
                 grace=s.grace, variation=s.variation, mark=s.mark, hard=s.hard, broke=s.broke, made=s.made,
                 dug=s.dug, snd0=s.snd0, snd1=s.snd1, vol0=s.vol0, vol1=s.vol1,

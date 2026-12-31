@@ -52,6 +52,7 @@ fdist           ds 2            ; the rows each falling boulder has fallen
 gtim            ds 1            ; frames to the grub's next step, with bit 7 set facing right
 snd0            ds 1            ; channel 0's count: its low four bits are the volume
 snd1            ds 1            ; and channel 1's, the rumble
+pgCnt           ds 1            ; frameCnt's wraps: which page the wait shows
 ClearEnd
 saved           ds 4            ; what each mover hid in its row for the picture. No
                                 ; mover is out while the game waits, so there the
@@ -78,8 +79,14 @@ RamEnd
         ORG $F000
 
         include "kernel.inc"    ; $F000: the Grid kernel, in one page
+        include "pages.inc"     ; the pages' numbers
+        IFNCONST SWEEP
+        GLYPHS                  ; the pages' letters and the QR code's squares, in
+        SAME_PAGE Glyphs, GlyphsEnd-1   ; the room the kernel's page leaves
+        ENDIF
 
         ALIGN 256
+T48_LINES       = 1             ; Page sets Text48's height: 49 lines for the code
         include "text48.inc"    ; Text48's loops and the font
         include "font.inc"
 PickGlyph                       ; the pick in the strip, rows bottom first. Read
@@ -96,6 +103,11 @@ Name
         .byte $40,$40,$40,$40,$E0
 NameEnd
         SAME_PAGE Font, NameEnd-1
+        IFNCONST SWEEP
+PhaseShow                       ; the wait's eight turns of 128 frames: the title, the
+        .byte 1, 0, PAGE_HOW, PAGE_HOW  ; shaft, HOW TO PLAY, the manual's code, the shaft
+        .byte PAGE_CODE, PAGE_CODE, PAGE_CODE, 0
+        ENDIF
 
         ALIGN 256
 ; Everything the kernel reads, in one page, so (gfx),y never crosses one.

@@ -161,6 +161,7 @@ class Game:
     variation: int = 0
     hard: bool = False
     frameCnt: int = 0
+    pgCnt: int = 0          # frameCnt's wraps: the page the wait shows
     grace: int = 0
     gState: int = PLAY
     firePrev: bool = True       # fire has to be let go before it counts
@@ -554,6 +555,8 @@ def step(s, stick="", fire=False):
             setattr(s, f"snd{ch}", n)
         setattr(s, f"vol{ch}", n & 15)
     s.frameCnt = (s.frameCnt + 1) & 0xFF
+    if s.frameCnt == 0:
+        s.pgCnt = (s.pgCnt + 1) & 0xFF
     pressed = fire and not s.firePrev
     s.firePrev = fire
     if s.gState != PLAY:

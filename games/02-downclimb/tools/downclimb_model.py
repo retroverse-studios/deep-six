@@ -270,6 +270,7 @@ class Game:
     ropes: int = ROPES
     lives: int = LIVES
     frameCnt: int = 0
+    pgCnt: int = 0          # frameCnt's wraps: the page the wait shows
     firePrev: int = 0
     safeCell: int = 0       # where he last stood: level << 4 | shaft
     safeX: int = 0
@@ -389,6 +390,8 @@ def step(s, stick="", fire=False):
             setattr(s, f"snd{ch}", n)
         setattr(s, f"vol{ch}", n & 15)
     s.frameCnt = (s.frameCnt + 1) & 0xFF
+    if s.frameCnt == 0:
+        s.pgCnt = (s.pgCnt + 1) & 0xFF
     pressed = fire and not s.firePrev
     s.firePrev = 0x80 if fire else 0
     s.building = False
